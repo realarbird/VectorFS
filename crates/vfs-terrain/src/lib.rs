@@ -3,13 +3,16 @@
 //! Heights come from the same [`SurfaceSnapshot`] physics samples, runway patches included, so the
 //! drawn ground and the ground the wheels touch agree to the mesh spacing. Nodes split by
 //! screen-space size, and a node is replaced by its children only once all of them can draw, so
-//! the ground never shows holes while tiles stream in.
+//! the ground never shows holes while tiles stream in. Nodes in use are kept, so it never falls back
+//! to a coarser node either.
 
 mod imagery;
 mod landcover;
 mod mesh;
 pub mod season;
 
+use std::cell::Cell;
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::num::NonZeroU64;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -40,6 +43,7 @@ const DRAW_STRIDE: u64 = 256;
 /// over a second's frames. A capture waiting for the ground to settle can allow more
 /// ([`TerrainLink::set_build_time`]), as its frames come a second apart on a software renderer.
 pub const BUILD_TIME: Duration = Duration::from_millis(6);
+/// Built nodes kept. More are while more are in use: none used in the last two frames is let go.
 const MESH_BUDGET: usize = 4000;
 /// Polar radius: the horizon test uses the smallest sphere inside the ellipsoid.
 const OCCLUDER_RADIUS: f64 = 6_356_752.0;
@@ -208,7 +212,8 @@ struct Mesh {
     sources: mesh::Sources,
     /// The water floors it read, with their hashes.
     floors: Vec<(TileKey, Option<u64>)>,
-    last_used: u64,
+    /// The last frame that built it or asked for it ([`Pieces`]).
+    last_used: Cell<u64>,
     /// How far drawing it coarse into a shadow map would move its surface, metres
     /// (`mesh::coarse_error`).
     coarse_error: f32,
@@ -225,6 +230,8 @@ struct DrawItem {
 struct Visit {
     draws: Vec<(TileKey, f64)>,
     builds: Vec<(TileKey, f64)>,
+    /// Unbuilt nodes out of sight whose parent waits for them. They need no imagery.
+    beside: Vec<(TileKey, f64)>,
 }
 
 struct Camera {
@@ -232,6 +239,23 @@ struct Camera {
     planes: [Vec4; 4],
     pixels_per_radian: f64,
     horizon: Option<f64>,
+}
+
+impl Camera {
+    /// Whether a sphere is in view: inside the frustum's sides and not beyond the horizon.
+    fn sees(&self, centre: DVec3, radius: f64) -> bool {
+        let relative = (centre - self.eye).as_vec3();
+        if self.planes.iter().any(|p| p.truncate().dot(relative) + p.w < -radius as f32) {
+            return false;
+        }
+        match self.horizon {
+            Some(horizon) => {
+                let beyond = ((centre.length() + radius).powi(2) - OCCLUDER_RADIUS.powi(2)).max(0.0).sqrt();
+                centre.distance(self.eye) - radius <= horizon + beyond
+            }
+            None => true,
+        }
+    }
 }
 
 /// One terrain cascade's shadow casters, split by index resolution.
@@ -423,7 +447,7 @@ impl Terrain {
                 max_height: built.max_height,
                 sources: built.sources,
                 floors: built.floors,
-                last_used: self.frame,
+                last_used: Cell::new(self.frame),
                 coarse_error: built.coarse_error,
             },
         );
@@ -435,10 +459,6 @@ impl Terrain {
             .rev()
             .find_map(|z| self.meshes.get(&vfs_world::stream::ancestor(key, z)))
             .map_or(ANY_HEIGHT, |m| (f64::from(m.min_height), f64::from(m.max_height)))
-    }
-
-    fn bounds(&self, key: TileKey) -> (DVec3, f64) {
-        Self::bounds_between(key, self.height_range(key))
     }
 
     fn bounds_between(key: TileKey, (low, high): (f64, f64)) -> (DVec3, f64) {
@@ -467,13 +487,7 @@ impl Terrain {
         let Some(cascades) = view.cascades else { return };
         let drawn: HashMap<TileKey, u32> =
             camera.iter().enumerate().map(|(slot, (key, _))| (*key, slot as u32)).collect();
-        let node = |key: TileKey| {
-            let current =
-                heights_current(self.meshes.get(&key).map(|m| &m.sources), self.stale.contains(&key));
-            let (centre, radius) =
-                if current { self.bounds(key) } else { Self::bounds_between(key, ANY_HEIGHT) };
-            CasterNode { current, centre, radius }
-        };
+        let node = |key: TileKey| caster_node(self, key);
         let selected: Vec<SelectedCasters> = (0..3)
             .map(|i| {
                 let volume = CasterVolume {
@@ -494,9 +508,8 @@ impl Terrain {
             .collect();
         let mut extra: HashMap<TileKey, u32> = HashMap::new();
         let mut dropped = 0;
-        let meshes = &mut self.meshes;
+        let meshes = &self.meshes;
         let casters = &mut self.casters;
-        let frame = self.frame;
         let mut push_caster = |key: TileKey, cascade: usize| {
             let slot = match (drawn.get(&key), extra.get(&key)) {
                 (Some(slot), _) | (None, Some(slot)) => *slot,
@@ -524,8 +537,7 @@ impl Terrain {
             // Any caster, drawn by the camera or not, goes in coarse where that moves its surface by
             // no more than COARSE_ERROR_TEXELS of the cascade's texels.
             let mut coarse = false;
-            if let Some(mesh) = meshes.get_mut(&key) {
-                mesh.last_used = frame;
+            if let Some(mesh) = meshes.get(&key) {
                 coarse = mesh.coarse_error <= COARSE_ERROR_TEXELS * cascades.texels[cascade];
             }
             let list = &mut casters[cascade];
@@ -541,64 +553,123 @@ impl Terrain {
             log::warn!("terrain shadows dropped {dropped} casters beyond {MAX_DRAWS} draws");
         }
     }
+}
 
-    fn visible(&self, camera: &Camera, centre: DVec3, radius: f64) -> bool {
-        let relative = (centre - camera.eye).as_vec3();
-        if camera.planes.iter().any(|p| p.truncate().dot(relative) + p.w < -radius as f32) {
-            return false;
-        }
-        match camera.horizon {
-            Some(horizon) => {
-                let beyond = ((centre.length() + radius).powi(2) - OCCLUDER_RADIUS.powi(2)).max(0.0).sqrt();
-                centre.distance(camera.eye) - radius <= horizon + beyond
-            }
-            None => true,
-        }
+/// The built nodes as the choosing sees them: the terrain's meshes, or a test's stand-in. Asking
+/// whether a node is built or current counts as using it, so that [`let_go`] keeps it.
+trait Pieces {
+    fn built(&self, key: TileKey) -> bool;
+    /// Built on current heights ([`heights_current`]).
+    fn current(&self, key: TileKey) -> bool;
+    /// The sphere round a node, by its own heights if it's built, else its nearest built ancestor's.
+    fn bounds(&self, key: TileKey) -> (DVec3, f64);
+}
+
+impl Pieces for Terrain {
+    fn built(&self, key: TileKey) -> bool {
+        self.meshes.get(&key).inspect(|mesh| mesh.last_used.set(self.frame)).is_some()
     }
 
-    fn visit(&self, key: TileKey, camera: &Camera, out: &mut Visit) {
-        let (centre, radius) = self.bounds(key);
-        let built = self.meshes.get(&key).map(|mesh| &mesh.sources);
-        let shown = if heights_current(built, self.stale.contains(&key)) {
-            self.visible(camera, centre, radius)
-        } else {
-            let (centre, radius) = Self::bounds_between(key, ANY_HEIGHT);
-            self.visible(camera, centre, radius)
-        };
-        if !shown {
+    fn current(&self, key: TileKey) -> bool {
+        let mesh = self.meshes.get(&key).inspect(|mesh| mesh.last_used.set(self.frame));
+        heights_current(mesh.map(|mesh| &mesh.sources), self.stale.contains(&key))
+    }
+
+    fn bounds(&self, key: TileKey) -> (DVec3, f64) {
+        Self::bounds_between(key, self.height_range(key))
+    }
+}
+
+/// Chooses the nodes to draw from `key` down, and those to build. A node is replaced by its children
+/// once all four are built, those out of sight too. All four are then in use, so they are there the
+/// next frame, and ground once drawn fine never falls back to a coarse node for want of a child
+/// (docs/design/m8-ground-flash-mend.md).
+fn visit(pieces: &impl Pieces, key: TileKey, camera: &Camera, out: &mut Visit) {
+    let (centre, radius) = pieces.bounds(key);
+    let shown = if pieces.current(key) {
+        camera.sees(centre, radius)
+    } else {
+        let (centre, radius) = Terrain::bounds_between(key, ANY_HEIGHT);
+        camera.sees(centre, radius)
+    };
+    if !shown {
+        return;
+    }
+    let distance = (centre.distance(camera.eye) - radius).max(1.0);
+    let pixels = mesh::spacing(key) * camera.pixels_per_radian / distance;
+    if key.z < MAX_ZOOM && pixels > SPLIT_PIXELS {
+        // Each is asked for, whatever the others are: that keeps it.
+        let children = children(key).map(|child| (child, pieces.built(child)));
+        if children.iter().all(|(_, built)| *built) {
+            for (child, _) in children {
+                visit(pieces, child, camera, out);
+            }
             return;
         }
-        let distance = (centre.distance(camera.eye) - radius).max(1.0);
-        let pixels = mesh::spacing(key) * camera.pixels_per_radian / distance;
-        if key.z < MAX_ZOOM && pixels > SPLIT_PIXELS {
-            let children = children(key);
-            // An unbuilt child counts as hidden only if it would be at any terrain height: an
-            // ancestor's heights may predate its elevation, and culling on them leaves holes.
-            let ready = children.iter().all(|child| {
-                if self.meshes.contains_key(child) {
-                    return true;
-                }
-                let (centre, radius) = Self::bounds_between(*child, ANY_HEIGHT);
-                !self.visible(camera, centre, radius)
-            });
-            if ready {
-                for child in children {
-                    self.visit(child, camera, out);
-                }
-                return;
-            }
-            for child in children {
-                if !self.meshes.contains_key(&child) {
-                    out.builds.push((child, pixels));
-                }
-            }
-        }
-        if self.meshes.contains_key(&key) {
-            out.draws.push((key, pixels));
-        } else {
-            out.builds.push((key, pixels));
+        for (child, _) in children.into_iter().filter(|(_, built)| !built) {
+            // Out of sight only if it would be at any terrain height: an ancestor's heights may
+            // predate its elevation.
+            let (centre, radius) = Terrain::bounds_between(child, ANY_HEIGHT);
+            let list = if camera.sees(centre, radius) { &mut out.builds } else { &mut out.beside };
+            list.push((child, pixels));
         }
     }
+    if pieces.built(key) {
+        out.draws.push((key, pixels));
+    } else {
+        out.builds.push((key, pixels));
+    }
+}
+
+/// The nodes to let go, `excess` at most, of the built ones and the frames that last used them. A node
+/// counts as used when any built node below it was, so none goes while one below it stays: those used
+/// longest ago go first, and of two used in the same frame the finer. None used in the last two frames
+/// goes, nor a root.
+fn let_go(built: impl IntoIterator<Item = (TileKey, u64)>, frame: u64, excess: usize) -> Vec<TileKey> {
+    let mut built: Vec<(TileKey, u64)> = built.into_iter().collect();
+    // In a walk's order, each node comes right before all those below it. The walk keeps the ones above
+    // where it is, and leaving one hands its latest use to the one above it.
+    built.sort_by_cached_key(|(key, _)| walk_order(*key));
+    let mut above: Vec<usize> = Vec::new();
+    for i in 0..=built.len() {
+        while let Some(&last) = above.last() {
+            let under = |key: TileKey| vfs_world::stream::ancestor(key, built[last].0.z) == built[last].0;
+            if built.get(i).is_some_and(|(key, _)| under(*key)) {
+                break;
+            }
+            above.pop();
+            if let Some(&up) = above.last() {
+                built[up].1 = built[up].1.max(built[last].1);
+            }
+        }
+        above.push(i);
+    }
+    let mut old: Vec<(u64, Reverse<u8>, TileKey)> = (built.into_iter())
+        .filter(|&(key, used)| key.z > ROOT_ZOOM && used + 2 < frame)
+        .map(|(key, used)| (used, Reverse(key.z), key))
+        .collect();
+    if old.len() > excess {
+        old.select_nth_unstable(excess);
+        old.truncate(excess);
+    }
+    old.sort_unstable();
+    old.into_iter().map(|(.., key)| key).collect()
+}
+
+/// Sorts nodes as a walk down the tree meets them: by the place of their first corner along a curve that
+/// goes through each node whole before the next, and the coarser first.
+fn walk_order(key: TileKey) -> (u64, u8) {
+    let spread = |v: u32| {
+        let halves = [
+            (16, 0x0000_ffff_0000_ffff),
+            (8, 0x00ff_00ff_00ff_00ff),
+            (4, 0x0f0f_0f0f_0f0f_0f0f),
+            (2, 0x3333_3333_3333_3333),
+            (1, 0x5555_5555_5555_5555),
+        ];
+        halves.iter().fold(u64::from(v << (31 - key.z)), |v, (by, mask)| (v | v << by) & mask)
+    };
+    (spread(key.x) | spread(key.y) << 1, key.z)
 }
 
 /// What caster selection needs to know about a node.
@@ -608,6 +679,13 @@ struct CasterNode {
     current: bool,
     centre: DVec3,
     radius: f64,
+}
+
+fn caster_node(pieces: &impl Pieces, key: TileKey) -> CasterNode {
+    let current = pieces.current(key);
+    let (centre, radius) =
+        if current { pieces.bounds(key) } else { Terrain::bounds_between(key, ANY_HEIGHT) };
+    CasterNode { current, centre, radius }
 }
 
 /// One terrain cascade as a caster volume: its light view-projection for eye-relative positions
@@ -739,18 +817,15 @@ fn select_casters(
         }
         let texels = mesh::spacing(key) / volume.texel;
         if key.z < MAX_ZOOM && texels > CASTER_SPLIT_TEXELS {
-            let kids = children(key);
-            let ready = kids.iter().all(|child| {
-                let c = node(*child);
-                c.current || !volume.touches(c.centre, c.radius)
-            });
-            if ready {
-                for child in kids {
+            // Each is asked for, whatever the others are: that keeps it.
+            let kids = children(key).map(|child| (child, node(child)));
+            if kids.iter().all(|(_, c)| c.current || !volume.touches(c.centre, c.radius)) {
+                for (child, _) in kids {
                     visit(child, volume, drawn, ancestors, node, out);
                 }
                 return;
             }
-            out.wants.extend(kids.into_iter().filter(|child| !node(*child).current));
+            out.wants.extend(kids.into_iter().filter(|(_, c)| !c.current).map(|(child, _)| child));
             if texels > CASTER_SPLIT_TEXELS * CASTER_COARSEST {
                 return;
             }
@@ -846,7 +921,7 @@ impl GeometryPass for Terrain {
         };
         let mut visit = Visit::default();
         for root in roots() {
-            self.visit(root, &camera, &mut visit);
+            self::visit(self, root, &camera, &mut visit);
         }
 
         // Within a time budget, first refresh drawn meshes whose heights are out of date, since
@@ -856,7 +931,11 @@ impl GeometryPass for Terrain {
         work.sort_by(|a, b| b.1.total_cmp(&a.1));
         visit.builds.sort_by(|a, b| b.1.total_cmp(&a.1));
         visit.builds.dedup_by_key(|b| b.0);
-        work.extend_from_slice(&visit.builds);
+        // Their parent waits for the ones out of sight as much, so they go in by size too.
+        let mut builds = visit.builds.clone();
+        builds.extend_from_slice(&visit.beside);
+        builds.sort_by(|a, b| b.1.total_cmp(&a.1));
+        work.extend_from_slice(&builds);
         // Then what last frame's cascades wanted, if the camera doesn't want it already.
         let queued: HashSet<TileKey> = work.iter().map(|w| w.0).collect();
         let mut caster_builds = std::mem::take(&mut self.caster_builds);
@@ -900,14 +979,15 @@ impl GeometryPass for Terrain {
             cover: cover_failing.len(),
             cover_error: self.cover.last_error().map(str::to_owned),
         };
-        // Shadow-only nodes need heights but never imagery.
+        // Shadow-only nodes and those out of sight need heights but never imagery.
         let elevation = elevation_for(
             visit
                 .draws
                 .iter()
                 .chain(&visit.builds)
                 .chain(&caster_work)
-                .map(|(key, priority)| (*key, *priority as f32)),
+                .map(|(key, priority)| (*key, *priority as f32))
+                .chain(visit.beside.iter().map(|(key, _)| (*key, CASTER_PRIORITY as f32))),
         );
         for wanted in [&mut imagery_wanted, &mut cover_wanted] {
             wanted.sort_by_key(|w| w.0);
@@ -938,8 +1018,7 @@ impl GeometryPass for Terrain {
         self.draws.clear();
         let mut uniforms = vec![0_u8; visit.draws.len() * DRAW_STRIDE as usize];
         for (slot, (key, _)) in visit.draws.iter().enumerate() {
-            let Some(mesh) = self.meshes.get_mut(key) else { continue };
-            mesh.last_used = self.frame;
+            let Some(mesh) = self.meshes.get(key) else { continue };
             let origin = (mesh.centre - eye).as_vec3();
             let best = self.imagery.best(*key);
             if let Some((source, _)) = best {
@@ -971,16 +1050,11 @@ impl GeometryPass for Terrain {
         }
 
         if self.meshes.len() > MESH_BUDGET {
-            let frame = self.frame;
-            let mut ages: Vec<(u64, TileKey)> =
-                self.meshes.iter().filter(|(k, _)| k.z > ROOT_ZOOM).map(|(k, m)| (m.last_used, *k)).collect();
-            ages.sort_unstable();
             let excess = self.meshes.len() - MESH_BUDGET;
-            for (last_used, key) in ages.into_iter().take(excess) {
-                if last_used + 2 < frame {
-                    self.meshes.remove(&key);
-                    self.stale.remove(&key);
-                }
+            let built = self.meshes.iter().map(|(key, mesh)| (*key, mesh.last_used.get()));
+            for key in let_go(built, self.frame, excess) {
+                self.meshes.remove(&key);
+                self.stale.remove(&key);
             }
         }
     }
@@ -1177,6 +1251,202 @@ mod tests {
         let mut sources = [Some(Some(10)); 9];
         sources[4] = Some(centre);
         sources
+    }
+
+    /// Gate GF3 of docs/design/m8-ground-flash-mend.md, on trees with gaps in them: no node goes while
+    /// one below it stays, none in use goes, and the ones used longest ago go first.
+    #[test]
+    fn no_node_is_let_go_before_one_below_it() {
+        let mut seed = 1_u32;
+        let mut next = |n: u32| {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 16) % n
+        };
+        const FRAME: u64 = 100;
+        for excess in [0, 1, 7, 60, 10_000] {
+            for _ in 0..40 {
+                let mut built: HashMap<TileKey, u64> = roots().map(|root| (root, 1)).collect();
+                for _ in 0..60 {
+                    let z = 3 + next(9) as u8;
+                    // Near one corner, so that many share the nodes above them.
+                    let mut at =
+                        Some(TileKey { z, x: next(1 << (z - 1).min(4)), y: next(1 << (z - 1).min(4)) });
+                    while let Some(key) = at {
+                        if next(5) > 0 {
+                            built.entry(key).or_insert(u64::from(80 + next(21)));
+                        }
+                        at = parent(key);
+                    }
+                }
+                let below = |key: TileKey, other: TileKey| {
+                    other.z >= key.z && vfs_world::stream::ancestor(other, key.z) == key
+                };
+                // When a node or any below it was last used, the plain way.
+                let used = |key: TileKey| {
+                    *built.iter().filter(|(k, _)| below(key, **k)).map(|(_, u)| u).max().unwrap()
+                };
+                let gone = let_go(built.iter().map(|(k, u)| (*k, *u)), FRAME, excess);
+                let set: HashSet<TileKey> = gone.iter().copied().collect();
+                assert_eq!(set.len(), gone.len(), "one goes twice");
+                let (mut newest_gone, mut oldest_kept) = (0, FRAME);
+                for &key in built.keys() {
+                    if set.contains(&key) {
+                        assert!(key.z > ROOT_ZOOM, "a root goes");
+                        assert!(
+                            built.keys().all(|k| !below(key, *k) || set.contains(k)),
+                            "{} goes first",
+                            key.name()
+                        );
+                        newest_gone = newest_gone.max(used(key));
+                    } else if key.z > ROOT_ZOOM {
+                        oldest_kept = oldest_kept.min(used(key));
+                    }
+                }
+                assert!(newest_gone + 2 < FRAME, "one in use goes");
+                assert!(newest_gone <= oldest_kept, "one goes before an older one");
+                assert!(
+                    gone.len() == excess || (gone.len() < excess && oldest_kept + 2 >= FRAME),
+                    "{excess} asked"
+                );
+            }
+        }
+    }
+
+    /// The built nodes for a test: the frame each was last asked for in, all at some 2,000 m.
+    struct Stand {
+        built: HashMap<TileKey, Cell<u64>>,
+        frame: u64,
+    }
+
+    impl Pieces for Stand {
+        fn built(&self, key: TileKey) -> bool {
+            self.built.get(&key).inspect(|used| used.set(self.frame)).is_some()
+        }
+        fn current(&self, key: TileKey) -> bool {
+            self.built(key)
+        }
+        fn bounds(&self, key: TileKey) -> (DVec3, f64) {
+            Terrain::bounds_between(key, (1_900.0, 2_150.0))
+        }
+    }
+
+    /// Gate GF4 of docs/design/m8-ground-flash-mend.md: with only the nodes in use kept, a camera that
+    /// flies, turns on the spot and looks round never draws a node that its children stood for the
+    /// frame before, and no shadow cascade loses a node it went through.
+    #[test]
+    fn the_ground_never_falls_back_to_a_coarser_node() {
+        use vfs_core::geodesy::{ned_basis, to_ecef};
+        use vfs_core::math::DEG;
+        let half_diagonal = 0.6_f32;
+        let mut stand = Stand { built: HashMap::new(), frame: 0 };
+        let (mut replaced, mut cast) = (HashSet::new(), [const { Vec::<TileKey>::new() }; 3]);
+        let (mut had, mut caster_builds) = (HashSet::new(), Vec::new());
+        let (mut let_go_in_all, mut most_drawn, mut fine) = (0, 0, 0);
+        for frame in 1..=700_u64 {
+            stand.frame = frame;
+            // Settling, then a flight north-east at 60 m a frame, a turn on the spot, and a flight on.
+            let flown = 60.0 * (frame.clamp(150, 350) - 150 + frame.clamp(550, 700) - 550) as f64;
+            let heading = (40.0 + 2.0 * (frame.clamp(350, 550) - 350) as f64) * DEG;
+            let lat = 43.6 * DEG + flown * 0.7 / 6_370_000.0;
+            let lon = -110.74 * DEG + flown * 0.7 / 4_600_000.0;
+            let eye = DVec3::from(to_ecef(lat, lon, 2_450.0));
+            let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
+            let forward = (north * heading.cos() + east * heading.sin() + down * 0.1).normalize().as_vec3();
+            let sun = (-north * 0.9 - down * 0.4).normalize().as_vec3();
+            let right = forward.cross((-down).as_vec3()).normalize();
+            let up = right.cross(forward);
+            // Inward, off the four sides of a view 1.2 rad wide and 0.8 high.
+            let side =
+                |across: glam::Vec3, half: f32| (forward * half.sin() + across * half.cos()).extend(0.0);
+            let camera = Camera {
+                eye,
+                planes: [side(right, 0.6), side(-right, 0.6), side(up, 0.4), side(-up, 0.4)],
+                pixels_per_radian: 220.0,
+                horizon: Some((eye.length_squared() - OCCLUDER_RADIUS * OCCLUDER_RADIUS).sqrt()),
+            };
+            let mut chosen = Visit::default();
+            for root in roots() {
+                visit(&stand, root, &camera, &mut chosen);
+            }
+            for (key, pixels) in &chosen.draws {
+                assert!(
+                    key.z == MAX_ZOOM || *pixels <= SPLIT_PIXELS || !replaced.contains(key),
+                    "frame {frame}: {} is drawn, and its children were the frame before",
+                    key.name()
+                );
+                fine += usize::from(key.z > 12);
+            }
+            let drawn: HashMap<TileKey, u32> = chosen.draws.iter().map(|(key, _)| (*key, 0)).collect();
+            replaced = ancestors_of(&drawn);
+            most_drawn = most_drawn.max(drawn.len());
+
+            let mut wants = std::mem::take(&mut caster_builds);
+            for (i, far) in vfs_render::CASCADE_SPLITS.iter().enumerate().take(3) {
+                let near = if i == 0 { 0.5 } else { vfs_render::CASCADE_SPLITS[i - 1] };
+                let (matrix, texel) = vfs_render::cascade(eye, forward, sun, near, *far, half_diagonal);
+                // A coarse map, as the picture is: fewer nodes, in less time.
+                let volume = CasterVolume { eye, matrix, texel: 6.0 * f64::from(texel) };
+                let node = |key: TileKey| caster_node(&stand, key);
+                let (receivers, above) = if i == 0 {
+                    (drawn.clone(), replaced.clone())
+                } else {
+                    cascade_receivers(eye, 0.9 * f64::from(near), &drawn, &node)
+                };
+                let selected = select_casters(&volume, &receivers, &above, &node);
+                let before = ancestors_of(&cast[i].iter().map(|key| (*key, 0)).collect());
+                for want in &selected.wants {
+                    assert!(
+                        !had.contains(want) || parent(*want).is_none_or(|up| !before.contains(&up)),
+                        "frame {frame}, cascade {i}: {} was there the frame before",
+                        want.name()
+                    );
+                }
+                caster_builds.extend_from_slice(&selected.wants);
+                cast[i] = [selected.receivers, selected.extras].concat();
+            }
+
+            // What was there for this frame's choosing, then a few more, and all not in use let go.
+            had = stand.built.keys().copied().collect();
+            let mut builds = [chosen.builds, chosen.beside].concat();
+            builds.sort_by(|a, b| b.1.total_cmp(&a.1));
+            wants.sort_unstable();
+            for key in builds.into_iter().map(|(key, _)| key).chain(wants).take(12) {
+                stand.built.insert(key, Cell::new(frame));
+            }
+            let excess = stand.built.len();
+            for key in let_go(stand.built.iter().map(|(key, used)| (*key, used.get())), frame, excess) {
+                stand.built.remove(&key);
+                let_go_in_all += 1;
+            }
+        }
+        assert!(most_drawn > 60 && fine > 1_000, "too little ground: {most_drawn} at the most, {fine} fine");
+        assert!(let_go_in_all > 300, "only {let_go_in_all} let go");
+    }
+
+    /// The terrain's own part of GF4: what the choosing asks for counts as used, and nothing else.
+    #[test]
+    fn asking_for_a_built_node_keeps_it() {
+        use vfs_world::geoid::Geoid;
+        let Some(mut capture) = vfs_render::Capture::for_test(64, 64) else { return };
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm");
+        let geoid = Geoid::parse_pgm(&std::fs::read(path).unwrap()).unwrap();
+        let surface = SurfaceSnapshot::new(Arc::new(geoid));
+        let link = TerrainLink::new(Arc::new(WorldTerrain::new(surface.clone())));
+        capture.add_pass_with(|gpu, layout| {
+            let (imagery, cover) = (imagery::Imagery::offline(gpu), landcover::LandCover::offline(gpu));
+            let mut terrain = Terrain::with(gpu, layout, link, imagery, cover);
+            let [a, b, c, unbuilt] = children(TileKey { z: 9, x: 98, y: 186 });
+            for key in [a, b, c] {
+                terrain.build(gpu, &surface, key);
+            }
+            terrain.frame = 5;
+            assert!(terrain.built(a) && !terrain.built(unbuilt));
+            // Built, though not on real heights.
+            assert!(!terrain.current(b));
+            terrain.bounds(c);
+            assert_eq!([a, b, c].map(|key| terrain.meshes[&key].last_used.get()), [5, 5, 0]);
+            Box::new(terrain)
+        });
     }
 
     /// Codex's witness on 21ecf3d: ground sunward of the view and outside the camera's frustum

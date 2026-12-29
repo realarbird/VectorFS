@@ -1,0 +1,150 @@
+# a throwaway measurement on 625e86dc0fedc64b7f7b5dea685f56af9174bdc7 with the change at the end of this file (docs/design/m7-calibration-ground-fit-run.md, "Run 37")
+# host: 4 CPUs, Intel(R) Xeon(R) Processor
+# start: 2026-12-29T00:27:31Z
+
+running 1 test
+test ground::taxi::air::fit::real::probe_the_hold ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+the airplane's version: 2
+G1 | G4 | source | the least H that holds | in N m | release, m/s | RPM
+0.009 | 1.2 | take-off, POH page iii, sea level ISA | 0.9537 | 208.06 | 2.0e-6 | 2365.8
+0.009 | 1.2 | take-off, Fig. 5-4, 0 ft, 0 C | 1.0029 | 218.79 | 1.8e-6 | 2362.3
+0.009 | 1.2 | take-off, Fig. 5-4, 0 ft, 30 C | 0.9089 | 198.28 | 2.6e-6 | 2369.0
+0.009 | 1.2 | take-off, Fig. 5-4, 4000 ft, 0 C | 0.8491 | 185.24 | 4.9e-6 | 2339.6
+0.009 | 1.2 | take-off, Fig. 5-4, 4000 ft, 20 C | 0.7949 | 173.42 | 7.7e-6 | 2342.6
+0.009 | 1.55 | take-off, POH page iii, sea level ISA | 0.9499 | 267.67 | 2.3e-6 | 2365.8
+0.009 | 1.55 | take-off, Fig. 5-4, 0 ft, 0 C | 0.9991 | 281.53 | 1.8e-6 | 2362.3
+0.009 | 1.55 | take-off, Fig. 5-4, 0 ft, 30 C | 0.9054 | 255.12 | 3.1e-6 | 2369.0
+0.009 | 1.55 | take-off, Fig. 5-4, 4000 ft, 0 C | 0.8459 | 238.36 | 6.2e-6 | 2339.6
+0.009 | 1.55 | take-off, Fig. 5-4, 4000 ft, 20 C | 0.7917 | 223.09 | 9.9e-6 | 2342.6
+0.009 | 1.9 | take-off, POH page iii, sea level ISA | 0.9476 | 327.30 | 2.6e-6 | 2365.8
+0.009 | 1.9 | take-off, Fig. 5-4, 0 ft, 0 C | 0.9968 | 344.30 | 1.9e-6 | 2362.3
+0.009 | 1.9 | take-off, Fig. 5-4, 0 ft, 30 C | 0.9033 | 312.02 | 3.6e-6 | 2369.0
+0.009 | 1.9 | take-off, Fig. 5-4, 4000 ft, 0 C | 0.8438 | 291.47 | 7.6e-6 | 2339.6
+0.009 | 1.9 | take-off, Fig. 5-4, 4000 ft, 20 C | 0.7899 | 272.85 | 1.2e-5 | 2342.6
+0.0125 | 1.2 | take-off, POH page iii, sea level ISA | 0.9537 | 208.06 | 2.0e-6 | 2365.8
+0.0125 | 1.2 | take-off, Fig. 5-4, 0 ft, 0 C | 1.0029 | 218.79 | 1.8e-6 | 2362.3
+0.0125 | 1.2 | take-off, Fig. 5-4, 0 ft, 30 C | 0.9089 | 198.28 | 2.6e-6 | 2369.0
+0.0125 | 1.2 | take-off, Fig. 5-4, 4000 ft, 0 C | 0.8491 | 185.24 | 4.9e-6 | 2339.6
+0.0125 | 1.2 | take-off, Fig. 5-4, 4000 ft, 20 C | 0.7949 | 173.42 | 7.7e-6 | 2342.6
+0.0125 | 1.55 | take-off, POH page iii, sea level ISA | 0.9499 | 267.67 | 2.3e-6 | 2365.8
+0.0125 | 1.55 | take-off, Fig. 5-4, 0 ft, 0 C | 0.9991 | 281.53 | 1.8e-6 | 2362.3
+0.0125 | 1.55 | take-off, Fig. 5-4, 0 ft, 30 C | 0.9054 | 255.12 | 3.1e-6 | 2369.0
+0.0125 | 1.55 | take-off, Fig. 5-4, 4000 ft, 0 C | 0.8459 | 238.36 | 6.2e-6 | 2339.6
+0.0125 | 1.55 | take-off, Fig. 5-4, 4000 ft, 20 C | 0.7917 | 223.09 | 9.9e-6 | 2342.6
+0.0125 | 1.9 | take-off, POH page iii, sea level ISA | 0.9476 | 327.30 | 2.6e-6 | 2365.8
+0.0125 | 1.9 | take-off, Fig. 5-4, 0 ft, 0 C | 0.9968 | 344.30 | 1.9e-6 | 2362.3
+0.0125 | 1.9 | take-off, Fig. 5-4, 0 ft, 30 C | 0.9033 | 312.02 | 3.6e-6 | 2369.0
+0.0125 | 1.9 | take-off, Fig. 5-4, 4000 ft, 0 C | 0.8438 | 291.47 | 7.6e-6 | 2339.6
+0.0125 | 1.9 | take-off, Fig. 5-4, 4000 ft, 20 C | 0.7899 | 272.85 | 1.2e-5 | 2342.6
+0.018 | 1.2 | take-off, POH page iii, sea level ISA | 0.9537 | 208.06 | 2.0e-6 | 2365.8
+0.018 | 1.2 | take-off, Fig. 5-4, 0 ft, 0 C | 1.0029 | 218.79 | 1.8e-6 | 2362.3
+0.018 | 1.2 | take-off, Fig. 5-4, 0 ft, 30 C | 0.9089 | 198.28 | 2.6e-6 | 2369.0
+0.018 | 1.2 | take-off, Fig. 5-4, 4000 ft, 0 C | 0.8491 | 185.24 | 4.9e-6 | 2339.6
+0.018 | 1.2 | take-off, Fig. 5-4, 4000 ft, 20 C | 0.7949 | 173.42 | 7.7e-6 | 2342.6
+0.018 | 1.55 | take-off, POH page iii, sea level ISA | 0.9499 | 267.67 | 2.3e-6 | 2365.8
+0.018 | 1.55 | take-off, Fig. 5-4, 0 ft, 0 C | 0.9991 | 281.53 | 1.8e-6 | 2362.3
+0.018 | 1.55 | take-off, Fig. 5-4, 0 ft, 30 C | 0.9054 | 255.12 | 3.1e-6 | 2369.0
+0.018 | 1.55 | take-off, Fig. 5-4, 4000 ft, 0 C | 0.8459 | 238.36 | 6.2e-6 | 2339.6
+0.018 | 1.55 | take-off, Fig. 5-4, 4000 ft, 20 C | 0.7917 | 223.09 | 9.9e-6 | 2342.6
+0.018 | 1.9 | take-off, POH page iii, sea level ISA | 0.9476 | 327.30 | 2.6e-6 | 2365.8
+0.018 | 1.9 | take-off, Fig. 5-4, 0 ft, 0 C | 0.9968 | 344.30 | 1.9e-6 | 2362.3
+0.018 | 1.9 | take-off, Fig. 5-4, 0 ft, 30 C | 0.9033 | 312.02 | 3.6e-6 | 2369.0
+0.018 | 1.9 | take-off, Fig. 5-4, 4000 ft, 0 C | 0.8438 | 291.47 | 7.6e-6 | 2339.6
+0.018 | 1.9 | take-off, Fig. 5-4, 4000 ft, 20 C | 0.7899 | 272.85 | 1.2e-5 | 2342.6
+0.035 | 1.2 | take-off, POH page iii, sea level ISA | 0.9537 | 208.06 | 2.0e-6 | 2365.8
+0.035 | 1.2 | take-off, Fig. 5-4, 0 ft, 0 C | 1.0029 | 218.79 | 1.8e-6 | 2362.3
+0.035 | 1.2 | take-off, Fig. 5-4, 0 ft, 30 C | 0.9089 | 198.28 | 2.6e-6 | 2369.0
+0.035 | 1.2 | take-off, Fig. 5-4, 4000 ft, 0 C | 0.8491 | 185.24 | 4.9e-6 | 2339.6
+0.035 | 1.2 | take-off, Fig. 5-4, 4000 ft, 20 C | 0.7949 | 173.42 | 7.7e-6 | 2342.6
+0.035 | 1.55 | take-off, POH page iii, sea level ISA | 0.9499 | 267.67 | 2.3e-6 | 2365.8
+0.035 | 1.55 | take-off, Fig. 5-4, 0 ft, 0 C | 0.9991 | 281.53 | 1.8e-6 | 2362.3
+0.035 | 1.55 | take-off, Fig. 5-4, 0 ft, 30 C | 0.9054 | 255.12 | 3.1e-6 | 2369.0
+0.035 | 1.55 | take-off, Fig. 5-4, 4000 ft, 0 C | 0.8459 | 238.36 | 6.2e-6 | 2339.6
+0.035 | 1.55 | take-off, Fig. 5-4, 4000 ft, 20 C | 0.7917 | 223.09 | 9.9e-6 | 2342.6
+0.035 | 1.9 | take-off, POH page iii, sea level ISA | 0.9476 | 327.30 | 2.6e-6 | 2365.8
+0.035 | 1.9 | take-off, Fig. 5-4, 0 ft, 0 C | 0.9968 | 344.30 | 1.9e-6 | 2362.3
+0.035 | 1.9 | take-off, Fig. 5-4, 0 ft, 30 C | 0.9033 | 312.02 | 3.6e-6 | 2369.0
+0.035 | 1.9 | take-off, Fig. 5-4, 4000 ft, 0 C | 0.8438 | 291.47 | 7.6e-6 | 2339.6
+0.035 | 1.9 | take-off, Fig. 5-4, 4000 ft, 20 C | 0.7899 | 272.85 | 1.2e-5 | 2342.6
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 739 filtered out; finished in 385.31s
+
+# exit 0 at 2026-12-29T00:33:57Z
+
+diff --git a/crates/vfs-sim/src/ground/taxi/air.rs b/crates/vfs-sim/src/ground/taxi/air.rs
+index 442abf42..34f4b4d3 100644
+--- a/crates/vfs-sim/src/ground/taxi/air.rs
++++ b/crates/vfs-sim/src/ground/taxi/air.rs
+@@ -475,6 +475,15 @@ fn take_off_start(field: Field, on: impl Into<On>, substeps: usize) -> Result<Ru
+     Ok(Run::new(taxi, controls))
+ }
+ 
++/// Throwaway: the run-up on the brakes alone, and the speed at their release, m/s, and the RPM.
++pub(super) fn run_up(field: Field, on: impl Into<On>) -> Result<(f64, f64), String> {
++    let mut run = take_off_start(field, on, 4)?;
++    run.fly(STATIC_SETTLE_S)?;
++    run.controls.throttle = 1.0;
++    run.fly(5.0)?;
++    Ok((run.speed_mps(), run.taxi.legacy.rpm))
++}
++
+ fn fly_take_off(mut run: Run) -> Result<TakeOff, String> {
+     run.fly(STATIC_SETTLE_S)?;
+ 
+diff --git a/crates/vfs-sim/src/ground/taxi/air/fit/real.rs b/crates/vfs-sim/src/ground/taxi/air/fit/real.rs
+index ca409d41..474fb75f 100644
+--- a/crates/vfs-sim/src/ground/taxi/air/fit/real.rs
++++ b/crates/vfs-sim/src/ground/taxi/air/fit/real.rs
+@@ -241,6 +241,51 @@ fn the_rolls_before_the_fit() {
+     }
+ }
+ 
++/// Throwaway: the least H that holds each take-off's run-up. No take-off is flown.
++#[test]
++#[ignore = "a throwaway measurement"]
++fn probe_the_hold() {
++    let air = pinned(AIR).unwrap_or_else(|why| panic!("no frozen air: {why}"));
++    println!("{}\nthe airplane's version: {}", air.record, worn(poh_aircraft()).version);
++    let rows: Vec<Row> = rows().into_iter().filter(|r| r.over_50ft_ft.is_some()).collect();
++    let mut cases = vec![];
++    for g1 in [0.009, 0.0125, 0.018, 0.035] {
++        for g4 in [1.2, 1.55, 1.9] {
++            for row in 0..rows.len() {
++                cases.push((g1, g4, row));
++            }
++        }
++    }
++    let speed = |g1: f64, g4: f64, h: f64, row: usize| {
++        let overlay = Overlay::new(&air.values, &named(&air.values, &[g1, h, g4]));
++        super::super::run_up(rows[row].field, On::Overlay(overlay))
++    };
++    let found = optimizer::in_order(cases.len(), optimizer::threads(), |i| -> Result<_, String> {
++        let (g1, g4, row) = cases[i];
++        let (mut low, mut high) = (0.7, 1.3);
++        if speed(g1, g4, high, row)?.0 > HELD_MPS || speed(g1, g4, low, row)?.0 <= HELD_MPS {
++            return Err("outside 0.7 to 1.3".into());
++        }
++        for _ in 0..11 {
++            let mid = 0.5 * (low + high);
++            if speed(g1, g4, mid, row)?.0 <= HELD_MPS { high = mid } else { low = mid }
++        }
++        Ok((high, speed(g1, g4, high, row)?))
++    });
++    println!("G1 | G4 | source | the least H that holds | in N m | release, m/s | RPM");
++    for ((g1, g4, row), r) in cases.iter().zip(found) {
++        match r {
++            Ok((h, (v, rpm))) => println!(
++                "{g1} | {g4} | {} | {h:.4} | {:.2} | {v:.1e} | {rpm:.1}",
++                rows[*row].source,
++                h * least_brake(&air.values, *g4)
++            ),
++            Err(why) => println!("{g1} | {g4} | {} | {why}", rows[*row].source),
++        }
++    }
++}
++
++
+ mod tests {
+     use super::super::optimizer::{Iterate, Stop};
+     use super::*;

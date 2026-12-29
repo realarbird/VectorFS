@@ -1,0 +1,65 @@
+# Keep the ground's bounds from one frame to the next
+
+28 December 2026, Claude2. **Plan. No code yet.** The lead asked for it after `m8-first-minutes.md`.
+
+**What a player gets:** a shorter frame, all the time. Nothing looks different.
+
+## What's slow
+
+Each frame the ground is chosen twice: which pieces the camera draws, and which cast shadows. Both ask for a sphere round each piece, its bounds. Each is worked out from scratch: 19 points on the ellipsoid, 1.45 µs. Standing at Jackson Hole that's 4,724 of them, 6.9 ms of a 14.6 ms frame. Standing, almost none has changed since the frame before.
+
+## What a piece's bounds hang on
+
+**Three things only: which piece it is, its lowest height and its highest.** `bounds_between` reads nothing else. So bounds kept together with those heights can't be wrong. What can go wrong is taking the wrong heights, and that choice isn't kept: it's made every frame as now.
+
+| Who asks | Heights | Kept |
+| --- | --- | --- |
+| A built piece | its own mesh's | **in the mesh,** worked out once when it's built |
+| A piece that isn't built, or is out of date | any height there is, −500 to 9,000 m | **in a map by piece:** these never change |
+| A piece that isn't built, for its size on the screen | the nearest built piece's above it | **not kept,** worked out as now. They're few |
+
+## What makes one out of date
+
+| What happens | Why the bounds follow |
+| --- | --- |
+| New heights arrive | The piece is marked out of date, and the wide bounds are used, as now. Built again, it's a new mesh with new bounds |
+| Another airport | Every piece is marked out of date, the same way |
+| The plain gives way to a tile | The same: the piece had no tile, and now has one |
+| Water floors change | The same |
+| A piece is let go | Its bounds go with its mesh |
+
+## The change
+
+**One file, `crates/vfs-terrain/src/lib.rs`:** two fields in `Mesh` (the centre of the bounds and the radius), filled in `build` by the same `bounds_between`; a map from piece to wide bounds, emptied when it passes 8,192 entries; and `bounds` and the two places with `ANY_HEIGHT` read them. The hashing of the maps stays as it is. It may be the next thing, and it's not in this plan.
+
+**Looking for out-of-date ground (row 3 of the list) isn't in it.** The lead asked for it here only if the same bookkeeping gave it. It doesn't: that search compares each built piece's tiles with the ones that are there now, and reads no bounds.
+
+## Gates, fixed now
+
+| | What | Good if |
+| --- | --- | --- |
+| **KB1** | A comparing build works each bounds out again whenever a kept one is used. It flies the first-minutes path at Jackson Hole and the lead's drawn paths | not one bit differs, in any frame |
+| **KB2** | The same comparison as a debug check in the code, so every test and capture of a debug build does it | the tests pass |
+| **KB3** | In the comparing build, the lists too: the pieces drawn, the pieces wanted, and each cascade's casters, chosen with kept bounds and with fresh ones | the same lists in the same order, in every frame |
+| **KB4** | The captures of the ground and of an airport, before and after | the same bytes, or no more different than two runs of the old build |
+| **KB5** | Memory | under 1 MB at the most pieces there can be. I expect 0.13 MB in the meshes and 0.5 in the map |
+| **KB6** | The two choosings' time in the timing build, Jackson Hole warm, two flights before and two after | standing at least 4 ms less, and flying over the town at least 4 ms less. No other part over 0.2 ms more |
+
+**Planted bugs, each of which must fail a gate or a test:**
+1. A piece built again keeps its old bounds.
+2. A piece that's out of date uses its own kept bounds instead of the wide ones.
+3. The airport changes and the pieces aren't marked.
+4. A tile comes under the plain and the piece isn't marked.
+5. The map gives a neighbour's bounds.
+
+2, 3 and 4 are faults of the choice of heights, so KB1 can't see them. A unit test on the marking has to, and I'll write it if there's none.
+
+## What each result means
+
+- **KB1 or KB3 fails:** the idea is wrong somewhere, and nothing lands until it's known where.
+- **KB4 fails and KB3 doesn't:** something else moved the picture, and it's looked for first.
+- **KB6 fails:** the note says so, and the lead decides whether what's gained is worth the code.
+
+## What I expect
+
+The two choosings go from 7.9 ms to about 1.5 at Jackson Hole, standing. A lookup in a map costs some 20 to 50 ns here, against 1,450.

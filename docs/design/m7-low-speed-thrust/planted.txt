@@ -1,0 +1,18 @@
+planted F1 the cache does not compare it
+planted F3 the harness leaves it out
+planted F6 its bounds are not checked
+planted F7 G4 told with H held, not G2
+planted F8 G2 over its bound is not a finding
+planted F11 the overlay leaves G4 out
+planted F12 the model digest leaves it out
+batch 1: failed tests: ['ground::taxi::air::fit::a_fit_in_the_margin_is_told_in_the_brakes_torque', 'ground::taxi::air::fit::real::tests::a_finding_leaves_nothing_to_freeze', 'ground::taxi::air::fit::real::tests::the_air_file_s_model_reaches_the_taxi', 'ground::taxi::air::fit::real::tests::the_real_run_fits_the_handbook_with_its_prior', 'ground::taxi::air::fit::the_overlay_sets_its_own_fields', 'strips::calibrated::c2_a_file_of_the_estimates_is_the_trainer_s_harness', 'strips::gate_a::p3_the_group_s_factors_are_the_harness_s', 'strips::gate_t::t8_any_change_of_the_key_is_checked_and_prepared_again', 'strips::gate_v::gate_v_t1_propeller'] ['test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s', 'test result: FAILED. 68 passed; 9 failed; 46 ignored; 0 measured; 616 filtered out; finished in 77.58s'] ['error: test failed, to rerun pass `-p vfs-sim --lib`']
+planted F2 the app leaves it out
+planted F13 the brakes hold without G4
+planted F14 the prior row left in the rolls
+batch 2: failed tests: ['ground::taxi::air::fit::a_fit_in_the_margin_is_told_in_the_brakes_torque', 'ground::taxi::air::fit::real::tests::a_finding_leaves_nothing_to_freeze', 'ground::taxi::air::fit::real::tests::the_air_file_s_model_reaches_the_taxi', 'ground::taxi::air::fit::real::tests::the_real_run_fits_the_handbook_with_its_prior', 'ground::taxi::air::fit::the_report_s_columns_are_what_they_say', 'ground::taxi::air::fit::the_start_is_inside_the_bounds', 'strips::gate_a::lt1_the_standing_thrust_reaches_the_roll', 'strips::gate_a::lt3_the_standing_thrust_fades_as_the_note_says', 'strips::gate_a::p3_the_group_s_factors_are_the_harness_s'] ['test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s', 'test result: FAILED. 68 passed; 9 failed; 46 ignored; 0 measured; 616 filtered out; finished in 77.76s'] ['error: test failed, to rerun pass `-p vfs-sim --lib`']
+planted F4 it ends at 0.45
+planted F5 written at 1 too
+batch 3: failed tests: ['strips::gate4::gate_4_the_profile_is_pinned', 'strips::gate_a::lt3_the_standing_thrust_fades_as_the_note_says', 'the_standing_thrust_s_factor_is_left_out_at_1'] ['test result: FAILED. 5 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s', 'test result: FAILED. 75 passed; 2 failed; 46 ignored; 0 measured; 616 filtered out; finished in 75.84s'] ['error: test failed, to rerun pass `-p vfs-core --test strips`', 'error: test failed, to rerun pass `-p vfs-sim --lib`']
+planted F10 it falls in a straight line
+batch 4: failed tests: ['strips::gate_a::lt3_the_standing_thrust_fades_as_the_note_says'] ['test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s', 'test result: FAILED. 76 passed; 1 failed; 46 ignored; 0 measured; 616 filtered out; finished in 73.72s'] ['error: test failed, to rerun pass `-p vfs-sim --lib`']
+clean: ''

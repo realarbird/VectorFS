@@ -1,0 +1,194 @@
+diff --git a/crates/vfs-terrain/src/lib.rs b/crates/vfs-terrain/src/lib.rs
+index ef5494df..d9729693 100644
+--- a/crates/vfs-terrain/src/lib.rs
++++ b/crates/vfs-terrain/src/lib.rs
+@@ -7,7 +7,7 @@
+ 
+ mod imagery;
+ mod landcover;
+-mod mesh;
++pub mod mesh;
+ pub mod season;
+ 
+ use std::collections::{BTreeMap, HashMap, HashSet};
+@@ -225,6 +225,17 @@ struct DrawItem {
+ struct Visit {
+     draws: Vec<(TileKey, f64)>,
+     builds: Vec<(TileKey, f64)>,
++    /// DIAGNOSIS: pieces gone through to their children, and pieces that couldn't be.
++    passed: Vec<TileKey>,
++    stopped: Vec<TileKey>,
++}
++
++/// DIAGNOSIS: what was gone through the frame before, by the camera and each cascade, and when each
++/// piece was let go.
++#[derive(Default)]
++struct Falls {
++    passed: [HashSet<TileKey>; 4],
++    gone: HashMap<TileKey, u64>,
+ }
+ 
+ struct Camera {
+@@ -275,6 +286,7 @@ pub struct Terrain {
+     /// The water floors' revision when the nodes were last checked against them.
+     floors_revision: u64,
+     frame: u64,
++    falls: Falls,
+ }
+ 
+ impl Terrain {
+@@ -389,6 +401,7 @@ impl Terrain {
+             patch_hash: String::new(),
+             floors_revision: 0,
+             frame: 0,
++            falls: Falls::default(),
+         };
+         // The roots must always be able to draw, so the ground is never missing.
+         let surface = terrain.link.world.snapshot();
+@@ -497,6 +510,11 @@ impl Terrain {
+                 }
+             })
+             .collect();
++        for (i, chosen) in selected.iter().enumerate() {
++            // Only a child that the cascade wants can be the reason.
++            let wants: HashSet<TileKey> = chosen.wants.iter().copied().collect();
++            self.fell(i + 1, &chosen.passed, &chosen.stopped, |_, c| wants.contains(&c));
++        }
+         let mut extra: HashMap<TileKey, u32> = HashMap::new();
+         let mut dropped = 0;
+         let meshes = &mut self.meshes;
+@@ -547,6 +565,32 @@ impl Terrain {
+         }
+     }
+ 
++    /// DIAGNOSIS: counts the pieces that `who` went through the frame before and can't now, by why.
++    fn fell(&mut self, who: usize, passed: &[TileKey], stopped: &[TileKey], seen: impl Fn(&Self, TileKey) -> bool) {
++        let (mut gone, mut never, mut stale) = (0, 0, 0);
++        for key in stopped.iter().filter(|k| self.falls.passed[who].contains(k)) {
++            let mut why = Vec::new();
++            for child in children(*key) {
++                if !self.meshes.contains_key(&child) {
++                    if seen(self, child) {
++                        why.push(self.falls.gone.get(&child).map(|f| self.frame - f));
++                    }
++                } else if who > 0 && self.stale.contains(&child) {
++                    stale += 1;
++                }
++            }
++            if why.iter().any(Option::is_some) { gone += 1 } else if !why.is_empty() { never += 1 }
++            if who == 0 || !why.is_empty() {
++                log::info!("fell: who {who} {} frame {} let go frames ago (None: never built): {why:?}", key.name(), self.frame);
++            }
++        }
++        let name = if who == 0 { ["camera fell, let go", "camera fell, never built", "camera fell, stale"] } else { ["shadows fell, let go", "shadows fell, never built", "shadows fell, stale"] };
++        for (name, n) in name.into_iter().zip([gone, never, stale]) {
++            vfs_render::hitch::count(name, f64::from(n));
++        }
++        self.falls.passed[who] = passed.iter().copied().collect();
++    }
++
+     fn visible(&self, camera: &Camera, centre: DVec3, radius: f64) -> bool {
+         let relative = (centre - camera.eye).as_vec3();
+         if camera.planes.iter().any(|p| p.truncate().dot(relative) + p.w < -radius as f32) {
+@@ -579,7 +623,8 @@ impl Terrain {
+             let children = children(key);
+             // An unbuilt child counts as hidden only if it would be at any terrain height: an
+             // ancestor's heights may predate its elevation, and culling on them leaves holes.
+-            let ready = children.iter().all(|child| {
++            let missing = std::env::var("VFS_MISSING_ZOOM").ok().and_then(|z| z.parse::<u8>().ok());
++            let ready = missing.is_none_or(|z| key.z + 1 != z) && children.iter().all(|child| {
+                 if self.meshes.contains_key(child) {
+                     return true;
+                 }
+@@ -587,11 +632,13 @@ impl Terrain {
+                 !self.visible(camera, centre, radius)
+             });
+             if ready {
++                out.passed.push(key);
+                 for child in children {
+                     self.visit(child, camera, out);
+                 }
+                 return;
+             }
++            out.stopped.push(key);
+             for child in children {
+                 if !self.meshes.contains_key(&child) {
+                     out.builds.push((child, pixels));
+@@ -707,6 +754,8 @@ struct SelectedCasters {
+     extras: Vec<TileKey>,
+     /// Nodes the cascade wants built for a later frame.
+     wants: Vec<TileKey>,
++    passed: Vec<TileKey>,
++    stopped: Vec<TileKey>,
+ }
+ 
+ /// The nodes to draw into one cascade, and nodes it wants built. Ground the camera draws casts from
+@@ -750,11 +799,13 @@ fn select_casters(
+                 c.current || !volume.touches(c.centre, c.radius)
+             });
+             if ready {
++                out.passed.push(key);
+                 for child in kids {
+                     visit(child, volume, drawn, ancestors, node, out);
+                 }
+                 return;
+             }
++            out.stopped.push(key);
+             out.wants.extend(kids.into_iter().filter(|child| !node(*child).current));
+             if texels > CASTER_SPLIT_TEXELS * CASTER_COARSEST {
+                 return;
+@@ -858,6 +909,10 @@ impl GeometryPass for Terrain {
+             self.visit(root, &camera, &mut visit);
+         }
+ 
++        self.fell(0, &visit.passed, &visit.stopped, |t, c| {
++            let (centre, radius) = Self::bounds_between(c, ANY_HEIGHT);
++            t.visible(&camera, centre, radius)
++        });
+         // Within a time budget, first refresh drawn meshes whose heights are out of date, since
+         // they show the wrong ground, then build the most wanted new nodes.
+         let mut work: Vec<(TileKey, f64)> =
+@@ -992,6 +1047,28 @@ impl GeometryPass for Terrain {
+         }
+ 
+         vfs_render::hitch::mark("prepare terrain/sending");
++        // DIAGNOSIS: the piece with the largest cells on the screen, and the inner pieces let go.
++        let near = visit.draws.iter().max_by(|a, b| a.1.total_cmp(&b.1)).map_or(0, |d| d.0.z);
++        vfs_render::hitch::count("nearest piece's zoom", f64::from(near));
++        vfs_render::hitch::count("pieces kept", self.meshes.len() as f64);
++        let mut inner = HashSet::new();
++        for (key, _) in &visit.draws {
++            let mut up = *key;
++            while up.z > ROOT_ZOOM {
++                up = TileKey { z: up.z - 1, x: up.x / 2, y: up.y / 2 };
++                if !inner.insert(up) {
++                    break;
++                }
++            }
++        }
++        if std::env::var_os("VFS_KEEP_INNER").is_some() {
++            for key in &inner {
++                if let Some(mesh) = self.meshes.get_mut(key) {
++                    mesh.last_used = self.frame;
++                }
++            }
++        }
++        let (mut gone, mut inner_gone) = (0, 0);
+         if self.meshes.len() > MESH_BUDGET {
+             let frame = self.frame;
+             let mut ages: Vec<(u64, TileKey)> =
+@@ -1002,9 +1079,14 @@ impl GeometryPass for Terrain {
+                 if last_used + 2 < frame {
+                     self.meshes.remove(&key);
+                     self.stale.remove(&key);
++                    gone += 1;
++                    self.falls.gone.insert(key, frame);
++                    inner_gone += usize::from(inner.contains(&key));
+                 }
+             }
+         }
++        vfs_render::hitch::count("pieces let go", f64::from(gone));
++        vfs_render::hitch::count("inner pieces let go", inner_gone as f64);
+     }
+ 
+     fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>, target: vfs_render::ShadowTarget) {

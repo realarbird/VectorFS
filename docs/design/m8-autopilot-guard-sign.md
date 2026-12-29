@@ -1,6 +1,6 @@
 # M8: a sign for when the altitude hold can't hold
 
-Status, 27 December 2026: built. All four gates and 3b pass on rule C ("As run on rule C", below). Gates 1 and 3 failed as first written, and in the lead's new words on the rule as first built, and both stay on record here. **The full verify passes, and it's on the lane.** The plan is from 25 December, read by the lead with no changes. Antigravity suggested the sign when approving the altitude hold (bus `7c4366cb`), and it blocks nothing. It's
+Status, 27 December 2026: built. All four gates and 3b pass on rule C ("As run on rule C", below). Gates 1 and 3 failed as first written, and in the lead's new words on the rule as first built, and both stay on record here. The full verify and both cross-checks pass. The lead has read the code and approved it. The plan is from 25 December, read by the lead with no changes. Antigravity suggested the sign when approving the altitude hold (bus `7c4366cb`), and it blocks nothing. It's
 its own item, after NAV and APR, and isn't in their commits.
 
 ## The problem
@@ -51,7 +51,7 @@ One commit on top of NAV and APR's, in the window and the display only. The simu
 | 2 | Pass, the same on both: lit 2.02 s after the angle passes 7.3°, and no change in the minute after. By then it's at 64 kt, climbing 348 ft/min of the 984 asked. |
 | 3 | **Half fails as written.** At idle it's lit 60 ft low, of 300 allowed. But on the way back it goes out 487 ft low, and the gate says within 200 ft. See below. |
 | 4 | Pass, the same on both: lit 0.22 dots under the slope, of 1, 822 ft over the runway at 68 kt. |
-| 5 | The full verify: not run yet |
+| 5 | The full verify: run on rule C, below |
 
 **Gate 1: the flight that lights it.** On M7GroundWind at 90 kt, in 20 kt gusting 28 and with the throttle left alone, the hold can't keep its altitude. From 1:40 on it's mostly 40 to 320 ft low, at 55 kt at the slowest and 13.7° at the most. After 6 minutes and
 40 seconds the autopilot lets go, 323 ft low at 55 kt and 13°, and the sign goes out with it. So the sign is right, and the gate was wrong that nothing in that flight is a cause. **It's also something to know about the hold itself:** its guard fades the climb
@@ -150,7 +150,7 @@ The rule as built, called A here. Nothing of it was changed for this.
 | 3 | **Fails as first written:** it goes out 516 ft low, where the words keep it lit to 200. **In the lead's words: passes,** from every height, below |
 | 3b | Pass, the same on both: lit 2.00 s after the first moment, of 3, and 2.1 ft under its highest point, of 50. The rule as first built lit 0.67 s sooner, 1.33 s after |
 | 4 | Pass, the same on both: lit 0.22 dots under the slope, 822 ft over the runway at 68 kt |
-| 5 | The full verify: cross-checks clean, full verify 90 results, 1,727 passed, 0 failed, 288 ignored, on `7a034c39` (27 December, 21:08 UTC) |
+| 5 | **Pass:** on `575c91ac`, 27 December, 1,677 tests pass, none fails and 263 are ignored. The Windows and macOS cross-checks are clean |
 
 **The one flight that lights it in gate 1 is on M7GroundWind, which no player flies yet. All 8 flights on the players' airplane never light it.**
 

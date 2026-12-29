@@ -1,0 +1,6 @@
+standing, whole frame: 17.28 -> 16.97, difference -0.31 ± 0.29 (+0.14 -0.05 -1.16 -0.16)
+standing, the ground's part: 8.97 -> 8.63, difference -0.35 ± 0.11 (-0.23 -0.12 -0.65 -0.38)
+standing, all the rest: 8.17 -> 8.40, difference +0.23 ± 0.39 (+1.13 -0.16 -0.65 +0.60)
+taking off, whole frame: 21.05 -> 20.33, difference -0.72 ± 0.87 (+0.55 +0.24 -3.26 -0.40)
+taking off, the ground's part: 10.01 -> 9.63, difference -0.38 ± 0.40 (+0.14 +0.10 -1.55 -0.21)
+taking off, all the rest: 10.91 -> 10.48, difference -0.42 ± 0.55 (+0.47 +0.17 -2.01 -0.33)

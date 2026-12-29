@@ -3,6 +3,9 @@
 fetch.py <folder>
 """
 import concurrent.futures as cf, os, subprocess, sys
+# Kept as the record of what was fetched on 27 December 2026. Not to be run again: OpenFreeMap's terms
+# forbid collecting its tiles by a script (docs/cloud/COORDINATION.md, 28 December).
+sys.exit("fetch.py: no script fetches tiles from OpenFreeMap; see docs/cloud/COORDINATION.md")
 S=sys.argv[1]; OUT=S+"/low"
 want=[l.split() for l in open(S+"/dry-wanted.txt")]
 def get(job):

@@ -1,0 +1,120 @@
+1440x900, today, settling: 695 drawn, 695 pictures in use, 1137 held (397 MB plain, 98 MB at 1 byte a dot), limit 1400; 1137 asked for, 1137 of them new; the last at 5 s of 40
+1440x900, today, a minute's standing: 694 drawn, 694 pictures in use, 1137 held (397 MB plain, 98 MB at 1 byte a dot), limit 1400; 0 asked for, 0 of them new; the last at 0 s of 60
+1440x900, today, looking to the side and back: 701 drawn, 704 pictures in use, 1400 held (490 MB plain, 121 MB at 1 byte a dot), limit 1400; 661 asked for, 661 of them new; the last at 3 s of 15
+1440x900, today, a minute's climb and turn: 711 drawn, 713 pictures in use, 1400 held (490 MB plain, 121 MB at 1 byte a dot), limit 1400; 1634 asked for, 1406 of them new; the last at 60 s of 60
+1440x900, built, settling: 695 drawn, 912 pictures in use, 1137 held (397 MB plain, 98 MB at 1 byte a dot), limit 1400; 1137 asked for, 1137 of them new; the last at 5 s of 40
+1440x900, built, a minute's standing: 694 drawn, 694 pictures in use, 1137 held (397 MB plain, 98 MB at 1 byte a dot), limit 1400; 0 asked for, 0 of them new; the last at 0 s of 60
+1440x900, built, looking to the side and back: 701 drawn, 820 pictures in use, 1400 held (490 MB plain, 121 MB at 1 byte a dot), limit 1400; 661 asked for, 661 of them new; the last at 3 s of 15
+1440x900, built, a minute's climb and turn: 711 drawn, 713 pictures in use, 1400 held (490 MB plain, 121 MB at 1 byte a dot), limit 1400; 1634 asked for, 1406 of them new; the last at 60 s of 60
+1440x900, built+follow, settling: 695 drawn, 912 pictures in use, 1137 held (397 MB plain, 98 MB at 1 byte a dot), limit 1824; 1137 asked for, 1137 of them new; the last at 5 s of 40
+1440x900, built+follow, a minute's standing: 694 drawn, 694 pictures in use, 1137 held (397 MB plain, 98 MB at 1 byte a dot), limit 1400; 0 asked for, 0 of them new; the last at 0 s of 60
+1440x900, built+follow, looking to the side and back: 701 drawn, 820 pictures in use, 1473 held (515 MB plain, 128 MB at 1 byte a dot), limit 1640; 661 asked for, 661 of them new; the last at 3 s of 15
+1440x900, built+follow, a minute's climb and turn: 711 drawn, 713 pictures in use, 1420 held (497 MB plain, 123 MB at 1 byte a dot), limit 1426; 1634 asked for, 1406 of them new; the last at 60 s of 60
+1440x900, built+follow+coarser, settling: 695 drawn, 747 pictures in use, 951 held (332 MB plain, 82 MB at 1 byte a dot), limit 1494; 951 asked for, 951 of them new; the last at 5 s of 40
+1440x900, built+follow+coarser, a minute's standing: 694 drawn, 515 pictures in use, 951 held (332 MB plain, 82 MB at 1 byte a dot), limit 1400; 0 asked for, 0 of them new; the last at 0 s of 60
+1440x900, built+follow+coarser, looking to the side and back: 701 drawn, 655 pictures in use, 1400 held (490 MB plain, 121 MB at 1 byte a dot), limit 1400; 541 asked for, 541 of them new; the last at 3 s of 15
+1440x900, built+follow+coarser, a minute's climb and turn: 711 drawn, 535 pictures in use, 1400 held (490 MB plain, 121 MB at 1 byte a dot), limit 1400; 1092 asked for, 1008 of them new; the last at 60 s of 60
+3456x2234, today, settling: 2722 drawn, 2573 pictures in use, 2585 held (904 MB plain, 224 MB at 1 byte a dot), limit 1400; 11701 asked for, 4093 of them new; the last at 40 s of 40
+3456x2234, today, a minute's standing: 2722 drawn, 2727 pictures in use, 2744 held (960 MB plain, 238 MB at 1 byte a dot), limit 1400; 304 asked for, 0 of them new; the last at 1 s of 60
+3456x2234, today, looking to the side and back: 2722 drawn, 2587 pictures in use, 2740 held (959 MB plain, 238 MB at 1 byte a dot), limit 1400; 4500 asked for, 1164 of them new; the last at 15 s of 15
+3456x2234, today, a minute's climb and turn: 2743 drawn, 1978 pictures in use, 1997 held (698 MB plain, 173 MB at 1 byte a dot), limit 1400; 18000 asked for, 5517 of them new; the last at 60 s of 60
+3456x2234, built, settling: 2722 drawn, 3531 pictures in use, 3540 held (1239 MB plain, 307 MB at 1 byte a dot), limit 1400; 4093 asked for, 4093 of them new; the last at 15 s of 40
+3456x2234, built, a minute's standing: 2722 drawn, 2722 pictures in use, 2730 held (955 MB plain, 237 MB at 1 byte a dot), limit 1400; 0 asked for, 0 of them new; the last at 0 s of 60
+3456x2234, built, looking to the side and back: 2722 drawn, 2587 pictures in use, 2740 held (959 MB plain, 238 MB at 1 byte a dot), limit 1400; 4500 asked for, 1275 of them new; the last at 15 s of 15
+3456x2234, built, a minute's climb and turn: 2743 drawn, 2821 pictures in use, 2834 held (991 MB plain, 246 MB at 1 byte a dot), limit 1400; 12570 asked for, 6950 of them new; the last at 60 s of 60
+3456x2234, built+follow, settling: 2722 drawn, 3531 pictures in use, 4093 held (1432 MB plain, 356 MB at 1 byte a dot), limit 7062; 4093 asked for, 4093 of them new; the last at 15 s of 40
+3456x2234, built+follow, a minute's standing: 2722 drawn, 2722 pictures in use, 4093 held (1432 MB plain, 356 MB at 1 byte a dot), limit 5444; 0 asked for, 0 of them new; the last at 0 s of 60
+3456x2234, built+follow, looking to the side and back: 2722 drawn, 3244 pictures in use, 5971 held (2089 MB plain, 519 MB at 1 byte a dot), limit 6488; 2887 asked for, 2887 of them new; the last at 14 s of 15
+3456x2234, built+follow, a minute's climb and turn: 2743 drawn, 2830 pictures in use, 5987 held (2095 MB plain, 520 MB at 1 byte a dot), limit 6304; 6403 asked for, 5383 of them new; the last at 60 s of 60
+3456x2234, built+follow+coarser, settling: 2722 drawn, 2855 pictures in use, 3331 held (1165 MB plain, 289 MB at 1 byte a dot), limit 5710; 3331 asked for, 3331 of them new; the last at 12 s of 40
+3456x2234, built+follow+coarser, a minute's standing: 2722 drawn, 2078 pictures in use, 3331 held (1165 MB plain, 289 MB at 1 byte a dot), limit 4156; 0 asked for, 0 of them new; the last at 0 s of 60
+3456x2234, built+follow+coarser, looking to the side and back: 2722 drawn, 2580 pictures in use, 4687 held (1640 MB plain, 407 MB at 1 byte a dot), limit 5160; 2304 asked for, 2304 of them new; the last at 11 s of 15
+3456x2234, built+follow+coarser, a minute's climb and turn: 2743 drawn, 2148 pictures in use, 4694 held (1642 MB plain, 408 MB at 1 byte a dot), limit 4866; 5007 asked for, 4092 of them new; the last at 60 s of 60
+5120x2880, today, settling: 2862 drawn, 2211 pictures in use, 2229 held (780 MB plain, 193 MB at 1 byte a dot), limit 1400; 11738 asked for, 4289 of them new; the last at 40 s of 40
+5120x2880, today, a minute's standing: 4506 drawn, 4511 pictures in use, 4528 held (1584 MB plain, 393 MB at 1 byte a dot), limit 1400; 8493 asked for, 2353 of them new; the last at 28 s of 60
+5120x2880, today, looking to the side and back: 4506 drawn, 4292 pictures in use, 4524 held (1583 MB plain, 393 MB at 1 byte a dot), limit 1400; 4500 asked for, 1084 of them new; the last at 15 s of 15
+5120x2880, today, a minute's climb and turn: 4516 drawn, 1949 pictures in use, 1969 held (689 MB plain, 171 MB at 1 byte a dot), limit 1400; 18000 asked for, 5428 of them new; the last at 60 s of 60
+5120x2880, built, settling: 2862 drawn, 5808 pictures in use, 5818 held (2036 MB plain, 506 MB at 1 byte a dot), limit 1400; 6642 asked for, 6642 of them new; the last at 23 s of 40
+5120x2880, built, a minute's standing: 4506 drawn, 5234 pictures in use, 5244 held (1835 MB plain, 456 MB at 1 byte a dot), limit 1400; 0 asked for, 0 of them new; the last at 0 s of 60
+5120x2880, built, looking to the side and back: 4506 drawn, 4292 pictures in use, 4524 held (1583 MB plain, 393 MB at 1 byte a dot), limit 1400; 4500 asked for, 1148 of them new; the last at 15 s of 15
+5120x2880, built, a minute's climb and turn: 4516 drawn, 5241 pictures in use, 5263 held (1842 MB plain, 457 MB at 1 byte a dot), limit 1400; 17294 asked for, 11597 of them new; the last at 60 s of 60
+5120x2880, built+follow, settling: 2862 drawn, 5808 pictures in use, 6642 held (2324 MB plain, 577 MB at 1 byte a dot), limit 11616; 6642 asked for, 6642 of them new; the last at 23 s of 40
+5120x2880, built+follow, a minute's standing: 4506 drawn, 5234 pictures in use, 6642 held (2324 MB plain, 577 MB at 1 byte a dot), limit 10468; 0 asked for, 0 of them new; the last at 0 s of 60
+5120x2880, built+follow, looking to the side and back: 4506 drawn, 4534 pictures in use, 8942 held (3129 MB plain, 777 MB at 1 byte a dot), limit 9068; 2950 asked for, 2950 of them new; the last at 14 s of 15
+5120x2880, built+follow, a minute's climb and turn: 4516 drawn, 5261 pictures in use, 10506 held (3677 MB plain, 914 MB at 1 byte a dot), limit 10522; 10454 asked for, 9811 of them new; the last at 60 s of 60
+5120x2880, built+follow+coarser, settling: 2862 drawn, 4704 pictures in use, 5394 held (1887 MB plain, 469 MB at 1 byte a dot), limit 9408; 5394 asked for, 5394 of them new; the last at 19 s of 40
+5120x2880, built+follow+coarser, a minute's standing: 4506 drawn, 3986 pictures in use, 5394 held (1887 MB plain, 469 MB at 1 byte a dot), limit 7972; 0 asked for, 0 of them new; the last at 0 s of 60
+5120x2880, built+follow+coarser, looking to the side and back: 4506 drawn, 3652 pictures in use, 7222 held (2527 MB plain, 628 MB at 1 byte a dot), limit 7304; 2950 asked for, 2950 of them new; the last at 14 s of 15
+5120x2880, built+follow+coarser, a minute's climb and turn: 4516 drawn, 3975 pictures in use, 7945 held (2780 MB plain, 691 MB at 1 byte a dot), limit 7950; 8031 asked for, 7132 of them new; the last at 60 s of 60
+2880x1800, today, settling: 1975 drawn, 1980 pictures in use, 1998 held (699 MB plain, 173 MB at 1 byte a dot), limit 1400; 8694 asked for, 2996 of them new; the last at 30 s of 40
+2880x1800, today, a minute's standing: 1975 drawn, 1975 pictures in use, 1983 held (694 MB plain, 172 MB at 1 byte a dot), limit 1400; 0 asked for, 0 of them new; the last at 0 s of 60
+2880x1800, today, looking to the side and back: 1975 drawn, 1877 pictures in use, 1993 held (697 MB plain, 173 MB at 1 byte a dot), limit 1400; 4500 asked for, 1173 of them new; the last at 15 s of 15
+2880x1800, today, a minute's climb and turn: 1986 drawn, 1984 pictures in use, 2003 held (701 MB plain, 174 MB at 1 byte a dot), limit 1400; 13763 asked for, 4565 of them new; the last at 60 s of 60
+2880x1800, built, settling: 1975 drawn, 2554 pictures in use, 2563 held (897 MB plain, 222 MB at 1 byte a dot), limit 1400; 2996 asked for, 2996 of them new; the last at 12 s of 40
+2880x1800, built, a minute's standing: 1975 drawn, 1975 pictures in use, 1983 held (694 MB plain, 172 MB at 1 byte a dot), limit 1400; 0 asked for, 0 of them new; the last at 0 s of 60
+2880x1800, built, looking to the side and back: 1975 drawn, 1877 pictures in use, 1993 held (697 MB plain, 173 MB at 1 byte a dot), limit 1400; 4500 asked for, 1309 of them new; the last at 15 s of 15
+2880x1800, built, a minute's climb and turn: 1986 drawn, 2018 pictures in use, 2029 held (710 MB plain, 176 MB at 1 byte a dot), limit 1400; 8792 asked for, 4434 of them new; the last at 60 s of 60
+2880x1800, built+follow, settling: 1975 drawn, 2554 pictures in use, 2996 held (1048 MB plain, 260 MB at 1 byte a dot), limit 5108; 2996 asked for, 2996 of them new; the last at 12 s of 40
+2880x1800, built+follow, a minute's standing: 1975 drawn, 1975 pictures in use, 2996 held (1048 MB plain, 260 MB at 1 byte a dot), limit 3950; 0 asked for, 0 of them new; the last at 0 s of 60
+2880x1800, built+follow, looking to the side and back: 1975 drawn, 2329 pictures in use, 4234 held (1481 MB plain, 368 MB at 1 byte a dot), limit 4658; 2012 asked for, 2012 of them new; the last at 10 s of 15
+2880x1800, built+follow, a minute's climb and turn: 1986 drawn, 2024 pictures in use, 4238 held (1483 MB plain, 368 MB at 1 byte a dot), limit 4294; 4439 asked for, 3767 of them new; the last at 60 s of 60
+2880x1800, built+follow+coarser, settling: 1975 drawn, 2077 pictures in use, 2452 held (858 MB plain, 213 MB at 1 byte a dot), limit 4154; 2452 asked for, 2452 of them new; the last at 24 s of 40
+2880x1800, built+follow+coarser, a minute's standing: 1975 drawn, 1509 pictures in use, 2452 held (858 MB plain, 213 MB at 1 byte a dot), limit 3018; 0 asked for, 0 of them new; the last at 0 s of 60
+2880x1800, built+follow+coarser, looking to the side and back: 1975 drawn, 1858 pictures in use, 3322 held (1162 MB plain, 289 MB at 1 byte a dot), limit 3716; 1600 asked for, 1600 of them new; the last at 8 s of 15
+2880x1800, built+follow+coarser, a minute's climb and turn: 1986 drawn, 1537 pictures in use, 3252 held (1138 MB plain, 282 MB at 1 byte a dot), limit 3252; 3482 asked for, 2853 of them new; the last at 60 s of 60
+3840x2160, today, settling: 2828 drawn, 2294 pictures in use, 2305 held (806 MB plain, 200 MB at 1 byte a dot), limit 1400; 11738 asked for, 4220 of them new; the last at 40 s of 40
+3840x2160, today, a minute's standing: 2828 drawn, 2832 pictures in use, 2848 held (996 MB plain, 247 MB at 1 byte a dot), limit 1400; 904 asked for, 0 of them new; the last at 3 s of 60
+3840x2160, today, looking to the side and back: 2828 drawn, 2694 pictures in use, 2846 held (996 MB plain, 247 MB at 1 byte a dot), limit 1400; 4500 asked for, 1149 of them new; the last at 15 s of 15
+3840x2160, today, a minute's climb and turn: 2855 drawn, 2452 pictures in use, 2472 held (865 MB plain, 215 MB at 1 byte a dot), limit 1400; 18000 asked for, 5545 of them new; the last at 60 s of 60
+3840x2160, built, settling: 2828 drawn, 3657 pictures in use, 3667 held (1283 MB plain, 319 MB at 1 byte a dot), limit 1400; 4220 asked for, 4220 of them new; the last at 15 s of 40
+3840x2160, built, a minute's standing: 2828 drawn, 2828 pictures in use, 2836 held (992 MB plain, 246 MB at 1 byte a dot), limit 1400; 0 asked for, 0 of them new; the last at 0 s of 60
+3840x2160, built, looking to the side and back: 2828 drawn, 2694 pictures in use, 2846 held (996 MB plain, 247 MB at 1 byte a dot), limit 1400; 4500 asked for, 1244 of them new; the last at 15 s of 15
+3840x2160, built, a minute's climb and turn: 2855 drawn, 2910 pictures in use, 2924 held (1023 MB plain, 254 MB at 1 byte a dot), limit 1400; 12163 asked for, 6618 of them new; the last at 60 s of 60
+3840x2160, built+follow, settling: 2828 drawn, 3657 pictures in use, 4220 held (1477 MB plain, 367 MB at 1 byte a dot), limit 7314; 4220 asked for, 4220 of them new; the last at 15 s of 40
+3840x2160, built+follow, a minute's standing: 2828 drawn, 2828 pictures in use, 4220 held (1477 MB plain, 367 MB at 1 byte a dot), limit 5656; 0 asked for, 0 of them new; the last at 0 s of 60
+3840x2160, built+follow, looking to the side and back: 2828 drawn, 3347 pictures in use, 6129 held (2145 MB plain, 533 MB at 1 byte a dot), limit 6694; 2758 asked for, 2758 of them new; the last at 14 s of 15
+3840x2160, built+follow, a minute's climb and turn: 2855 drawn, 2926 pictures in use, 6189 held (2166 MB plain, 538 MB at 1 byte a dot), limit 6490; 5971 asked for, 5151 of them new; the last at 60 s of 60
+3840x2160, built+follow+coarser, settling: 2828 drawn, 2932 pictures in use, 3420 held (1197 MB plain, 297 MB at 1 byte a dot), limit 5864; 3420 asked for, 3420 of them new; the last at 13 s of 40
+3840x2160, built+follow+coarser, a minute's standing: 2828 drawn, 2155 pictures in use, 3420 held (1197 MB plain, 297 MB at 1 byte a dot), limit 4310; 0 asked for, 0 of them new; the last at 0 s of 60
+3840x2160, built+follow+coarser, looking to the side and back: 2828 drawn, 2675 pictures in use, 4790 held (1676 MB plain, 416 MB at 1 byte a dot), limit 5350; 2212 asked for, 2212 of them new; the last at 11 s of 15
+3840x2160, built+follow+coarser, a minute's climb and turn: 2855 drawn, 2222 pictures in use, 4794 held (1677 MB plain, 417 MB at 1 byte a dot), limit 5010; 4637 asked for, 3878 of them new; the last at 60 s of 60
+1440x900, built+room5600, settling: 695 drawn, 912 pictures in use, 1137 held (397 MB plain, 98 MB at 1 byte a dot), limit 5600; 1137 asked for, 1137 of them new; the last at 5 s of 40
+1440x900, built+room5600, a minute's standing: 694 drawn, 694 pictures in use, 1137 held (397 MB plain, 98 MB at 1 byte a dot), limit 5600; 0 asked for, 0 of them new; the last at 0 s of 60
+1440x900, built+room5600, looking to the side and back: 701 drawn, 820 pictures in use, 1798 held (629 MB plain, 156 MB at 1 byte a dot), limit 5600; 661 asked for, 661 of them new; the last at 3 s of 15
+1440x900, built+room5600, a minute's climb and turn: 711 drawn, 713 pictures in use, 3204 held (1121 MB plain, 278 MB at 1 byte a dot), limit 5600; 1406 asked for, 1406 of them new; the last at 60 s of 60
+1440x900, built+room8000, settling: 695 drawn, 912 pictures in use, 1137 held (397 MB plain, 98 MB at 1 byte a dot), limit 8000; 1137 asked for, 1137 of them new; the last at 5 s of 40
+1440x900, built+room8000, a minute's standing: 694 drawn, 694 pictures in use, 1137 held (397 MB plain, 98 MB at 1 byte a dot), limit 8000; 0 asked for, 0 of them new; the last at 0 s of 60
+1440x900, built+room8000, looking to the side and back: 701 drawn, 820 pictures in use, 1798 held (629 MB plain, 156 MB at 1 byte a dot), limit 8000; 661 asked for, 661 of them new; the last at 3 s of 15
+1440x900, built+room8000, a minute's climb and turn: 711 drawn, 713 pictures in use, 3204 held (1121 MB plain, 278 MB at 1 byte a dot), limit 8000; 1406 asked for, 1406 of them new; the last at 60 s of 60
+2880x1800, built+room5600, settling: 1975 drawn, 2554 pictures in use, 2996 held (1048 MB plain, 260 MB at 1 byte a dot), limit 5600; 2996 asked for, 2996 of them new; the last at 12 s of 40
+2880x1800, built+room5600, a minute's standing: 1975 drawn, 1975 pictures in use, 2996 held (1048 MB plain, 260 MB at 1 byte a dot), limit 5600; 0 asked for, 0 of them new; the last at 0 s of 60
+2880x1800, built+room5600, looking to the side and back: 1975 drawn, 2329 pictures in use, 5008 held (1752 MB plain, 435 MB at 1 byte a dot), limit 5600; 2012 asked for, 2012 of them new; the last at 10 s of 15
+2880x1800, built+room5600, a minute's climb and turn: 1986 drawn, 2025 pictures in use, 5600 held (1960 MB plain, 487 MB at 1 byte a dot), limit 5600; 3988 asked for, 3767 of them new; the last at 60 s of 60
+2880x1800, built+room8000, settling: 1975 drawn, 2554 pictures in use, 2996 held (1048 MB plain, 260 MB at 1 byte a dot), limit 8000; 2996 asked for, 2996 of them new; the last at 12 s of 40
+2880x1800, built+room8000, a minute's standing: 1975 drawn, 1975 pictures in use, 2996 held (1048 MB plain, 260 MB at 1 byte a dot), limit 8000; 0 asked for, 0 of them new; the last at 0 s of 60
+2880x1800, built+room8000, looking to the side and back: 1975 drawn, 2329 pictures in use, 5008 held (1752 MB plain, 435 MB at 1 byte a dot), limit 8000; 2012 asked for, 2012 of them new; the last at 10 s of 15
+2880x1800, built+room8000, a minute's climb and turn: 1986 drawn, 2024 pictures in use, 8000 held (2800 MB plain, 696 MB at 1 byte a dot), limit 8000; 3794 asked for, 3767 of them new; the last at 60 s of 60
+3456x2234, built+room5600, settling: 2722 drawn, 3531 pictures in use, 4093 held (1432 MB plain, 356 MB at 1 byte a dot), limit 5600; 4093 asked for, 4093 of them new; the last at 15 s of 40
+3456x2234, built+room5600, a minute's standing: 2722 drawn, 2722 pictures in use, 4093 held (1432 MB plain, 356 MB at 1 byte a dot), limit 5600; 0 asked for, 0 of them new; the last at 0 s of 60
+3456x2234, built+room5600, looking to the side and back: 2722 drawn, 3244 pictures in use, 5600 held (1960 MB plain, 487 MB at 1 byte a dot), limit 5600; 2887 asked for, 2887 of them new; the last at 14 s of 15
+3456x2234, built+room5600, a minute's climb and turn: 2743 drawn, 2830 pictures in use, 5600 held (1960 MB plain, 487 MB at 1 byte a dot), limit 5600; 6285 asked for, 5383 of them new; the last at 60 s of 60
+3456x2234, built+room8000, settling: 2722 drawn, 3531 pictures in use, 4093 held (1432 MB plain, 356 MB at 1 byte a dot), limit 8000; 4093 asked for, 4093 of them new; the last at 15 s of 40
+3456x2234, built+room8000, a minute's standing: 2722 drawn, 2722 pictures in use, 4093 held (1432 MB plain, 356 MB at 1 byte a dot), limit 8000; 0 asked for, 0 of them new; the last at 0 s of 60
+3456x2234, built+room8000, looking to the side and back: 2722 drawn, 3244 pictures in use, 6980 held (2443 MB plain, 607 MB at 1 byte a dot), limit 8000; 2887 asked for, 2887 of them new; the last at 14 s of 15
+3456x2234, built+room8000, a minute's climb and turn: 2743 drawn, 2832 pictures in use, 8000 held (2800 MB plain, 696 MB at 1 byte a dot), limit 8000; 5684 asked for, 5383 of them new; the last at 60 s of 60
+3840x2160, built+room5600, settling: 2828 drawn, 3657 pictures in use, 4220 held (1477 MB plain, 367 MB at 1 byte a dot), limit 5600; 4220 asked for, 4220 of them new; the last at 15 s of 40
+3840x2160, built+room5600, a minute's standing: 2828 drawn, 2828 pictures in use, 4220 held (1477 MB plain, 367 MB at 1 byte a dot), limit 5600; 0 asked for, 0 of them new; the last at 0 s of 60
+3840x2160, built+room5600, looking to the side and back: 2828 drawn, 3347 pictures in use, 5600 held (1960 MB plain, 487 MB at 1 byte a dot), limit 5600; 2758 asked for, 2758 of them new; the last at 14 s of 15
+3840x2160, built+room5600, a minute's climb and turn: 2855 drawn, 2926 pictures in use, 5600 held (1960 MB plain, 487 MB at 1 byte a dot), limit 5600; 6048 asked for, 5151 of them new; the last at 60 s of 60
+3840x2160, built+room8000, settling: 2828 drawn, 3657 pictures in use, 4220 held (1477 MB plain, 367 MB at 1 byte a dot), limit 8000; 4220 asked for, 4220 of them new; the last at 15 s of 40
+3840x2160, built+room8000, a minute's standing: 2828 drawn, 2828 pictures in use, 4220 held (1477 MB plain, 367 MB at 1 byte a dot), limit 8000; 0 asked for, 0 of them new; the last at 0 s of 60
+3840x2160, built+room8000, looking to the side and back: 2828 drawn, 3347 pictures in use, 6978 held (2442 MB plain, 607 MB at 1 byte a dot), limit 8000; 2758 asked for, 2758 of them new; the last at 14 s of 15
+3840x2160, built+room8000, a minute's climb and turn: 2855 drawn, 2929 pictures in use, 8000 held (2800 MB plain, 696 MB at 1 byte a dot), limit 8000; 5441 asked for, 5151 of them new; the last at 60 s of 60
+5120x2880, built+room5600, settling: 2862 drawn, 5808 pictures in use, 5818 held (2036 MB plain, 506 MB at 1 byte a dot), limit 5600; 6642 asked for, 6642 of them new; the last at 23 s of 40
+5120x2880, built+room5600, a minute's standing: 4506 drawn, 5234 pictures in use, 5600 held (1960 MB plain, 487 MB at 1 byte a dot), limit 5600; 0 asked for, 0 of them new; the last at 0 s of 60
+5120x2880, built+room5600, looking to the side and back: 4506 drawn, 4507 pictures in use, 5600 held (1960 MB plain, 487 MB at 1 byte a dot), limit 5600; 3922 asked for, 1961 of them new; the last at 15 s of 15
+5120x2880, built+room5600, a minute's climb and turn: 4516 drawn, 5259 pictures in use, 5600 held (1960 MB plain, 487 MB at 1 byte a dot), limit 5600; 13137 asked for, 10791 of them new; the last at 60 s of 60
+5120x2880, built+room8000, settling: 2862 drawn, 5808 pictures in use, 6642 held (2324 MB plain, 577 MB at 1 byte a dot), limit 8000; 6642 asked for, 6642 of them new; the last at 23 s of 40
+5120x2880, built+room8000, a minute's standing: 4506 drawn, 5234 pictures in use, 6642 held (2324 MB plain, 577 MB at 1 byte a dot), limit 8000; 0 asked for, 0 of them new; the last at 0 s of 60
+5120x2880, built+room8000, looking to the side and back: 4506 drawn, 4534 pictures in use, 8000 held (2800 MB plain, 696 MB at 1 byte a dot), limit 8000; 2950 asked for, 2950 of them new; the last at 14 s of 15
+5120x2880, built+room8000, a minute's climb and turn: 4516 drawn, 5261 pictures in use, 8000 held (2800 MB plain, 696 MB at 1 byte a dot), limit 8000; 11276 asked for, 9811 of them new; the last at 60 s of 60

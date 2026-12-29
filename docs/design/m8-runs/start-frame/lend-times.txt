@@ -1,0 +1,90 @@
+no 1 KJAC 100.900
+no 1 PLACE 0 true 45.815
+no 1 PLACE 1 false 2.153
+no 1 PLACE 2 false 2.239
+no 1 PLACE 3 false 2.471
+yes 1 KJAC 39.087
+yes 1 PLACE 0 true 8.417
+yes 1 PLACE 1 false 2.100
+yes 1 PLACE 2 false 2.064
+yes 1 PLACE 3 false 2.011
+no 2 KJAC 80.528
+no 2 PLACE 0 true 47.353
+no 2 PLACE 1 false 2.893
+no 2 PLACE 2 false 2.105
+no 2 PLACE 3 false 2.461
+yes 2 KJAC 39.580
+yes 2 PLACE 0 true 8.223
+yes 2 PLACE 1 false 2.157
+yes 2 PLACE 2 false 2.073
+yes 2 PLACE 3 false 2.570
+no 3 KJAC 76.088
+no 3 PLACE 0 true 44.591
+no 3 PLACE 1 false 2.098
+no 3 PLACE 2 false 2.201
+no 3 PLACE 3 false 2.077
+yes 3 KJAC 40.069
+yes 3 PLACE 0 true 8.831
+yes 3 PLACE 1 false 2.123
+yes 3 PLACE 2 false 2.418
+yes 3 PLACE 3 false 2.050
+no 4 KJAC 76.337
+no 4 PLACE 0 true 44.035
+no 4 PLACE 1 false 2.075
+no 4 PLACE 2 false 2.153
+no 4 PLACE 3 false 2.270
+yes 4 KJAC 39.768
+yes 4 PLACE 0 true 8.835
+yes 4 PLACE 1 false 2.097
+yes 4 PLACE 2 false 2.284
+yes 4 PLACE 3 false 2.243
+no 5 KJAC 81.859
+no 5 PLACE 0 true 45.849
+no 5 PLACE 1 false 2.148
+no 5 PLACE 2 false 2.167
+no 5 PLACE 3 false 2.158
+yes 5 KJAC 39.281
+yes 5 PLACE 0 true 8.219
+yes 5 PLACE 1 false 2.120
+yes 5 PLACE 2 false 2.151
+yes 5 PLACE 3 false 2.135
+no 6 KJAC 77.045
+no 6 PLACE 0 true 44.773
+no 6 PLACE 1 false 2.176
+no 6 PLACE 2 false 2.020
+no 6 PLACE 3 false 2.125
+yes 6 KJAC 39.438
+yes 6 PLACE 0 true 8.493
+yes 6 PLACE 1 false 2.138
+yes 6 PLACE 2 false 2.124
+yes 6 PLACE 3 false 2.097
+no 7 KJAC 75.259
+no 7 PLACE 0 true 44.237
+no 7 PLACE 1 false 2.064
+no 7 PLACE 2 false 2.169
+no 7 PLACE 3 false 2.047
+yes 7 KJAC 39.595
+yes 7 PLACE 0 true 8.347
+yes 7 PLACE 1 false 2.101
+yes 7 PLACE 2 false 2.049
+yes 7 PLACE 3 false 2.230
+no 8 KJAC 75.778
+no 8 PLACE 0 true 44.249
+no 8 PLACE 1 false 2.917
+no 8 PLACE 2 false 2.221
+no 8 PLACE 3 false 2.213
+yes 8 KJAC 39.672
+yes 8 PLACE 0 true 8.498
+yes 8 PLACE 1 false 2.345
+yes 8 PLACE 2 false 2.486
+yes 8 PLACE 3 false 2.122
+no 9 KJAC 76.121
+no 9 PLACE 0 true 45.197
+no 9 PLACE 1 false 2.232
+no 9 PLACE 2 false 2.189
+no 9 PLACE 3 false 2.091
+yes 9 KJAC 40.317
+yes 9 PLACE 0 true 8.586
+yes 9 PLACE 1 false 2.163
+yes 9 PLACE 2 false 2.151
+yes 9 PLACE 3 false 2.121

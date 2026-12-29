@@ -55,6 +55,7 @@ What it changes, and what it doesn't:
 - **The answer is for the client as described.** A change that makes it heavier (more parallel
   requests, a faster start rate, no backoff, a smaller cache, another User-Agent) gets asked
   again first.
+- **It covers the app, not our scripts.** A survey's own downloads are the automated collecting that the terms forbid (docs/cloud/COORDINATION.md, 28 December).
 - **It covers streaming, not shipping tiles in the app.** The offline seed still has no buildings
   (m8-offline-seed.md, the user's choice of 16 December).
 

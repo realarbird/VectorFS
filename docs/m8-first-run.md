@@ -6,7 +6,7 @@ Mac. This page is the checklist. The results go on a sign-off page, as the earli
 Nothing on the cloud VM can stand in for it: the cloud can build and run the Linux tree, but it
 can't link or open the macOS app.
 
-## Where each item stands (25 December)
+## Where each item stands (28 December)
 
 Antigravity approved the whole lane on 20 December, and main took it the same day (`d50df6f0`).
 On 21 December main also took Antigravity's "Runway ready" fix (`c5ef1c43`), and on 23 December
@@ -14,6 +14,11 @@ its follow-up, with the rest of the lane (`3dbe8367`). So everything the six ite
 On 25 December main took the lane again (`dae71d04`): 13,348 airports to fly from, windsocks and
 beacons, radio navigation, long recordings, and no gray ground where Esri has no close-up picture.
 Later that day it took the autopilot's buttons and seven far-north runways' heights (`b6aa549c`).
+On 28 December it took the lane once more (`63eee1df`): real windsocks from the map, airport buildings and dense cities,
+the far north's ground, runway starts at rest, a flight's start without the stall, a box that says what
+isn't loaded, and pictures that come back after an outage. Later that day it took the lane again (`b37c6e3f`): ground
+that no longer flashes brown while it's in use, less stutter at Kennedy and Amsterdam, a windsock and a light tower
+at airports without models of their own, and dry ground below the sea's level that isn't water.
 
 | Item | State | What it rests on |
 | --- | --- | --- |
@@ -25,13 +30,20 @@ Later that day it took the autopilot's buttons and seven far-north runways' heig
 | 6. Relaunch | Ready | A second launch skips the welcome screen and opens in flight at the last flight. On Linux (lavapipe, a capture flight), the terrain under the start was ready 54.5 s after launch with an empty cache and 22.0 s with a warm one (m8-package.md, rows 3 and 4). The Mac's times are what this check measures |
 
 **Known gaps, not failures of the check:**
-- **The autopilot's altitude hold.** With only ALT on, it can settle about 75 to 110 ft off its altitude. A fix is
-  planned (m8-autopilot-buttons.md has the measurements).
-- **The offline notice.** The live status of streamed data (m8-data-status.md) reaches the log
-  and the developer overlay. The product UI hides the overlay unless `--dev` is given. The UI
-  itself shows only the welcome screen's fixed note ("VectorFS continues offline using any cached
-  tiles") and the weather sheet's "METAR offline" line. The live notice's words and place are
-  Antigravity's (M8 part 3), not started.
+- **The autopilot's altitude hold** is still the older one. With only ALT on, it can settle about 75 to 110 ft off its
+  altitude, and with little power it slows until it lets go. A newer one is built and waits: with the flaps out it swings the wings
+  (m8-players-on-law-1.md). NAV and APR wait with it.
+- **The ground can still turn flat and brown for a single frame** where new ground comes into view: some 1.5% of the frames on a full
+  screen, fewer in a small window. Before `b37c6e3f` it was 64% on a full screen, by Claude2's count (m8-ground-flash-mend.md).
+- **Very large windows.** Above about 4K some of the ground isn't drawn (seen at 5120 x 2880). In any large window the game loads
+  the same ground pictures more than once, which costs data. Both are being mended (m8-ground-full-screen.md). A window of
+  1440 x 900 has neither.
+- **Old recordings.** Ones made before this main are refused where the ground has been mended: around false pits in the elevation
+  (Kennedy and LaGuardia among them), in the far north, and at about 1,200 airports with dry ground at or below the sea's level
+  (San Francisco, Newark, Miami and Amsterdam among them; m8-below-sea-level.md). The refusal names the terrain.
+- **What isn't loaded.** A box at the bottom says so while a start waits for its ground, and for 20 s or so in flight when some scenery
+  couldn't be loaded. At Jackson Hole offline it names the far ground
+  heights, the satellite pictures and the buildings, which the seed leaves out (m8-missing-data-notice.md).
 - **"Runway ready."** Fixed on main since `c5ef1c43` (21 December). Before it, UI step 2's
   "Runway ready" start couldn't start a flight (bus `4108cf8a`). Antigravity's fix (approved, bus
   `748e2533`) starts on the runway with the engine idling and the parking brake set. Since
@@ -41,7 +53,7 @@ Later that day it took the autopilot's buttons and seven far-north runways' heig
 
 In your usual account, with the checkout:
 
-1. Check out `main` at `b6aa549c` or later.
+1. Check out `main` at `63eee1df` or later.
 2. Build the app, as `docs/install.md` says:
 
 ```bash

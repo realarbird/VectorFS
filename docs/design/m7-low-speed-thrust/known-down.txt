@@ -1,0 +1,127 @@
+# start 2026-12-27T20:43:21Z cc3c36b7
+
+running 1 test
+test ground::taxi::air::fit::gf4_gf5_gf7_and_one_with_the_brakes_at_their_least has been running for over 60 seconds
+GF5: the observations are the model's own at p*, the prior's weight 0
+phi 3.606608347e-5: data 3.606608347e-5, prior 0.000000000e0
+stopped by SmallDecrease after 17 trials, 3 accepted
+
+rows, ft: source | observed | u | start | end | residual at the start | at the end
+take-off, POH page iii, sea level ISA | 894.3704 | 89.4370 | 872.0816 | 894.3397 | -0.2492 | -3.442e-4
+take-off, Fig. 5-4, 0 ft, 0 C | 790.8727 | 79.0873 | 769.5734 | 790.8189 | -0.2693 | -6.801e-4
+take-off, Fig. 5-4, 0 ft, 30 C | 1005.9260 | 100.5926 | 983.4542 | 1005.9252 | -0.2234 | -7.490e-6
+take-off, Fig. 5-4, 4000 ft, 0 C | 1154.6242 | 115.4624 | 1131.5731 | 1154.6785 | -0.1996 | +4.707e-4
+take-off, Fig. 5-4, 4000 ft, 20 C | 1361.7249 | 136.1725 | 1338.3242 | 1360.9598 | -0.1718 | -5.619e-3
+landing, POH page iii, sea level ISA | 541.4412 | 81.2162 | 506.8321 | 541.3710 | -0.4261 | -8.645e-4
+landing, Section 5 table, 0 ft, 0 C | 514.6109 | 77.1916 | 481.7676 | 514.5513 | -0.4255 | -7.714e-4
+landing, Section 5 table, 0 ft, 40 C | 586.5895 | 87.9884 | 549.0444 | 586.5151 | -0.4267 | -8.460e-4
+landing, Section 5 table, 4000 ft, 10 C | 612.0664 | 91.8100 | 572.8180 | 611.9973 | -0.4275 | -7.527e-4
+landing, Section 5 table, 8000 ft, 0 C | 684.0328 | 102.6049 | 640.1311 | 683.9570 | -0.4279 | -7.385e-4
+landing, Section 5 table, 8000 ft, 40 C | 774.9636 | 116.2445 | 725.0729 | 774.8795 | -0.4292 | -7.233e-4
+
+reported, not fitted, over 50 ft, ft: source | the handbook's | start | end
+take-off, POH page iii, sea level ISA | 1630 | 1434.8 | 1457.8
+take-off, Fig. 5-4, 0 ft, 0 C | 1465 | 1299.7 | 1322.5
+take-off, Fig. 5-4, 0 ft, 30 C | 1810 | 1579.4 | 1602.7
+take-off, Fig. 5-4, 4000 ft, 0 C | 2120 | 1768.7 | 1791.8
+take-off, Fig. 5-4, 4000 ft, 20 C | 2480 | 2026.0 | 2048.7
+
+at the end: source | speed at the brakes' release, m/s | substeps with a main tire at its sliding limit after its spin-up | the largest normal force on one, N
+take-off, POH page iii, sea level ISA | 2.1e-6 | 42 | 58.2
+take-off, Fig. 5-4, 0 ft, 0 C | 1.8e-6 | 37 | 56.7
+take-off, Fig. 5-4, 0 ft, 30 C | 2.9e-6 | 44 | 55.3
+take-off, Fig. 5-4, 4000 ft, 0 C | 5.8e-6 | 47 | 54.9
+take-off, Fig. 5-4, 4000 ft, 20 C | 9.2e-6 | 51 | 51.5
+landing, POH page iii, sea level ISA | - | 244 | 2726.9
+landing, Section 5 table, 0 ft, 0 C | - | 236 | 2683.5
+landing, Section 5 table, 0 ft, 40 C | - | 258 | 2796.8
+landing, Section 5 table, 4000 ft, 10 C | - | 264 | 2826.0
+landing, Section 5 table, 8000 ft, 0 C | - | 280 | 2848.6
+landing, Section 5 table, 8000 ft, 40 C | - | 303 | 2989.5
+
+parameters: name | start | end | bound | sigma | its prior term's share of phi
+G1 rolling resistance, dry pavement | 0.018 | 0.01516314 | 0.009 to 0.035 | 0.008 | 0.0000
+G2 brake torque per main wheel, N m | 302.25 | 282.00289658 | 281.55420505459034 to 400 | 60 | 0.0000
+G4 the standing propeller's thrust, times ours | 1.55 | 1.44386772 | 1.2 to 1.9 | 0.15 | 0.0000
+H the brakes' hold, times what full throttle needs | 1 | 1.00159362 | 1 to 2.2 | G2's
+
+the scaled Jacobian's singular values, each with its combination
+2.5873e0: +0.203 G1 +0.979 G2 +0.035 G4
+1.1536e0: -0.477 G1 +0.068 G2 +0.876 G4
+8.9018e-2: +0.855 G1 -0.194 G2 +0.481 G4
+
+trials: phi | lambda | accepted | the parameters | H
+1.348658669e0 | 1e-3 | true | 0.01800000 302.250000 1.55000000 | 1.00000000
+6.010936664e-3 | 1e-3 | true | 0.01500699 280.595827 1.43895296 | 1.00000000
+3.606608669e-5 | 1e-4 | true | 0.01516314 282.002897 1.44386772 | 1.00159362
+5.695663229e-4 | 1e-5 | false | 0.01545328 282.074782 1.44653734 | 1.00000000
+5.190777782e-4 | 1e-4 | false | 0.01544643 282.060543 1.44646432 | 1.00000000
+1.991757172e-4 | 1e-3 | false | 0.01539314 281.949688 1.44589584 | 1.00000000
+6.043173652e-5 | 1e-2 | false | 0.01525170 281.817400 1.44439008 | 1.00057281
+5.709925446e-5 | 1e-1 | false | 0.01518875 281.926636 1.44375600 | 1.00140025
+4.731693063e-5 | 1e0 | false | 0.01517178 281.963973 1.44375723 | 1.00153202
+3.699682819e-5 | 1e1 | false | 0.01516426 281.994529 1.44384448 | 1.00158003
+3.613501749e-5 | 1e2 | false | 0.01516325 282.001938 1.44386509 | 1.00159204
+3.607260302e-5 | 1e3 | false | 0.01516315 282.002799 1.44386745 | 1.00159346
+3.606674269e-5 | 1e4 | false | 0.01516314 282.002887 1.44386769 | 1.00159361
+3.606615663e-5 | 1e5 | false | 0.01516314 282.002896 1.44386772 | 1.00159362
+3.606609168e-5 | 1e6 | false | 0.01516314 282.002896 1.44386772 | 1.00159362
+3.606608970e-5 | 1e7 | false | 0.01516314 282.002897 1.44386772 | 1.00159362
+3.606608671e-5 | 1e8 | false | 0.01516314 282.002897 1.44386772 | 1.00159362
+3.606608347e-5 | 1e9 | true | 0.01516314 282.002897 1.44386772 | 1.00159362
+
+{
+  "air_file_sha256": "the estimates, no file",
+  "commit": "this run's commit",
+  "held": "the pavement's dry friction stays the profile's: no fitted row reads it",
+  "holding_margin": {
+    "high": 2.2,
+    "low": 1.0,
+    "name": "H the brakes' hold, times what full throttle needs",
+    "value": 1.0015936239633871
+  },
+  "parameters": [
+    {
+      "estimate": 0.018,
+      "high": 0.035,
+      "low": 0.009,
+      "name": "G1 rolling resistance, dry pavement",
+      "sigma": 0.008,
+      "value": 0.015163139347890993
+    },
+    {
+      "estimate": 230.0,
+      "high": 400.0,
+      "low": 281.55420505459034,
+      "name": "G2 brake torque per main wheel, N m",
+      "sigma": 60.0,
+      "value": 282.0028965827577
+    },
+    {
+      "estimate": 1.55,
+      "high": 1.9,
+      "low": 1.2,
+      "name": "G4 the standing propeller's thrust, times ours",
+      "sigma": 0.15,
+      "value": 1.4438677182286686
+    }
+  ],
+  "rolling_resistance_on": [
+    "asphalt",
+    "concrete"
+  ],
+  "run": "GF5: the observations are the model's own at p*, the prior's weight 0",
+  "standing_thrust_on": "the thrust under V/nD 0.42, times 1 + (G4 - 1)(1 - J/0.42)^1.1"
+}
+
+GF5: name | p* | found | the difference, % of its bound's width
+G1 rolling resistance, dry pavement | 0.015300 | 0.015163 | -0.5264
+H the brakes' hold, times what full throttle needs | 1.000000 | 1.001594 | +0.1328
+G4 the standing propeller's thrust, times ours | 1.445000 | 1.443868 | -0.1618
+GF7: 18 iterates, 0 outside a bound, 0 with a row that failed; 9.2e-6 m/s at the answer's fastest release
+GF4: the second run, on one thread, gives the same bytes: true
+test ground::taxi::air::fit::gf4_gf5_gf7_and_one_with_the_brakes_at_their_least ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 738 filtered out; finished in 5396.19s
+
+# exit 0 at 2026-12-27T22:13:18Z

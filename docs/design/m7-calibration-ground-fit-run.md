@@ -274,3 +274,95 @@ airplane is version 2, the air file is `b1cf0da4…`, G1 0.018 and G2 230 N·m.
 - **The real fit isn't run.** Its result is known, and it has one run.
 - **It would miss the policy too.** The take-off roll's tolerance is ±10%, and the held-out rows have take-offs among them.
 - **The cause and a proposal are in `m7-low-speed-thrust.md`:** the propeller's thrust at low speed.
+
+## Added on 28 December: does the friction matter on version 2's legs? Measured before the fit (the lead)
+
+**G4 is approved (bus `7696c96e`), so the fit could run. One thing has to be settled first.** The plan stops the file if a roll moves by more than 0.05 of its u at a friction of 0.5 or 1.0. That limit and the prediction beside it
+("every row moves by under 0.03") are from version 1, where the tires slid for 13 and 43 substeps in two of the six landings. **On version 2 they slide in all six:** 217 to 272 substeps in run 31, and 255 to 326 at the
+answer that's predicted now (run 35, G4 1.4). A tire that slides gives the friction's force and not the brake's. "On the day version 2 is taken" above asked for a prediction of it. Section 4 of m7-low-speed-thrust.md has none, and I sent it for review without one.
+
+**So I measure it before the fit, as run 31 did the rolls.** A throwaway test on the code that lands: the 11 rolls at one fixed point near the predicted answer, G1 0.0145, G2 262 N·m and G4 1.43 (H 1.008, so the brakes hold), at frictions of 0.5, 0.65, 0.8, 1.0 and with none given.
+It fits nothing and writes no file.
+
+**What I expect, written at 23:40 UTC before it's built:**
+
+| | At 0.5 | At 1.0 |
+| --- | --- | --- |
+| The five take-offs | under 0.01 of u | under 0.01 |
+| The six landings | **0.15 to 0.5 of u longer** | 0.03 to 0.15 shorter |
+
+- **On paper:** a braked main slides while its load is under 860 N over the friction, some 1,100 N at 0.8 and 1,700 N at 0.5. So it slides for longer, and with less force. About 1 s of that at 400 N less on each wheel leaves some 0.7 m/s, and over the whole roll that's some 10 m, near 0.4 of u.
+- 0.8 given and none given are the same to the bit. If not, the check itself is wrong.
+- **At the fit's end** the report's count is 30 to 45 substeps on the take-offs and 245 to 345 on the landings, and 10 to 18 before a tire has rolled.
+
+**What each result means:**
+- **No row past 0.05:** the fit runs as approved.
+- **A row past 0.05: the fit isn't run.** Its own check would stop the file, and it has one run. The question goes to Antigravity with these numbers: whether the friction gets a number, a source or another limit. Nothing is changed here before that.
+
+**As run (run 36, 29 December, 00:00 UTC, the output committed before it was read): no row is past 0.05, so the fit runs as approved.** How far each roll moves, in parts of its u:
+
+| Friction | Take-offs | Landings | Substeps that slide on a landing |
+| --- | --- | --- | --- |
+| 0.5 | under 0.0001 | **−0.034 to −0.039** | 927 to 1,052 |
+| 0.65 | under 0.0001 | +0.002 | 445 to 506 |
+| 0.8, the ground's own | the same to the bit | the same to the bit | 265 to 335 |
+| 1.0 | under 0.0001 | −0.001 | 178 to 224 |
+
+- **My expectation was wrong, in size and in direction.** I'd said the landings would be 0.15 to 0.5 longer at 0.5. They're 4 ft shorter. At 1.0 I'd said 0.03 to 0.15 shorter, and it's a thousandth.
+- **What I'd left out, I think:** a locked wheel is held by the profile's static brake, 1.4 times G2, and a rolling one by G2 alone. So a wheel that stays locked for two seconds can be dragged harder than a rolling one is braked. I haven't proved it, and nothing here rests on it. That 1.4 has no source (m7-low-speed-thrust.md, question 3).
+- **The margin is thin at 0.5,** 0.039 of 0.05, at one point near the predicted answer. If the real answer's brakes are stronger, a row may still pass 0.05. Then the plan stops the file, as it says, and the numbers go to review.
+- The tires' sliding at the fit's end is still predicted as above: 30 to 45 substeps on the take-offs and 245 to 345 on the landings.
+
+## Run 37, the real fit: it stopped without an answer (29 December, 00:21 to 00:25 UTC, on the lane's `625e86dc`)
+
+**No answer, no file, and no value was printed.** The output was committed before it was read. Its one line of result is an error:
+
+> the Jacobian's parameter 2 at 1.3790: take-off, Fig. 5-4, 0 ft, 0 C: the brakes didn't hold it: 0.537 m/s at their release
+
+- **What it says:** parameter 2, counted from 0, is G4. Its step is 0.07, so the fit stood at a G4 of 1.449 or 1.309 and tried the other point. At 1.379 the brakes let the airplane creep before the coldest take-off. "If a row fails to fly during the fit, there's no answer"
+  is the plan's own word for it, and this is a finding for review. **The fit isn't run again without Antigravity's yes.**
+- **What anyone knows of the answer from it:** that the fit passed near a G4 of 1.31 or 1.45, which section 4 of m7-low-speed-thrust.md had predicted (1.37 to 1.49). No roll, no G1, no G2 and no residual was printed.
+
+**The cause, on paper (wrong: run 38, below, measured it): the brakes' lower bound leaves out the rolling resistance.** The bound is 195 · A6 · G4, from 1,800 N of thrust at 0 °C, rounded up from 193. A standing airplane is held by its brakes and by its tires' rolling resistance too.
+- That's some 185 N at a G1 of 0.018, and 90 N at its lower bound of 0.009, of some 2,340 N of thrust at this G4.
+- Every flight that showed the brakes holding had a G1 of 0.0145 or more: run 35 at 0.018 with 1% more torque, run 36 at 0.0145 with 0.8% more, and the known answers of LT4 at 0.0152 and up. I'd predicted a G1 of 0.011 to 0.016 with H at 1, and never asked whether the brakes hold there.
+- So LT4's "the brakes hold every take-off" was true of its two answers and not of the fit's whole range. The mistake is mine, in the bound and in the gate.
+
+**A measurement of the holding alone, written at 00:26 UTC before it's built.** For each of the five take-offs the airplane settles and runs up on its brakes, and only its speed at their release is read. **No take-off is flown and no roll is seen.** The least H that keeps it under 0.01 m/s is found by halving,
+at G1 0.009, 0.0125, 0.018 and 0.035 and G4 1.2, 1.55 and 1.9.
+
+**What I expect:** the coldest row, sea level at 0 °C, always needs the most. The least H is 1.02 to 1.04 at a G1 of 0.009, about 1.01 at 0.0125, 0.98 to 0.99 at 0.018 and 0.90 to 0.93 at 0.035, at a G4 of 1.55. In N·m it's a straight line in G1 and in G4, to about 0.5%.
+
+## Run 38, what holds the airplane (00:27 to 00:34 UTC, 29 December): my cause was wrong
+
+**The rolling resistance does nothing for a standing airplane.** The least H is the same to every printed digit at G1 0.009, 0.0125, 0.018 and 0.035: a locked wheel doesn't roll. So G1 has no part in run 37's stop, and the bound needs none.
+
+**The real cause is smaller. The torque that holds isn't quite in proportion to G4,** and the bound says it is. At the coldest row, sea level at 0 °C, the one that always needs the most:
+
+| G4 | The least G2 that holds, N·m | The bound, 195 · A6 · G4 | The least H |
+| --- | --- | --- | --- |
+| 1.2 | 218.79 | 218.2 | **1.0029** |
+| 1.55 | 281.53 | 281.8 | 0.9991 |
+| 1.9 | 344.30 | 345.4 | 0.9968 |
+
+- It's a straight line, 3.7 N·m plus 179.3 for each unit of G4. **So H at 1 holds above a G4 of about 1.45 and not below,** and the fit stepped to 1.379.
+- **The 3.7 N·m** is some 34 N of push that doesn't grow with G4. It falls with the air's density (3.0 at 4,000 ft and 20 °C). I haven't looked for its cause.
+- **Why nobody saw it:** the bound came from 193 N·m on paper, rounded up to 195, and was never flown at H 1 on the frozen air below a G4 of 1.55. Run 35's five pairs all had 1% more than it. LT4's second answer, G4 1.445 with H at 1, was on the estimates' air, whose A6 is 1. There the 3.7 is a smaller part.
+- **How it fails:** the brakes are short by under 0.1% at 1.379. Once a wheel turns, its brake drops from the static 1.4 times to 1, so the airplane was at 0.537 m/s by the release.
+
+## The mend, for Antigravity's review: 197 in place of 195 (written at 00:35 UTC, before its code)
+
+**The bound becomes 197 · A6 · G4.** On the frozen air that needs an H of 0.993 at a G4 of 1.2, 0.989 at 1.55 and 0.987 at 1.9, so H at 1 holds everywhere with 0.7 to 1.3% to spare. Nothing else changes: G1's and G4's estimates, σ and bounds, G2's prior and upper bound, the method, and what stops the file.
+- **It's a number from a measurement of the brakes alone,** with no take-off flown and no roll seen. Run 37 printed no roll either. So nothing here is chosen by a result.
+- **Why not the straight line itself:** it holds with less to spare and has two numbers in place of one. The 1% costs the landings about half a percent of their length.
+
+**The gates, before the code:**
+1. **HB1, the bound holds, in the everyday tests:** on the frozen air at H 1, the coldest run-up holds at G4 1.2, 1.379 and 1.9. The same test shows that 195 doesn't hold at 1.2.
+2. **HB2, by hand:** at H 1 all five run-ups hold at G4 1.2 to 1.9 in steps of 0.05, on the frozen air and on the estimates'.
+3. **HB3, by hand, every row flies all over the fit's range:** at the eight corners of G1, H and G4 on the frozen air, all 11 rows finish. **It prints only whether each finished,** no roll. A corner that fails is a finding for this review, not something to tune.
+4. **LT4 and GF6 again,** as approved, since G2 is 1% more at the same H.
+
+**The predictions move only where the bound does,** and are frozen here: G1 0.011 to 0.016, G4 1.37 to 1.49, **G2 255 to 271 N·m with H at 1** (it was 252 to 268), the five take-offs 2% short to 4% long, the six landings 1 to 7% short (it was 1 to 6).
+
+**For the fit's second start, on Antigravity's yes:** the same command on the new commit, its output committed before it's read. Run 37 stays on record as a run that gave no answer.
+

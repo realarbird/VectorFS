@@ -1,0 +1,67 @@
+
+## cold, after the release, by the finest part: ms over (hitches), the middle of the runs
+| | EHAM | KJAC | KJFK | KLGA | N07 | sum | worst |
+| prepare terrain/building | 1047 (62.5) | 266 (12) | 1861 (55.5) | 604 (20.5) | 1088 (48) | 4865 | +22 |
+| everything slower at once | 220 (18.5) | 208 (16) | 997 (71.5) | 633 (46) | 1808 (100.5) | 3866 | +21 |
+| the kit's update/standing on the ground | 0 (0) | 631 (7) | 0 (0) | 0 (0) | 0 (0) | 631 | +94 |
+| prepare terrain/stale | 145 (12) | 42 (2) | 30 (3) | 46 (4.5) | 110 (7.5) | 373 | +24 |
+| prepare runways/sending up | 0 (0) | 0 (0) | 66 (2.5) | 17 (1.5) | 0 (0) | 84 | +34 |
+| prepare buildings/letting go | 47 (2.5) | 0 (0) | 0 (0) | 33 (1.5) | 0 (0) | 80 | +28 |
+| recording/finish | 20 (1.5) | 0 (0) | 0 (0) | 6 (0.5) | 40 (3) | 65 | +18 |
+| the panel/its commands | 6 (0.5) | 0 (0) | 0 (0) | 11 (1) | 37 (2.5) | 54 | +16 |
+| prepare terrain/shadow casters | 0 (0) | 0 (0) | 11 (1) | 6 (0.5) | 33 (2) | 49 | +11 |
+| prepare terrain/pictures | 4 (0.5) | 0 (0) | 0 (0) | 8 (1) | 10 (1) | 22 | +10 |
+| handing in | 9 (1) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 9 | +10 |
+| prepare terrain/choosing | 9 (1) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 9 | +9 |
+| buildings' tiles/arrivals | 9 (1) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 9 | +9 |
+| the panel/rest | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 4 (0.5) | 4 | +9 |
+| events/rest | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 4 (0.5) | 4 | +8 |
+
+## warm, after the release, by the finest part: ms over (hitches), the middle of the runs
+| | EHAM | KJAC | KJFK | KLGA | N07 | sum | worst |
+| prepare terrain/building | 1182 (37) | 215 (6) | 2312 (43) | 719 (9) | 826 (31) | 5254 | +27 |
+| everything slower at once | 100 (10) | 182 (8) | 388 (31) | 243 (20) | 2120 (122) | 3034 | +28 |
+| prepare buildings/letting go | 110 (3) | 0 (0) | 51 (2) | 31 (1) | 0 (0) | 192 | +52 |
+| prepare terrain/stale | 51 (6) | 0 (0) | 9 (1) | 0 (0) | 106 (9) | 166 | +16 |
+| ground tiles/arrivals | 9 (1) | 0 (0) | 0 (0) | 21 (1) | 0 (0) | 29 | +32 |
+| prepare terrain/shadow casters | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 13 (1) | 13 | +18 |
+| the panel/its commands | 0 (0) | 0 (0) | 0 (0) | 10 (1) | 0 (0) | 10 | +11 |
+| prepare terrain/choosing | 8 (1) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 8 | +10 |
+| prepare runways/sending up | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 | +34 |
+| recording/finish | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 | +17 |
+| prepare terrain/pictures | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 | +14 |
+| recording/shadows | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 | +13 |
+
+## frames more than 16 ms over, after the release
+the kit's update/standing on the ground: 7 frames, worst +94; KJAC-cold1 x7
+    worst: KJAC-cold1 taking off 84.7 s the kit's update/standing on the ground 87.0; prepare terrain/building 2.6; prepare terrain/stale 2.4 {'panels': 1.0, 'nodes': 5.0} 
+prepare buildings/letting go: 20 frames, worst +52; EHAM-cold1 x1, EHAM-cold2 x1, KLGA-cold1 x1, KLGA-cold2 x1, EHAM-warm1 x3, EHAM-warm2 x3, EHAM-warm3 x3, KJFK-warm1 x2, KJFK-warm2 x1, KJFK-warm3 x2, KLGA-warm2 x1, KLGA-warm3 x1
+    worst: KJFK-warm3 to the city 350.7 s prepare buildings/letting go 43.2; prepare terrain/building 6.3; prepare terrain/stale 0.8 {'nodes': 14.0, 'tiles let go': 18.0, 'tiles up': 2.0, 'MiB up': 0.1559600830078125} 
+prepare runways/sending up: 7 frames, worst +34; KJFK-cold1 x5, KLGA-cold2 x1, EHAM-warm3 x1
+    worst: KJFK-cold1 standing 16.4 s prepare runways/sending up 24.6; prepare terrain/building 6.3; prepare terrain/stale 1.7 {'pictures': 4.0, 'nodes': 6.0, 'runway mesh': 1.0} 
+ground tiles/arrivals: 3 frames, worst +32; KJFK-warm1 x1, KLGA-warm2 x1, KLGA-warm3 x1
+    worst: KJFK-warm1 to the city 114.4 s ground tiles/arrivals 18.1; prepare terrain/pictures 6.5; prepare terrain/building 5.0 {'pictures': 24.0, 'nodes': 8.0} 
+recording/finish: 24 frames, worst +28; EHAM-cold1 x1, EHAM-cold2 x1, KJFK-cold1 x2, KLGA-cold1 x1, N07-cold1 x8, N07-cold2 x1, KJAC-warm3 x1, KJFK-warm1 x1, KLGA-warm3 x1, N07-warm1 x3, N07-warm2 x1, N07-warm3 x3
+    worst: N07-warm3 to the city 239.3 s recording/finish 10.0; prepare terrain/shadow casters 9.1; handing in 3.2 {} 
+prepare terrain/building: 118 frames, worst +27; EHAM-cold1 x1, EHAM-cold2 x3, KJFK-cold1 x28, KJFK-cold2 x1, KLGA-cold2 x3, N07-cold1 x1, N07-cold2 x5, EHAM-warm2 x1, KJFK-warm1 x20, KJFK-warm2 x21, KJFK-warm3 x13, KLGA-warm1 x1, KLGA-warm2 x3, KLGA-warm3 x7, N07-warm1 x1, N07-warm2 x7, N07-warm3 x2
+    worst: KJFK-warm1 taking off 54.2 s prepare terrain/building 13.9; prepare terrain/shadow casters 3.1; recording/finish 2.8 {'panels': 1.0, 'pictures': 10.0, 'nodes': 1.0} 
+prepare terrain/stale: 3 frames, worst +24; N07-cold1 x1, N07-warm2 x1, N07-warm3 x1
+    worst: N07-cold1 taking off 75.3 s prepare terrain/stale 4.9; the panel/its commands 4.3; the panel/the scene 3.2 {'panels': 1.0, 'pictures': 2.0, 'nodes': 1.0} 
+prepare terrain/shadow casters: 19 frames, worst +21; KJAC-cold1 x2, KJFK-cold1 x1, KJFK-cold2 x1, KLGA-cold1 x1, KLGA-cold2 x2, N07-cold2 x1, KJAC-warm2 x3, KJAC-warm3 x1, KLGA-warm1 x3, N07-warm2 x1, N07-warm3 x3
+    worst: KLGA-cold2 to the city 110.6 s prepare terrain/shadow casters 6.3; prepare terrain/choosing 4.0; the panel/its commands 2.0 {'panels': 1.0} 
+the panel/its commands: 1 frames, worst +16; N07-cold1 x1
+    worst: N07-cold1 standing 39.8 s the panel/its commands 6.0; prepare terrain/shadow casters 2.2; the panel/the scene 1.8 {'panels': 1.0} 
+
+## frames more than 16 ms over, before the release
+generated pavement: 11 frames, worst +209; KJFK-cold1 x1, KLGA-cold1 x1, KLGA-cold2 x1, EHAM-warm1 x1, EHAM-warm2 x1, EHAM-warm3 x1, KJFK-warm1 x1, KJFK-warm2 x1, KJFK-warm3 x1, KLGA-warm1 x1, KLGA-warm2 x1
+    worst: KJFK-warm1 loading 0.4 s generated pavement 182.6; buildings' tiles/arrivals 16.3; prepare terrain/pictures 12.2 {'tiles in': 8.0, 'pictures': 46.0, 'nodes': 13.0, 'tiles up': 6.0, 'MiB up': 4.149814605712891} 
+the kit's update/standing on the ground: 9 frames, worst +182; KJAC-cold1 x3, KJAC-warm1 x2, KJAC-warm2 x2, KJAC-warm3 x2
+    worst: KJAC-warm1 loading 0.2 s the kit's update/standing on the ground 109.8; events/kit 44.0; events/world 8.9 {'nodes': 14.0, 'tiles let go': 84.0} launch KJAC 19
+events/kit: 1 frames, worst +60; KJAC-cold1 x1
+    worst: KJAC-cold1 loading 0.1 s events/kit 45.4; events/runways 6.4; prepare buildings/letting go 4.1 {'nodes': 15.0, 'tiles let go': 45.0} launch KJAC 19
+prepare runways/sending up: 12 frames, worst +37; EHAM-warm1 x2, EHAM-warm2 x2, EHAM-warm3 x2, KJFK-warm1 x2, KJFK-warm2 x2, KJFK-warm3 x2
+    worst: EHAM-warm1 loading 1.8 s prepare runways/sending up 25.1; prepare buildings/sending up 13.3; recording/clouds 1.0 {'pictures': 6.0, 'nodes': 9.0, 'runway mesh': 1.0, 'tiles up': 2.0, 'MiB up': 5.821624755859375} 
+buildings' tiles/arrivals: 2 frames, worst +33; EHAM-warm1 x1, KLGA-warm3 x1
+    worst: KLGA-warm3 loading 0.2 s buildings' tiles/arrivals 18.4; generated pavement 18.2; prepare terrain/pictures 3.0 {'tiles in': 8.0, 'pictures': 22.0, 'nodes': 7.0} 
+prepare terrain/pictures: 2 frames, worst +25; KJFK-warm1 x1, N07-warm1 x1
+    worst: N07-warm1 loading 2.6 s prepare terrain/pictures 25.7; ground tiles/arrivals 3.2; prepare terrain/stale 0.4 {'pictures': 15.0, 'nodes': 6.0, 'tiles up': 4.0, 'MiB up': 0.15206146240234375} 

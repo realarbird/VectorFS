@@ -1,0 +1,43 @@
+diff --git a/crates/vfs-app/src/kit.rs b/crates/vfs-app/src/kit.rs
+index 2d81a590..22b6ca6f 100644
+--- a/crates/vfs-app/src/kit.rs
++++ b/crates/vfs-app/src/kit.rs
+@@ -1997,6 +1997,38 @@ mod tests {
+         }
+     }
+ 
++    #[test]
++    #[ignore = "by hand"]
++    fn claude2_start_frame() {
++        let mut capture = Capture::for_test(64, 64).expect("a renderer");
++        let assets = PathBuf::from(std::env::var("VFS_ASSETS_OUT").unwrap());
++        let dir = std::env::var("VFS_WATER_TILES").unwrap();
++        let airport = find_airport("EHAM").unwrap();
++        let mut load = PavementLoad::new(&airport, true).unwrap();
++        for k in vfs_world::pavement::area(&airport).unwrap() {
++            let bytes = std::fs::read(format!("{dir}/{}-{}.pbf", k.x, k.y)).unwrap();
++            load.offer(&Arc::new(vfs_world::vector::decode_tile(k, "test", &bytes).unwrap()));
++        }
++        assert!(load.install(true, |_, _| Ok(())));
++        let (gpu, renderer) = capture.parts();
++        let exterior = assets.join("trainer180/trainer180_exterior.glb");
++        let (aircraft, missing) = crate::model::pass(gpu, renderer.view_layout(), Some(exterior));
++        assert!(missing.is_none());
++        let lent = std::env::var("LENT").unwrap() == "yes";
++        let mut kit = if lent { WindowKit::beside(renderer, &aircraft) } else { WindowKit::new(renderer) };
++        let start = Instant::now();
++        kit.move_to(gpu, renderer, Some(assets.clone()), &find_airport("KJAC").unwrap());
++        println!("KJAC {:.3}", start.elapsed().as_secs_f64() * 1e3);
++        for round in 0..4 {
++            kit.move_to(gpu, renderer, Some(assets.clone()), &airport);
++            kit.begin(&airport);
++            let start = Instant::now();
++            let changed = kit.place(gpu, renderer, Some(assets.clone()), &airport, Some(&load));
++            println!("PLACE {round} {changed} {:.3}", start.elapsed().as_secs_f64() * 1e3);
++            std::thread::sleep(std::time::Duration::from_millis(200));
++        }
++    }
++
+     #[test]
+     fn an_unlit_airports_windsock_is_dark_and_still_swings() {
+         let Some(mut capture) = Capture::for_test(64, 64) else { return };

@@ -1,0 +1,67 @@
+UT1J 100 143 MOVES: theirs 0.8, its poorest third 0.6, ours 0.2
+VRMK 100 119 stays: no sure strip at theirs, theirs 1.8, its poorest third -0.3, ours 0.6
+RPMP 100 221 MOVES: theirs 9.3, its poorest third 7.2, ours 0.1
+83FL 100 720 MOVES: theirs 1.4, its poorest third 0.4, ours 0.0
+NZTG 100 139 MOVES: theirs 1.7, its poorest third 1.6, ours 0.1
+WASS 100 136 stays: no sure strip at theirs, theirs 0.0, its poorest third 0.0, ours -0.4
+FL60 100 319 MOVES: theirs 1.4, its poorest third 0.7, ours 0.1
+FA40 100 273 stays: no sure strip at theirs, theirs 0.0, its poorest third 0.1, ours 0.1
+FMSD 100 127 MOVES: theirs 2.8, its poorest third 2.1, ours 0.4
+DNES 100 1022 MOVES: theirs 2.4, its poorest third 1.3, ours -0.0
+LTFA 100 143 MOVES: theirs 3.3, its poorest third 5.7, ours 0.5
+LIRE 100 200 MOVES, a taxiway along 88% of ours, theirs 6.6, its poorest third 6.8, ours 8.4
+LIBP 100 142 MOVES: theirs 4.6, its poorest third 3.3, ours 0.9
+AGGM 100 107 stays: no sure strip at theirs, theirs 0.6, its poorest third -0.3, ours -0.0
+72TA 100 232 stays: a strip at ours too, a taxiway along 0% of ours, theirs 1.1, its poorest third 0.7, ours 6.5
+13NC 100 269 MOVES: theirs 12.0, its poorest third 11.6, ours -0.2
+PR27 100 274 MOVES: theirs 3.3, its poorest third 4.0, ours 0.1
+RPMG 100 754 MOVES: theirs 0.9, its poorest third 0.6, ours 0.1
+VYBP 100 106 stays: no sure strip at theirs, theirs 0.5, its poorest third 0.5, ours 0.0
+RPMS 100 234 MOVES: theirs 1.9, its poorest third 0.7, ours -0.3
+48X 100 280 stays: no sure strip at theirs, theirs 0.3, its poorest third -0.3, ours 0.0
+VOCC 100 146 MOVES: theirs 1.6, its poorest third 1.3, ours 0.1
+HEBR 100 197 MOVES, a taxiway along 99% of ours, theirs 4.3, its poorest third 3.9, ours 4.7
+LTBD 100 119 stays: no sure strip at theirs, theirs 0.5, its poorest third 0.6, ours 0.2
+VV02 50 56 MOVES: theirs 5.3, its poorest third 4.1, ours 0.1
+WSSS 50 50 MOVES: theirs 1.3, its poorest third 0.7, ours 0.5
+WSAT 50 83 MOVES: theirs 3.7, its poorest third 1.9, ours 0.3
+VVPB 50 94 stays: a strip at ours too, a taxiway along 0% of ours, theirs 1.4, its poorest third 0.7, ours 0.7
+FMCV 50 50 MOVES: theirs 1.9, its poorest third 2.2, ours 0.8
+MMCD 50 75 MOVES: theirs 1.3, its poorest third 0.8, ours -0.0
+RPVS 50 62 MOVES: theirs 1.5, its poorest third 0.9, ours 0.5
+47TX 50 99 MOVES: theirs 1.9, its poorest third 1.7, ours 0.2
+LIRM 50 84 MOVES: theirs 13.1, its poorest third 10.7, ours 0.1
+OIBQ 50 82 stays: no sure strip at theirs, theirs 3.4, its poorest third 0.1, ours 0.1
+NFNL 50 99 MOVES: theirs 0.9, its poorest third 0.8, ours 0.1
+FMSR 50 65 MOVES: theirs 30.1, its poorest third 34.1, ours 0.6
+HE32 50 51 MOVES: theirs 6.3, its poorest third 3.4, ours -1.7
+LFMD 50 57 MOVES: theirs 8.5, its poorest third 5.9, ours 1.7
+VCCT 50 94 stays: no sure strip at theirs, theirs 2.5, its poorest third -0.2, ours 0.1
+VADU 50 54 MOVES: theirs 1.5, its poorest third 1.5, ours 0.4
+FQQL 50 50 stays: a strip at ours too, a taxiway along 10% of ours, theirs 1.0, its poorest third 1.3, ours 0.6
+PKMA 50 58 MOVES: theirs 7.6, its poorest third 1.6, ours -0.2
+OPTH 50 60 MOVES: theirs 1.2, its poorest third 1.5, ours 0.4
+WBKS 30 40 stays: a strip at ours too, a taxiway along 4% of ours, theirs 1.0, its poorest third 0.8, ours 0.8
+RPUW 30 37 MOVES: theirs 1.3, its poorest third 0.5, ours 0.1
+VOAT 30 42 stays: a strip at ours too, a taxiway along 0% of ours, theirs 0.9, its poorest third 0.7, ours 2.0
+WAMH 30 47 stays: no sure strip at theirs, theirs 0.0, its poorest third 0.1, ours -0.5
+VEAT 30 40 MOVES: theirs 1.7, its poorest third 1.4, ours -0.1
+WAEE 30 34 MOVES: theirs 3.8, its poorest third 2.7, ours 1.1
+OIBS 30 39 MOVES: theirs 2.4, its poorest third 1.2, ours 0.0
+MSET 30 41 MOVES: theirs 2.0, its poorest third 1.1, ours -0.2
+OPSF 30 38 stays: a strip at ours too, a taxiway along 1% of ours, theirs 2.7, its poorest third 1.1, ours 1.6
+WA1B 30 35 stays: none fits
+LGKP 30 38 stays: no sure strip at theirs, theirs 1.0, its poorest third 0.3, ours 0.0
+OP16 30 30 MOVES: theirs 1.3, its poorest third 1.5, ours 0.1
+RKSS 30 40 MOVES: theirs 1.8, its poorest third 1.4, ours -0.1
+UBBI 30 45 MOVES: theirs 6.8, its poorest third 10.1, ours 0.1
+VYSW 10 10 stays: near enough
+VTSH 10 19 stays: none fits
+OMAR 10 25 stays: no sure strip at theirs, theirs 0.1, its poorest third 0.0, ours 0.0
+LG55 10 23 stays: a strip at ours too, a taxiway along 2% of ours, theirs 2.1, its poorest third 2.7, ours 2.7
+WATE 10 21 MOVES: theirs 1.9, its poorest third 1.5, ours 0.4
+DAAE 10 26 stays: near enough
+YAYR 10 27 MOVES: theirs 4.4, its poorest third 3.1, ours 0.8
+WSAG 10 18 stays: near enough
+ZGOW 10 14 stays: near enough
+{(100, 'MOVES'): 16, (100, 'stays'): 8, (50, 'MOVES'): 15, (50, 'stays'): 4, (30, 'stays'): 6, (30, 'MOVES'): 8, (10, 'stays'): 7, (10, 'MOVES'): 2}

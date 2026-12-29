@@ -1,0 +1,223 @@
+diff --git a/crates/vfs-app/src/kit.rs b/crates/vfs-app/src/kit.rs
+index 13e4edb6..b68e244d 100644
+--- a/crates/vfs-app/src/kit.rs
++++ b/crates/vfs-app/src/kit.rs
+@@ -338,7 +338,9 @@ impl WindowKit {
+         }
+         let paved = pavement.and_then(PavementLoad::drawn);
+         let tiles = pavement.map_or_else(Vec::new, PavementLoad::near);
++        let t0 = std::time::Instant::now();
+         let layout = chosen_layout(airport, paved, Near::tiles(&tiles), true);
++        eprintln!("SPLIT choose {:.3}", t0.elapsed().as_secs_f64() * 1e3);
+         if let Ok(layout) = &layout
+             && match (&self.kit, layout) {
+                 (Some(kit), Some(layout)) => kit.layout.same_as(layout),
+@@ -1943,6 +1945,38 @@ mod tests {
+         }
+     }
+ 
++    #[test]
++    #[ignore = "by hand"]
++    fn claude2_start_frame() {
++        let mut capture = Capture::for_test(64, 64).expect("a renderer");
++        let assets = PathBuf::from(std::env::var("VFS_ASSETS_OUT").unwrap());
++        let dir = std::env::var("VFS_WATER_TILES").unwrap();
++        let airport = find_airport("EHAM").unwrap();
++        let mut load = PavementLoad::new(&airport, true).unwrap();
++        for k in vfs_world::pavement::area(&airport).unwrap() {
++            let bytes = std::fs::read(format!("{dir}/{}-{}.pbf", k.x, k.y)).unwrap();
++            load.offer(&Arc::new(vfs_world::vector::decode_tile(k, "test", &bytes).unwrap()));
++        }
++        assert!(load.install(true, |_, _| Ok(())));
++        let (gpu, renderer) = capture.parts();
++        let mut kit = WindowKit::new(renderer);
++        for round in 0..4 {
++            kit.move_to(gpu, renderer, Some(assets.clone()), &airport);
++            kit.begin(&airport);
++            let start = Instant::now();
++            let changed = kit.place(gpu, renderer, Some(assets.clone()), &airport, Some(&load));
++            println!("PLACE round {round}: changed {changed}, {:.2?}", start.elapsed());
++            eprintln!("SPLIT place{round} {:.3}", start.elapsed().as_secs_f64() * 1e3);
++            let t0 = Instant::now();
++            gpu.queue.submit(std::iter::empty());
++            eprintln!("SPLIT submit{round} {:.3}", t0.elapsed().as_secs_f64() * 1e3);
++            let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
++            eprintln!("SPLIT done{round} {:.3}", t0.elapsed().as_secs_f64() * 1e3);
++            println!("models {}", kit.kit.as_ref().map_or(0, |k| k.structures.len()));
++            std::thread::sleep(std::time::Duration::from_millis(200));
++        }
++    }
++
+     /// The review of 503fe530, item 1: fixtures are placed with the pavement the flight has, and
+     /// so are the next flight's.
+     #[test]
+diff --git a/crates/vfs-app/src/pavement.rs b/crates/vfs-app/src/pavement.rs
+index 9bd13c8f..d2dcecaf 100644
+--- a/crates/vfs-app/src/pavement.rs
++++ b/crates/vfs-app/src/pavement.rs
+@@ -934,6 +934,49 @@ pub(crate) mod tests {
+         assert!(times.last().unwrap().0 < Duration::from_millis(4), "the slowest: {:?}", times.last());
+     }
+ 
++    macro_rules! with_near {
++        ($load:expr, |$near:ident| $body:expr) => {{
++            let tiles = $load.near();
++            let $near = vfs_airport::Near::tiles(&tiles);
++            $body
++        }};
++    }
++    /// By hand: placing at each airport, and the tiles' coming, least of many turns.
++    #[test]
++    #[ignore = "by hand"]
++    fn claude2_times() {
++        use std::time::{Duration, Instant};
++        use vfs_airport::{PavementObstacles, procedural_kit_with_obstacles};
++        use vfs_world::pavement::PavementLayout;
++        let dir = std::env::var("VFS_WATER_TILES").unwrap();
++        for airport in vfs_world::catalogue::catalogue().entries().filter_map(|e| e.airport()) {
++            if std::env::var("ONLY").is_ok_and(|only| only != airport.icao) { continue; }
++            let Ok(keys) = area(&airport) else { continue };
++            let read = |k: &TileKey| std::fs::read(format!("{dir}/{}-{}.pbf", k.x, k.y)).ok();
++            let Some(bytes) = keys.iter().map(read).collect::<Option<Vec<_>>>() else { continue };
++            let tiles: Vec<_> = keys.iter().zip(&bytes).map(|(k, b)| Arc::new(decode_tile(*k, "test", b).unwrap())).collect();
++            let mut coming = Duration::MAX;
++            for _ in 0..if airport.icao == "EHAM" { 25 } else { 1 } {
++                let mut come = PavementLoad::generating(&airport, true);
++                // One tile short, so that the layout isn't made: that's timed by nobody here.
++                come.area.push(TileKey { z: 14, x: 16383, y: 16383 });
++                let start = Instant::now();
++                tiles.iter().for_each(|t| come.offer(t));
++                coming = coming.min(start.elapsed());
++            }
++            let mut come = PavementLoad::generating(&airport, true);
++            tiles.iter().for_each(|t| come.offer(t));
++            let paved = match &come.state { State::Ready(g) => PavementLayout::generated(&airport, g).ok(), _ => None };
++            let mut least = Duration::MAX;
++            for _ in 0..25 {
++                let start = Instant::now();
++                std::hint::black_box(with_near!(come, |near| procedural_kit_with_obstacles(&airport, paved.as_ref().map(PavementObstacles::from), near, true)));
++                least = least.min(start.elapsed());
++            }
++            println!("TIME {} {:.3} {:.3}", airport.icao, least.as_secs_f64() * 1e3, coming.as_secs_f64() * 1e3);
++        }
++    }
++
+     #[test]
+     fn building_footprints_are_geodetic_rings_without_hidden_buildings_or_outliers() {
+         use vfs_world::vector::{Building, Geometry, Point, Polygon, VectorFeature};
+diff --git a/crates/vfs-model/src/glb.rs b/crates/vfs-model/src/glb.rs
+index b6b610f3..fd95cc54 100644
+--- a/crates/vfs-model/src/glb.rs
++++ b/crates/vfs-model/src/glb.rs
+@@ -184,6 +184,7 @@ impl GlbAsset {
+     /// Reads and parses a `.glb` file from disk, refusing files over [`MAX_GLB_BYTES`] (`256 MiB`)
+     /// before reading.
+     pub fn load_from_path(path: impl AsRef<Path>) -> Result<Self, ModelError> {
++        let t0 = std::time::Instant::now();
+         let path_ref = path.as_ref();
+         let path_display = path_ref.display().to_string();
+         let file = fs::File::open(path_ref)
+@@ -202,6 +203,8 @@ impl GlbAsset {
+         file.take(MAX_GLB_BYTES + 1)
+             .read_to_end(&mut bytes)
+             .map_err(|source| ModelError::Io { path: path_display.clone(), source })?;
++        eprintln!("SPLIT read-file {:.3}", t0.elapsed().as_secs_f64() * 1e3);
++        let t0 = std::time::Instant::now();
+         if bytes.len() as u64 > MAX_GLB_BYTES {
+             return Err(ModelError::FileTooLarge {
+                 path: path_display,
+@@ -209,7 +212,7 @@ impl GlbAsset {
+                 max: MAX_GLB_BYTES,
+             });
+         }
+-        let mut asset = Self::from_slice(&bytes)?;
++        let mut asset = { let made = Self::from_slice(&bytes); eprintln!("SPLIT decode-file {:.3}", t0.elapsed().as_secs_f64() * 1e3); made }?;
+         if let Some(file_name) = path_ref.file_name().and_then(|n| n.to_str()).filter(|s| !s.is_empty()) {
+             asset.name = file_name.to_owned();
+         } else if !path_display.is_empty() {
+diff --git a/crates/vfs-model/src/pass.rs b/crates/vfs-model/src/pass.rs
+index 934e9b43..ab0e908b 100644
+--- a/crates/vfs-model/src/pass.rs
++++ b/crates/vfs-model/src/pass.rs
+@@ -1530,6 +1530,7 @@ impl AircraftModelPass {
+         view_layout: &wgpu::BindGroupLayout,
+         asset: Arc<GlbAsset>,
+     ) -> (Self, Option<ModelError>) {
++        let t0 = std::time::Instant::now();
+         let device = &gpu.device;
+         let fragment = wgpu::ShaderStages::FRAGMENT;
+         let vertex = wgpu::ShaderStages::VERTEX;
+@@ -1660,6 +1661,7 @@ impl AircraftModelPass {
+             white_linear,
+             flat_normal,
+         };
++        eprintln!("SPLIT whole-setup-with-pipelines {:.3}", t0.elapsed().as_secs_f64() * 1e3);
+         Self::with_setup(gpu, setup, asset)
+     }
+ 
+@@ -1691,6 +1693,7 @@ impl AircraftModelPass {
+             white_linear,
+             flat_normal,
+         } = setup;
++        let t0 = std::time::Instant::now();
+         let min_align = gpu.device.limits().min_uniform_buffer_offset_alignment.max(1);
+         let elem_size = size_of::<DrawUniform>() as u32;
+         let draw_stride = elem_size.div_ceil(min_align) * min_align;
+@@ -1714,6 +1717,7 @@ impl AircraftModelPass {
+             controller.show_asset(Arc::clone(&asset));
+         }
+ 
++        eprintln!("SPLIT upload {:.3}", t0.elapsed().as_secs_f64() * 1e3);
+         let material_groups = resources.base_material_groups.clone();
+ 
+         (
+@@ -1942,10 +1946,13 @@ fn pipelines(
+     glass_layout: &wgpu::PipelineLayout,
+     source: &str,
+ ) -> Pipelines {
++    let t0 = std::time::Instant::now();
+     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+         label: Some("vfs-model gbuffer shader"),
+         source: wgpu::ShaderSource::Wgsl(source.into()),
+     });
++    eprintln!("SPLIT shader {:.3}", t0.elapsed().as_secs_f64() * 1e3);
++    let t0 = std::time::Instant::now();
+     let gbuffer = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+         label: Some("vfs-model gbuffer pipeline"),
+         layout: Some(pipeline_layout),
+@@ -1982,6 +1989,8 @@ fn pipelines(
+     });
+     // The same vertices into the sun's shadow map: depth only, both faces, biased by slope so
+     // a lit surface doesn't shadow itself.
++    eprintln!("SPLIT pipe-gbuffer {:.3}", t0.elapsed().as_secs_f64() * 1e3);
++    let t0 = std::time::Instant::now();
+     let shadow = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+         label: Some("vfs-model shadow pipeline"),
+         layout: Some(shadow_layout),
+@@ -2013,6 +2022,8 @@ fn pipelines(
+         cache: None,
+     });
+ 
++    eprintln!("SPLIT pipe-shadow {:.3}", t0.elapsed().as_secs_f64() * 1e3);
++    let t0 = std::time::Instant::now();
+     let glass = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+         label: Some("vfs-model glass pipeline"),
+         layout: Some(glass_layout),
+@@ -2047,6 +2058,8 @@ fn pipelines(
+         multiview_mask: None,
+         cache: None,
+     });
++    eprintln!("SPLIT pipe-glass {:.3}", t0.elapsed().as_secs_f64() * 1e3);
++    let t0 = std::time::Instant::now();
+     let disc = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+         label: Some("vfs-model propeller disc pipeline"),
+         layout: Some(glass_layout),
+@@ -2081,6 +2094,8 @@ fn pipelines(
+         multiview_mask: None,
+         cache: None,
+     });
++    eprintln!("SPLIT pipe-disc {:.3}", t0.elapsed().as_secs_f64() * 1e3);
++    let t0 = std::time::Instant::now();
+     Pipelines { gbuffer, shadow, glass, disc }
+ }
+ 

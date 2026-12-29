@@ -1,0 +1,21 @@
+# command: VFS_FIT_COMMIT=625e86dc0fedc64b7f7b5dea685f56af9174bdc7 VFS_FIT_FILE=<folder>/ground.json cargo test --release -p vfs-sim --locked --lib -- --exact ground::taxi::air::fit::real::the_real_ground_fit --include-ignored --nocapture --test-threads=1
+# commit: 625e86dc0fedc64b7f7b5dea685f56af9174bdc7, built once and run from a copy (sha256 b405327eb0ca124f)
+# host: 4 CPUs, Intel(R) Xeon(R) Processor
+# start: 2026-12-29T00:21:29Z
+
+running 1 test
+test ground::taxi::air::fit::real::the_real_ground_fit ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+
+thread 'ground::taxi::air::fit::real::the_real_ground_fit' (27396) panicked at crates/vfs-sim/src/ground/taxi/air/fit/real.rs:190:31:
+a finding, and nothing to freeze: the Jacobian's parameter 2 at 1.3790030297059779: take-off, Fig. 5-4, 0 ft, 0 C: the brakes didn't hold it: 0.537 m/s at their release
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    ground::taxi::air::fit::real::the_real_ground_fit
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 738 filtered out; finished in 230.73s
+
+# exit 101 at 2026-12-29T00:25:19Z

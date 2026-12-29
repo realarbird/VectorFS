@@ -1,0 +1,45 @@
+jac-1c.tsv.gz: 14101 frames from the release; ground ready 4.66 s, released 4.66 s after the launch
+  falls: camera, let go 0; camera, let go earlier 1 (first 363 s); camera, never built 4 (first 76 s); shadows, let go 0; shadows, let go earlier 0; shadows, never built 15 (first 107 s); shadows, stale 189 (first 45 s)
+  in use at most 1848, kept at most 4014, built 7859; asked for 3116 heights, 7039 pictures
+  letting go: middle 0.001 ms, 99th 0.404, worst 0.77
+  middle frame, ms (choosing, casters): loading 16.84 (3.10, 5.37); standing 18.37 (2.97, 5.59); taking off 20.32 (2.88, 5.61); to the city 18.93 (3.11, 6.24); over the city 18.48 (3.14, 6.13)
+jac-2a.tsv.gz: 13925 frames from the release; ground ready 4.71 s, released 4.71 s after the launch
+  falls: camera, let go 0; camera, let go earlier 0; camera, never built 0; shadows, let go 0; shadows, let go earlier 0; shadows, never built 0; shadows, stale 116 (first 105 s)
+  in use at most 1988, kept at most 4014, built 8050; asked for 3248 heights, 6882 pictures
+  letting go: middle 0.001 ms, 99th 0.408, worst 0.69
+  middle frame, ms (choosing, casters): loading 18.57 (3.27, 6.87); standing 18.80 (2.81, 5.86); taking off 22.94 (3.04, 6.46); to the city 18.68 (3.03, 6.24); over the city 17.09 (2.96, 5.85)
+jac-2b.tsv.gz: 12826 frames from the release; ground ready 4.63 s, released 4.63 s after the launch
+  falls: camera, let go 0; camera, let go earlier 0; camera, never built 0; shadows, let go 0; shadows, let go earlier 0; shadows, never built 0; shadows, stale 193 (first 45 s)
+  in use at most 1984, kept at most 4014, built 8035; asked for 3248 heights, 6882 pictures
+  letting go: middle 0.001 ms, 99th 0.431, worst 0.88
+  middle frame, ms (choosing, casters): loading 18.38 (2.64, 5.38); standing 18.33 (2.71, 5.60); taking off 22.36 (2.98, 6.49); to the city 20.84 (3.21, 6.69); over the city 21.92 (3.59, 7.08)
+spin-2.tsv.gz: 7453 frames from the release; ground ready 4.94 s, released 4.94 s after the launch
+  falls: camera, let go 0; camera, let go earlier 0; camera, never built 0; shadows, let go 0; shadows, let go earlier 0; shadows, never built 0; shadows, stale 143 (first 45 s)
+  in use at most 2644, kept at most 4014, built 3970; asked for 3164 heights, 3461 pictures
+  letting go: middle 0.001 ms, 99th 0.363, worst 0.57
+  middle frame, ms (choosing, casters): loading 15.12 (2.64, 5.32); standing 16.76 (2.61, 5.25); taking off 19.33 (2.65, 5.65); to the city 20.24 (2.85, 5.95); over the city 19.25 (3.31, 6.77)
+long-2.tsv.gz: 20026 frames from the release; ground ready 6.20 s, released 6.20 s after the launch
+  falls: camera, let go 0; camera, let go earlier 0; camera, never built 0; shadows, let go 0; shadows, let go earlier 0; shadows, never built 0; shadows, stale 269 (first 45 s)
+  in use at most 1988, kept at most 4013, built 11830; asked for 3280 heights, 9592 pictures
+  letting go: middle 0.001 ms, 99th 0.431, worst 1.51
+  middle frame, ms (choosing, casters): loading 17.14 (2.89, 5.31); standing 20.89 (3.27, 6.42); taking off 24.09 (3.34, 6.90); to the city 20.46 (3.45, 6.88); over the city 21.09 (3.51, 6.98)
+jac-cold-1.tsv.gz: 13290 frames from the release; ground ready -1.00 s, released 15.00 s after the launch
+  falls: camera, let go 0; camera, let go earlier 0; camera, never built 2 (first 75 s); shadows, let go 0; shadows, let go earlier 0; shadows, never built 148 (first 0 s); shadows, stale 463 (first 0 s)
+  in use at most 1842, kept at most 4014, built 14762; asked for 3136 heights, 6959 pictures
+  letting go: middle 0.001 ms, 99th 0.419, worst 0.71
+  middle frame, ms (choosing, casters): loading 27.84 (3.78, 6.63); standing 20.76 (3.87, 6.41); taking off 25.49 (3.87, 6.75); to the city 19.71 (3.59, 6.69); over the city 19.07 (3.55, 6.69)
+jac-cold-2.tsv.gz: 11763 frames from the release; ground ready -1.00 s, released 15.03 s after the launch
+  falls: camera, let go 0; camera, let go earlier 0; camera, never built 0; shadows, let go 0; shadows, let go earlier 0; shadows, never built 0; shadows, stale 545 (first 0 s)
+  in use at most 1996, kept at most 4014, built 15939; asked for 3264 heights, 6791 pictures
+  letting go: middle 0.001 ms, 99th 0.455, worst 1.19
+  middle frame, ms (choosing, casters): loading 26.30 (3.54, 6.39); standing 19.96 (3.45, 6.13); taking off 26.60 (3.93, 6.78); to the city 23.01 (3.87, 7.03); over the city 21.10 (3.79, 7.00)
+jfk-2.tsv.gz: 18760 frames from the release; ground ready 3.67 s, released 14.05 s after the launch
+  falls: camera, let go 0; camera, let go earlier 0; camera, never built 0; shadows, let go 0; shadows, let go earlier 0; shadows, never built 1 (first 20 s); shadows, stale 42 (first 75 s)
+  in use at most 2154, kept at most 4013, built 7100; asked for 1608 heights, 5628 pictures
+  letting go: middle 0.001 ms, 99th 0.307, worst 0.82
+  middle frame, ms (choosing, casters): loading 17.47 (2.97, 6.06); standing 16.25 (2.88, 5.74); taking off 17.39 (2.90, 5.62); to the city 15.45 (3.04, 5.90); over the city 17.49 (3.19, 6.34)
+jfk-cold-2.tsv.gz: 15188 frames from the release; ground ready 8.71 s, released 14.14 s after the launch
+  falls: camera, let go 0; camera, let go earlier 0; camera, never built 0; shadows, let go 0; shadows, let go earlier 0; shadows, never built 2 (first 20 s); shadows, stale 179 (first 20 s)
+  in use at most 2166, kept at most 4012, built 10011; asked for 1612 heights, 5653 pictures
+  letting go: middle 0.001 ms, 99th 0.423, worst 0.84
+  middle frame, ms (choosing, casters): loading 24.26 (4.38, 8.65); standing 20.51 (3.66, 6.79); taking off 22.51 (3.77, 6.77); to the city 19.63 (3.71, 6.88); over the city 18.03 (3.38, 6.68)
