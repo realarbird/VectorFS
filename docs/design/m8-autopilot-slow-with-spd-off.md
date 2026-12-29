@@ -149,7 +149,7 @@ shut to 1.1 of level flight's, 65 to 75 kt at the start, and level, turning at 2
 
 The second guard, on top of the lane at `5481b25d`. The sets come in as they're flown.
 
-**SO2 passes, 800 of 800: none lets go, none strays, none grows.** Law 2 lets go in 378 of the 680 it has flown so far. Rows in `m8-runs/slow-with-spd-off/so2-*.tsv`, judged by `gates.py`.
+**SO2 passes, 800 of 800: none lets go, none strays, none grows.** Law 2 lets go in 480 of the same 800. Rows in `m8-runs/slow-with-spd-off/so2-*.tsv`, judged by `gates.py`.
 
 | Set | Weight | Flights | Law 3 lets go, strays, grows | Law 2 lets go |
 | --- | --- | --- | --- | --- |
@@ -158,7 +158,7 @@ The second guard, on top of the lane at `5481b25d`. The sets come in as they're 
 | Fair, switched on with the flaps out | 1,157 kg | 120 | 0, 0, 0 | 57 |
 | | 1,027 kg | 120 | 0, 0, 0 | 62 |
 | One throttle for all laws | 1,157 kg | 60 and 60 | 0, 0, 0 | 56 and 56 |
-| | 1,027 kg | 60 and 60 | 0, 0, 0 | *being flown* |
+| | 1,027 kg | 60 and 60 | 0, 0, 0 | 51 and 51 |
 
 - **No flight is lost to the gyros' vacuum either,** so there's none to fly again for its rpm.
 - The first set at 1,157 kg is the trial's 160 flown again on the final code. Its rows are the same.

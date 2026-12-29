@@ -1,0 +1,61 @@
+flaps	throttle	bank	air	ends	strays at, s	grows	most off, deg	rms 300-450 s	rms 450-600 s	last minute's span, deg	slowest, kt	most angle, deg	last kt	last ft	level throttle	most off by the minute from the second on
+1	0.95	level	still	stays	319	-	19.8	11.55	12.91	32.4	53.0	11.2	53.9	888	0.49	0.0 0.0 0.0 1.7 19.8 19.2 19.0 18.9 18.8
+1	0.95	level	172	lets go at 312 s, 51.8 kt, 11.9 deg, stall 0.82, bank 12.6	278	-	17.4	8.82	NaN	31.6	51.0	11.8	51.8	1872	0.49	2.2 2.7 3.0 10.7 17.4
+1	0.95	level	114650	lets go at 318 s, 51.3 kt, 11.4 deg, stall 0.82, bank -17.8	282	-	16.2	8.17	NaN	32.3	51.0	11.5	51.3	1870	0.49	2.1 2.7 3.2 8.9 16.2
+1	0.95	level	3123124719	lets go at 306 s, 52.6 kt, 11.7 deg, stall 0.82, bank -8.3	278	-	16.6	9.13	NaN	28.6	51.5	11.7	52.6	1876	0.49	2.2 2.7 3.2 13.6 16.6
+1	0.95	level	3190065193	lets go at 306 s, 51.9 kt, 11.3 deg, stall 0.82, bank -20.2	270	-	20.9	11.71	NaN	36.4	51.2	11.5	51.9	1864	0.49	2.1 2.5 3.2 17.4 20.9
+1	0.90	level	still	stays	228	-	20.0	13.08	12.95	32.5	52.9	11.2	53.9	356	0.49	0.0 0.2 9.9 20.0 19.1 19.0 19.0 18.9 18.8
+1	0.90	level	172	lets go at 179 s, 51.8 kt, 11.5 deg, stall 0.82, bank -18.3	144	-	17.2	NaN	NaN	33.7	51.1	11.5	51.8	1845	0.49	3.3 17.2
+1	0.90	level	114650	lets go at 177 s, 52.3 kt, 11.8 deg, stall 0.82, bank -14.9	148	-	13.8	NaN	NaN	28.5	51.0	11.7	52.3	1855	0.49	3.2 13.8
+1	0.90	level	3123124719	lets go at 181 s, 51.6 kt, 11.4 deg, stall 0.82, bank -18.3	146	-	17.4	NaN	NaN	26.5	51.1	11.5	51.6	1842	0.49	3.3 16.5 17.4
+1	0.90	level	3190065193	lets go at 190 s, 51.1 kt, 11.6 deg, stall 0.82, bank -11.9	156	-	18.4	NaN	NaN	33.2	50.9	11.6	51.1	1823	0.49	3.1 11.7 18.4
+1	0.85	level	still	stays	189	-	20.3	13.14	13.03	32.6	52.8	11.2	54.0	-37	0.49	0.1 2.7 20.3 19.3 19.2 19.1 19.0 18.9 18.9
+1	0.85	level	172	lets go at 163 s, 54.5 kt, 11.7 deg, stall 0.82, bank -14.5	127	-	23.6	NaN	NaN	36.7	50.9	11.8	54.4	1746	0.49	3.3 23.6
+1	0.85	level	114650	lets go at 133 s, 52.1 kt, 11.6 deg, stall 0.82, bank -16.4	104	-	14.3	NaN	NaN	28.8	50.9	11.6	52.0	1830	0.49	7.4 14.3
+1	0.85	level	3123124719	lets go at 148 s, 53.8 kt, 11.4 deg, stall 0.82, bank -18.4	118	-	19.4	NaN	NaN	35.4	50.9	11.7	53.8	1794	0.49	6.1 19.4
+1	0.85	level	3190065193	lets go at 139 s, 53.2 kt, 11.6 deg, stall 0.82, bank -13.7	111	-	12.5	NaN	NaN	26.0	51.0	11.6	53.2	1816	0.49	6.6 12.5
+1	0.80	level	still	stays	154	-	20.6	13.26	13.10	32.8	52.7	11.2	53.9	-426	0.49	0.5 20.6 20.5 19.6 19.4 19.2 19.1 19.0 18.9
+1	0.80	level	172	lets go at 109 s, 52.0 kt, 11.8 deg, stall 0.82, bank 15.4	91	-	17.4	NaN	NaN	33.8	50.8	11.8	52.0	1809	0.49	17.4
+1	0.80	level	114650	lets go at 114 s, 51.6 kt, 11.5 deg, stall 0.82, bank -11.7	87	-	19.7	NaN	NaN	36.2	50.9	12.3	51.6	1780	0.49	19.7
+1	0.80	level	3123124719	lets go at 103 s, 52.2 kt, 11.5 deg, stall 0.82, bank -18.7	79	-	22.7	NaN	NaN	39.3	50.9	11.6	52.2	1806	0.49	22.7
+1	0.80	level	3190065193	lets go at 102 s, 51.2 kt, 11.8 deg, stall 0.82, bank 14.8	86	-	15.4	NaN	NaN	31.6	50.9	12.0	51.2	1829	0.49	15.4
+2	0.95	level	still	lets go at 203 s, 50.5 kt, 8.9 deg, stall 0.25, bank -0.0	-	-	0.0	NaN	NaN	0.0	50.5	8.9	50.5	1987	0.54	0.0 0.0 0.0
+2	0.95	level	172	lets go at 275 s, 50.4 kt, 8.9 deg, stall 0.30, bank -3.0	-	-	4.3	NaN	NaN	11.3	50.4	9.2	50.4	1995	0.54	2.2 2.4 3.1 4.3
+2	0.95	level	114650	lets go at 273 s, 50.4 kt, 8.8 deg, stall 0.29, bank -3.7	-	-	3.9	NaN	NaN	11.3	50.4	9.0	50.4	1995	0.54	2.2 2.5 3.1 3.9
+2	0.95	level	3123124719	lets go at 277 s, 50.4 kt, 8.9 deg, stall 0.29, bank -0.8	-	-	4.5	NaN	NaN	11.1	50.4	9.2	50.4	1994	0.54	2.2 2.4 2.9 4.5
+2	0.95	level	3190065193	lets go at 277 s, 50.2 kt, 7.5 deg, stall 0.14, bank -6.8	-	-	4.4	NaN	NaN	12.6	50.2	9.0	50.2	1995	0.54	2.1 2.5 3.1 4.4
+2	0.90	level	still	lets go at 91 s, 50.5 kt, 9.0 deg, stall 0.25, bank -0.0	-	-	0.0	NaN	NaN	0.0	50.5	9.0	50.5	1978	0.54	0.0
+2	0.90	level	172	lets go at 90 s, 50.3 kt, 8.3 deg, stall 0.19, bank -5.1	-	-	3.7	NaN	NaN	10.4	50.3	8.8	50.3	1987	0.54	3.7
+2	0.90	level	114650	lets go at 88 s, 50.5 kt, 8.6 deg, stall 0.25, bank -5.6	-	-	3.6	NaN	NaN	10.7	50.5	8.6	50.5	1987	0.54	3.6
+2	0.90	level	3123124719	lets go at 92 s, 50.2 kt, 8.4 deg, stall 0.20, bank -5.4	-	-	3.8	NaN	NaN	10.9	50.2	9.0	50.2	1987	0.54	3.8
+2	0.90	level	3190065193	lets go at 92 s, 50.2 kt, 8.1 deg, stall 0.17, bank 1.7	-	-	4.7	NaN	NaN	10.3	50.2	8.6	50.2	1987	0.54	4.7
+2	0.85	level	still	lets go at 62 s, 50.5 kt, 9.0 deg, stall 0.26, bank -0.0	-	-	0.1	NaN	NaN	0.0	50.5	9.0	50.5	1972	0.54	0.1
+2	0.85	level	172	lets go at 62 s, 50.0 kt, 7.4 deg, stall 0.11, bank -6.2	-	-	3.2	NaN	NaN	8.1	50.0	9.1	50.0	1980	0.54	3.2
+2	0.85	level	114650	lets go at 61 s, 50.1 kt, 7.5 deg, stall 0.12, bank -6.2	-	-	2.2	NaN	NaN	2.1	50.1	8.6	50.1	1981	0.54	2.2
+2	0.85	level	3123124719	lets go at 57 s, 50.3 kt, 7.7 deg, stall 0.10, bank 0.4	-	-	0.0	NaN	NaN	-inf	50.3	7.9	50.3	1982	0.54	0.0
+2	0.85	level	3190065193	lets go at 57 s, 50.2 kt, 8.2 deg, stall 0.16, bank 5.5	-	-	0.0	NaN	NaN	-inf	50.2	8.4	50.2	1982	0.54	0.0
+2	0.80	level	still	lets go at 48 s, 50.5 kt, 9.0 deg, stall 0.26, bank -0.0	-	-	0.0	NaN	NaN	-inf	50.5	9.0	50.5	1967	0.54	0.0
+2	0.80	level	172	lets go at 45 s, 50.1 kt, 8.1 deg, stall 0.15, bank -4.5	-	-	0.0	NaN	NaN	-inf	50.1	8.4	50.1	1976	0.54	0.0
+2	0.80	level	114650	lets go at 44 s, 50.3 kt, 8.4 deg, stall 0.20, bank -5.2	-	-	0.0	NaN	NaN	-inf	50.3	8.4	50.3	1977	0.54	0.0
+2	0.80	level	3123124719	lets go at 47 s, 50.0 kt, 8.2 deg, stall 0.15, bank -4.2	-	-	0.0	NaN	NaN	-inf	50.0	8.7	50.0	1975	0.54	0.0
+2	0.80	level	3190065193	lets go at 47 s, 50.1 kt, 8.3 deg, stall 0.20, bank 2.2	-	-	0.0	NaN	NaN	-inf	50.1	8.6	50.1	1974	0.54	0.0
+3	0.95	level	still	stays	-	-	0.0	0.00	0.00	0.0	56.0	2.7	56.1	2000	0.62	0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0
+3	0.95	level	172	stays	-	-	2.4	1.38	1.38	8.6	57.1	2.7	58.4	2004	0.62	2.3 2.4 2.4 2.4 2.4 2.4 2.4 2.4 2.3
+3	0.95	level	114650	stays	-	-	2.4	1.39	1.38	8.5	57.1	2.7	57.8	2001	0.62	2.3 2.4 2.4 2.4 2.4 2.3 2.4 2.3 2.3
+3	0.95	level	3123124719	stays	-	-	2.4	1.38	1.37	8.6	57.1	2.8	61.3	2001	0.62	2.2 2.3 2.4 2.4 2.4 2.4 2.3 2.4 2.3
+3	0.95	level	3190065193	stays	-	-	2.4	1.38	1.38	8.6	57.1	2.7	61.2	2000	0.62	2.3 2.4 2.4 2.4 2.4 2.4 2.3 2.4 2.3
+3	0.90	level	still	lets go at 102 s, 50.5 kt, 6.1 deg, stall 0.13, bank 0.0	-	-	0.0	NaN	NaN	0.0	50.5	6.1	50.5	1986	0.62	0.0
+3	0.90	level	172	lets go at 107 s, 50.1 kt, 4.4 deg, stall 0.02, bank -6.3	-	-	4.7	NaN	NaN	12.4	50.1	6.5	50.1	1994	0.62	4.7
+3	0.90	level	114650	lets go at 105 s, 50.2 kt, 4.6 deg, stall 0.03, bank -6.3	-	-	4.5	NaN	NaN	12.4	50.2	6.1	50.2	1993	0.62	4.5
+3	0.90	level	3123124719	lets go at 101 s, 50.4 kt, 4.8 deg, stall 0.04, bank 4.7	-	-	4.4	NaN	NaN	11.8	50.4	5.7	50.4	1993	0.62	4.4
+3	0.90	level	3190065193	lets go at 101 s, 50.2 kt, 5.0 deg, stall 0.05, bank 2.9	-	-	4.3	NaN	NaN	11.8	50.2	6.3	50.2	1993	0.62	4.3
+3	0.85	level	still	lets go at 62 s, 50.5 kt, 6.1 deg, stall 0.13, bank 0.0	-	-	0.1	NaN	NaN	0.0	50.5	6.1	50.5	1978	0.62	0.1
+3	0.85	level	172	lets go at 62 s, 50.0 kt, 4.5 deg, stall 0.02, bank -5.6	-	-	2.7	NaN	NaN	7.2	50.1	6.5	50.1	1985	0.62	2.7
+3	0.85	level	114650	lets go at 61 s, 50.1 kt, 4.6 deg, stall 0.03, bank -6.1	-	-	2.4	NaN	NaN	2.4	50.1	6.0	50.1	1985	0.62	2.4
+3	0.85	level	3123124719	lets go at 57 s, 50.4 kt, 5.0 deg, stall 0.04, bank -0.4	-	-	0.0	NaN	NaN	-inf	50.4	5.2	50.4	1984	0.62	0.0
+3	0.85	level	3190065193	lets go at 57 s, 50.3 kt, 5.5 deg, stall 0.07, bank 5.7	-	-	0.0	NaN	NaN	-inf	50.3	5.8	50.3	1985	0.62	0.0
+3	0.80	level	still	lets go at 46 s, 50.4 kt, 6.2 deg, stall 0.13, bank 0.0	-	-	0.0	NaN	NaN	-inf	50.4	6.2	50.4	1972	0.62	0.0
+3	0.80	level	172	lets go at 45 s, 50.0 kt, 4.9 deg, stall 0.03, bank -2.3	-	-	0.0	NaN	NaN	-inf	50.0	6.1	50.0	1979	0.62	0.0
+3	0.80	level	114650	lets go at 43 s, 50.1 kt, 5.1 deg, stall 0.04, bank -3.6	-	-	0.0	NaN	NaN	-inf	50.1	5.7	50.1	1979	0.62	0.0
+3	0.80	level	3123124719	lets go at 47 s, 50.0 kt, 5.0 deg, stall 0.04, bank -1.2	-	-	0.0	NaN	NaN	-inf	50.0	6.5	50.0	1978	0.62	0.0
+3	0.80	level	3190065193	lets go at 47 s, 50.1 kt, 5.9 deg, stall 0.11, bank 3.5	-	-	0.0	NaN	NaN	-inf	50.1	6.3	50.1	1978	0.62	0.0

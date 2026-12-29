@@ -1,0 +1,121 @@
+flaps	throttle	bank	air	ends	strays at, s	grows	most off, deg	rms 300-450 s	rms 450-600 s	last minute's span, deg	slowest, kt	most angle, deg	last kt	last ft	level throttle	most off by the minute from the second on
+1	shut	level	still	lets go at 26 s, 51.7 kt, 11.2 deg, stall 0.30, bank -0.3	-	-	0.0	NaN	NaN	-inf	51.5	11.3	51.7	7805	0.66	0.0
+1	shut	level	172	lets go at 20 s, 50.1 kt, 11.2 deg, stall 0.38, bank 2.6	-	-	0.0	NaN	NaN	-inf	50.2	11.5	50.2	7871	0.66	0.0
+1	shut	level	114650	lets go at 19 s, 50.2 kt, 11.0 deg, stall 0.35, bank 6.3	-	-	0.0	NaN	NaN	-inf	50.2	11.4	50.2	7886	0.66	0.0
+1	shut	level	3123124719	lets go at 16 s, 50.5 kt, 10.7 deg, stall 0.33, bank -7.0	-	-	0.0	NaN	NaN	-inf	50.5	10.7	50.5	7915	0.66	0.0
+1	shut	level	3190065193	lets go at 15 s, 50.3 kt, 10.9 deg, stall 0.39, bank 4.0	-	-	0.0	NaN	NaN	-inf	50.3	10.9	50.3	7921	0.66	0.0
+1	shut	turning	still	lets go at 389 s, 56.4 kt, 10.0 deg, stall 0.18, bank 25.0	-	-	0.0	0.01	NaN	0.0	53.7	11.7	56.4	3085	0.66	0.0 0.0 0.0 0.0 0.0 0.0
+1	shut	turning	172	lets go at 375 s, 56.4 kt, 9.9 deg, stall 0.16, bank 24.9	-	-	0.5	0.22	NaN	1.0	51.6	12.6	56.4	3257	0.66	0.5 0.5 0.5 0.5 0.5 0.5
+1	shut	turning	114650	lets go at 384 s, 55.4 kt, 11.0 deg, stall 0.36, bank 25.5	-	-	0.5	0.23	NaN	1.0	51.5	12.7	55.4	3155	0.66	0.5 0.5 0.5 0.5 0.5 0.5
+1	shut	turning	3123124719	lets go at 378 s, 56.0 kt, 9.9 deg, stall 0.16, bank 24.8	-	-	0.5	0.22	NaN	0.9	51.6	12.5	55.9	3230	0.66	0.5 0.5 0.5 0.5 0.5 0.5
+1	shut	turning	3190065193	lets go at 20 s, 51.8 kt, 13.4 deg, stall 0.84, bank 27.1	-	-	0.0	NaN	NaN	-inf	51.2	13.4	51.8	7824	0.66	0.0
+1	two thirds	level	still	stays	119	-	25.9	14.09	13.52	33.6	52.5	11.4	53.9	-1410	0.49	5.5 25.9 25.8 21.7 20.8 20.2 19.8 19.6 19.3
+1	two thirds	level	172	lets go at 67 s, 52.4 kt, 11.7 deg, stall 0.82, bank -13.1	60	-	19.2	NaN	NaN	35.0	50.5	11.7	52.4	1801	0.49	19.2
+1	two thirds	level	114650	lets go at 72 s, 51.3 kt, 12.1 deg, stall 0.82, bank -9.6	61	-	14.2	NaN	NaN	29.4	50.5	12.0	51.3	1796	0.49	14.2
+1	two thirds	level	3123124719	lets go at 68 s, 51.4 kt, 11.4 deg, stall 0.82, bank -13.3	60	-	18.1	NaN	NaN	35.3	50.6	11.8	51.4	1792	0.49	18.1
+1	two thirds	level	3190065193	lets go at 60 s, 51.2 kt, 11.9 deg, stall 0.82, bank -9.8	-	-	0.0	NaN	NaN	-inf	50.5	11.9	51.2	1839	0.49	0.0
+1	two thirds	turning	still	stays	-	-	0.0	0.00	0.00	0.0	54.9	10.8	56.1	-693	0.49	0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0
+1	two thirds	turning	172	stays	-	-	0.7	0.30	0.29	1.3	52.2	12.0	59.8	-684	0.49	0.7 0.7 0.7 0.7 0.7 0.7 0.6 0.7 0.7
+1	two thirds	turning	114650	stays	-	-	0.7	0.30	0.29	1.3	52.1	12.0	55.3	-674	0.49	0.6 0.7 0.7 0.7 0.7 0.7 0.7 0.6 0.7
+1	two thirds	turning	3123124719	stays	-	-	0.7	0.30	0.30	1.3	52.2	12.0	55.1	-681	0.49	0.7 0.7 0.6 0.7 0.7 0.6 0.7 0.7 0.7
+1	two thirds	turning	3190065193	stays	-	-	0.7	0.29	0.30	1.3	52.3	11.7	53.8	-677	0.49	0.7 0.6 0.7 0.6 0.6 0.7 0.7 0.7 0.7
+1	level	level	still	stays	-	-	0.0	0.00	0.00	0.0	65.0	4.7	66.0	1995	0.49	0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0
+1	level	level	172	stays	-	-	1.4	0.79	0.78	5.9	63.2	5.7	69.2	1997	0.49	1.4 1.4 1.4 1.4 1.3 1.3 1.3 1.3 1.3
+1	level	level	114650	stays	-	-	1.4	0.78	0.78	5.9	63.0	5.8	66.4	1999	0.49	1.4 1.4 1.4 1.4 1.3 1.3 1.3 1.3 1.3
+1	level	level	3123124719	stays	-	-	1.4	0.79	0.78	5.9	63.0	5.8	69.5	1994	0.49	1.4 1.4 1.4 1.4 1.3 1.3 1.3 1.3 1.3
+1	level	level	3190065193	stays	-	-	1.5	0.79	0.78	5.9	63.1	5.8	69.1	1993	0.49	1.5 1.4 1.4 1.4 1.3 1.4 1.3 1.3 1.3
+1	level	turning	still	stays	-	-	0.2	0.00	0.00	0.0	55.6	10.3	56.0	1233	0.49	0.2 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0
+1	level	turning	172	stays	-	-	0.8	0.29	0.31	1.3	52.2	11.6	53.5	1259	0.49	0.8 0.7 0.8 0.7 0.7 0.7 0.8 0.8 0.7
+1	level	turning	114650	stays	-	-	0.8	0.29	0.30	1.4	52.5	11.6	54.5	1255	0.49	0.8 0.7 0.8 0.7 0.7 0.7 0.8 0.8 0.7
+1	level	turning	3123124719	stays	-	-	0.8	0.30	0.31	1.3	52.3	11.6	58.0	1253	0.49	0.7 0.7 0.7 0.7 0.7 0.6 0.7 0.8 0.7
+1	level	turning	3190065193	stays	-	-	0.7	0.31	0.30	1.3	52.2	11.7	58.2	1253	0.49	0.7 0.7 0.7 0.6 0.7 0.7 0.7 0.7 0.7
+1	full	level	still	stays	-	-	0.0	0.00	0.00	0.0	65.0	4.7	122.0	1995	0.49	0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0
+1	full	level	172	stays	-	-	0.3	0.19	0.19	3.0	65.9	4.8	121.0	1996	0.49	0.3 0.3 0.3 0.3 0.3 0.3 0.3 0.3 0.3
+1	full	level	114650	stays	-	-	0.3	0.19	0.19	3.0	63.7	5.5	120.6	1995	0.49	0.3 0.3 0.3 0.3 0.3 0.3 0.3 0.3 0.3
+1	full	level	3123124719	stays	-	-	0.3	0.19	0.19	3.0	65.1	4.9	123.6	1996	0.49	0.3 0.3 0.3 0.3 0.3 0.3 0.3 0.3 0.3
+1	full	level	3190065193	stays	-	-	0.3	0.19	0.19	3.0	64.7	5.0	123.8	1995	0.49	0.3 0.3 0.3 0.3 0.3 0.3 0.3 0.3 0.3
+1	full	turning	still	stays	-	-	0.0	0.00	0.00	0.0	65.0	6.2	121.0	1995	0.49	0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0
+1	full	turning	172	stays	-	-	0.0	0.01	0.01	0.1	66.3	5.9	122.5	1995	0.49	0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0
+1	full	turning	114650	stays	-	-	0.0	0.01	0.01	0.1	63.8	7.0	122.1	1996	0.49	0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0
+1	full	turning	3123124719	stays	-	-	0.0	0.01	0.01	0.1	65.1	6.0	119.2	1995	0.49	0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0
+1	full	turning	3190065193	stays	-	-	0.0	0.01	0.01	0.1	64.7	6.1	118.7	1995	0.49	0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0
+2	shut	level	still	lets go at 14 s, 50.3 kt, 8.9 deg, stall 0.23, bank -0.0	-	-	0.0	NaN	NaN	-inf	50.3	8.9	50.3	7932	0.71	0.0
+2	shut	level	172	lets go at 12 s, 50.2 kt, 8.7 deg, stall 0.21, bank -3.1	-	-	0.0	NaN	NaN	-inf	50.2	8.7	50.2	7946	0.71	0.0
+2	shut	level	114650	lets go at 16 s, 50.0 kt, 8.9 deg, stall 0.31, bank 1.4	-	-	0.0	NaN	NaN	-inf	50.0	9.1	50.0	7909	0.71	0.0
+2	shut	level	3123124719	lets go at 13 s, 49.8 kt, 8.6 deg, stall 0.20, bank 1.6	-	-	0.0	NaN	NaN	-inf	49.8	8.6	49.8	7940	0.71	0.0
+2	shut	level	3190065193	lets go at 14 s, 49.8 kt, 8.4 deg, stall 0.20, bank -0.2	-	-	0.0	NaN	NaN	-inf	49.9	8.4	49.9	7937	0.71	0.0
+2	shut	turning	still	lets go at 16 s, 50.5 kt, 11.1 deg, stall 0.63, bank 26.2	-	-	0.0	NaN	NaN	-inf	50.5	11.1	50.5	7882	0.71	0.0
+2	shut	turning	172	lets go at 15 s, 49.7 kt, 10.3 deg, stall 0.49, bank 25.9	-	-	0.0	NaN	NaN	-inf	49.8	10.2	49.8	7901	0.71	0.0
+2	shut	turning	114650	lets go at 13 s, 49.8 kt, 10.2 deg, stall 0.49, bank 26.1	-	-	0.0	NaN	NaN	-inf	49.8	10.2	49.8	7911	0.71	0.0
+2	shut	turning	3123124719	lets go at 17 s, 49.8 kt, 10.5 deg, stall 0.54, bank 26.1	-	-	0.0	NaN	NaN	-inf	49.8	10.8	49.8	7874	0.71	0.0
+2	shut	turning	3190065193	lets go at 14 s, 50.3 kt, 9.9 deg, stall 0.45, bank 26.6	-	-	0.0	NaN	NaN	-inf	50.3	9.9	50.3	7905	0.71	0.0
+2	two thirds	level	still	lets go at 33 s, 50.4 kt, 9.0 deg, stall 0.25, bank -0.0	-	-	0.0	NaN	NaN	-inf	50.4	9.0	50.4	1953	0.54	0.0
+2	two thirds	level	172	lets go at 30 s, 50.2 kt, 8.3 deg, stall 0.16, bank -4.1	-	-	0.0	NaN	NaN	-inf	50.2	8.2	50.2	1964	0.54	0.0
+2	two thirds	level	114650	lets go at 35 s, 49.8 kt, 8.0 deg, stall 0.17, bank -4.1	-	-	0.0	NaN	NaN	-inf	49.9	9.2	49.9	1952	0.54	0.0
+2	two thirds	level	3123124719	lets go at 31 s, 49.9 kt, 7.9 deg, stall 0.12, bank -1.2	-	-	0.0	NaN	NaN	-inf	49.9	8.1	49.9	1961	0.54	0.0
+2	two thirds	level	3190065193	lets go at 31 s, 50.1 kt, 8.5 deg, stall 0.20, bank 3.5	-	-	0.0	NaN	NaN	-inf	50.1	8.5	50.1	1961	0.54	0.0
+2	two thirds	turning	still	stays	-	-	0.0	0.00	0.00	0.0	50.8	10.8	51.8	-790	0.54	0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0
+2	two thirds	turning	172	lets go at 25 s, 50.0 kt, 9.1 deg, stall 0.29, bank 25.5	-	-	0.0	NaN	NaN	-inf	50.0	9.1	50.0	1946	0.54	0.0
+2	two thirds	turning	114650	lets go at 24 s, 50.4 kt, 9.4 deg, stall 0.35, bank 25.8	-	-	0.0	NaN	NaN	-inf	50.4	9.3	50.4	1948	0.54	0.0
+2	two thirds	turning	3123124719	lets go at 26 s, 50.0 kt, 9.1 deg, stall 0.29, bank 25.5	-	-	0.0	NaN	NaN	-inf	50.0	9.3	50.0	1938	0.54	0.0
+2	two thirds	turning	3190065193	lets go at 27 s, 49.7 kt, 9.8 deg, stall 0.42, bank 25.7	-	-	0.0	NaN	NaN	-inf	49.8	9.8	49.8	1936	0.54	0.0
+2	level	level	still	stays	-	-	0.0	0.00	0.00	0.0	64.9	1.9	65.3	1993	0.54	0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0
+2	level	level	172	stays	-	-	1.6	0.90	0.90	6.5	63.2	2.9	67.8	1995	0.54	1.6 1.5 1.5 1.5 1.5 1.5 1.5 1.5 1.5
+2	level	level	114650	stays	-	-	1.6	0.90	0.90	6.5	63.0	3.0	65.0	1996	0.54	1.6 1.5 1.6 1.5 1.5 1.5 1.5 1.5 1.5
+2	level	level	3123124719	stays	-	-	1.6	0.90	0.90	6.6	63.0	3.1	68.0	1992	0.54	1.6 1.5 1.5 1.5 1.5 1.5 1.5 1.5 1.5
+2	level	level	3190065193	stays	-	-	1.6	0.90	0.89	6.5	63.1	3.0	67.6	1990	0.54	1.6 1.5 1.5 1.5 1.5 1.5 1.5 1.5 1.5
+2	level	turning	still	stays	-	-	0.3	0.00	0.00	0.0	51.3	10.3	51.6	1190	0.54	0.3 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0
+2	level	turning	172	lets go at 93 s, 50.0 kt, 10.3 deg, stall 0.49, bank 25.1	-	-	1.0	NaN	NaN	1.8	50.0	10.9	50.0	1954	0.54	1.0
+2	level	turning	114650	lets go at 91 s, 50.1 kt, 10.2 deg, stall 0.46, bank 24.9	-	-	1.0	NaN	NaN	1.8	50.1	10.5	50.1	1959	0.54	1.0
+2	level	turning	3123124719	lets go at 86 s, 50.4 kt, 9.4 deg, stall 0.35, bank 25.2	-	-	1.0	NaN	NaN	1.4	50.4	10.1	50.4	1963	0.54	1.0
+2	level	turning	3190065193	lets go at 85 s, 50.3 kt, 9.6 deg, stall 0.35, bank 24.4	-	-	0.8	NaN	NaN	1.5	50.3	10.0	50.3	1966	0.54	0.8
+2	full	level	still	stays	-	-	0.0	0.00	0.00	0.0	65.0	1.9	110.1	1993	0.54	0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0
+2	full	level	172	stays	-	-	0.4	0.25	0.25	3.6	65.8	2.0	109.6	1994	0.54	0.4 0.4 0.4 0.4 0.4 0.4 0.4 0.4 0.4
+2	full	level	114650	stays	-	-	0.4	0.25	0.25	3.6	63.7	2.7	108.5	1993	0.54	0.4 0.4 0.4 0.4 0.4 0.4 0.4 0.4 0.4
+2	full	level	3123124719	stays	-	-	0.4	0.25	0.25	3.6	65.1	2.1	112.0	1994	0.54	0.4 0.4 0.4 0.4 0.4 0.4 0.4 0.4 0.4
+2	full	level	3190065193	stays	-	-	0.4	0.25	0.25	3.6	64.6	2.1	112.1	1992	0.54	0.4 0.4 0.4 0.4 0.4 0.4 0.4 0.4 0.4
+2	full	turning	still	stays	-	-	0.0	0.00	0.00	0.0	64.9	3.3	109.1	1993	0.54	0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0
+2	full	turning	172	stays	-	-	0.0	0.02	0.02	0.1	66.3	3.2	109.8	1993	0.54	0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0
+2	full	turning	114650	stays	-	-	0.1	0.02	0.02	0.1	63.7	4.2	107.2	1994	0.54	0.1 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0
+2	full	turning	3123124719	stays	-	-	0.1	0.02	0.02	0.1	65.1	3.1	109.7	1994	0.54	0.0 0.0 0.0 0.0 0.0 0.0 0.1 0.0 0.0
+2	full	turning	3190065193	stays	-	-	0.0	0.02	0.02	0.1	64.6	3.1	109.2	1993	0.54	0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0
+3	shut	level	still	lets go at 12 s, 50.2 kt, 6.5 deg, stall 0.15, bank -0.0	-	-	0.0	NaN	NaN	-inf	50.2	6.5	50.2	7947	0.80	0.0
+3	shut	level	172	lets go at 11 s, 49.9 kt, 6.1 deg, stall 0.16, bank 3.8	-	-	0.0	NaN	NaN	-inf	49.9	6.1	49.9	7955	0.80	0.0
+3	shut	level	114650	lets go at 11 s, 50.3 kt, 6.3 deg, stall 0.14, bank -4.3	-	-	0.0	NaN	NaN	-inf	50.3	6.3	50.3	7956	0.80	0.0
+3	shut	level	3123124719	lets go at 12 s, 49.7 kt, 5.8 deg, stall 0.10, bank 2.9	-	-	0.0	NaN	NaN	-inf	49.8	5.8	49.8	7947	0.80	0.0
+3	shut	level	3190065193	lets go at 13 s, 49.9 kt, 6.8 deg, stall 0.22, bank 4.2	-	-	0.0	NaN	NaN	-inf	49.9	6.8	49.9	7944	0.80	0.0
+3	shut	turning	still	lets go at 12 s, 50.2 kt, 8.1 deg, stall 0.43, bank 26.6	-	-	0.0	NaN	NaN	-inf	50.2	8.1	50.2	7925	0.80	0.0
+3	shut	turning	172	lets go at 11 s, 50.0 kt, 6.8 deg, stall 0.24, bank 26.5	-	-	0.0	NaN	NaN	-inf	50.0	6.8	50.0	7939	0.80	0.0
+3	shut	turning	114650	lets go at 13 s, 49.6 kt, 7.8 deg, stall 0.36, bank 25.9	-	-	0.0	NaN	NaN	-inf	49.6	7.8	49.6	7921	0.80	0.0
+3	shut	turning	3123124719	lets go at 12 s, 49.5 kt, 7.1 deg, stall 0.27, bank 26.3	-	-	0.0	NaN	NaN	-inf	49.5	7.1	49.5	7929	0.80	0.0
+3	shut	turning	3190065193	lets go at 13 s, 49.7 kt, 8.2 deg, stall 0.45, bank 26.8	-	-	0.0	NaN	NaN	-inf	49.7	8.1	49.7	7921	0.80	0.0
+3	two thirds	level	still	lets go at 30 s, 50.4 kt, 6.2 deg, stall 0.14, bank -0.0	-	-	0.0	NaN	NaN	-inf	50.4	6.2	50.4	1958	0.62	0.0
+3	two thirds	level	172	lets go at 29 s, 50.0 kt, 4.9 deg, stall 0.03, bank -0.3	-	-	0.0	NaN	NaN	-inf	50.0	5.3	50.0	1965	0.62	0.0
+3	two thirds	level	114650	lets go at 27 s, 50.1 kt, 5.1 deg, stall 0.04, bank -1.8	-	-	0.0	NaN	NaN	-inf	50.1	5.1	50.1	1966	0.62	0.0
+3	two thirds	level	3123124719	lets go at 31 s, 49.9 kt, 4.7 deg, stall 0.02, bank 1.2	-	-	0.0	NaN	NaN	-inf	49.9	6.1	49.9	1963	0.62	0.0
+3	two thirds	level	3190065193	lets go at 31 s, 50.0 kt, 6.1 deg, stall 0.12, bank 3.7	-	-	0.0	NaN	NaN	-inf	50.0	6.0	50.0	1962	0.62	0.0
+3	two thirds	turning	still	lets go at 25 s, 50.4 kt, 8.2 deg, stall 0.44, bank 26.1	-	-	0.0	NaN	NaN	-inf	50.4	8.2	50.4	1943	0.62	0.0
+3	two thirds	turning	172	lets go at 24 s, 49.8 kt, 7.4 deg, stall 0.29, bank 25.7	-	-	0.0	NaN	NaN	-inf	49.8	7.4	49.8	1951	0.62	0.0
+3	two thirds	turning	114650	lets go at 23 s, 50.0 kt, 6.8 deg, stall 0.21, bank 25.5	-	-	0.0	NaN	NaN	-inf	50.0	7.0	50.0	1952	0.62	0.0
+3	two thirds	turning	3123124719	lets go at 25 s, 49.7 kt, 7.8 deg, stall 0.36, bank 25.9	-	-	0.0	NaN	NaN	-inf	49.7	7.8	49.7	1945	0.62	0.0
+3	two thirds	turning	3190065193	lets go at 26 s, 49.5 kt, 7.1 deg, stall 0.26, bank 25.6	-	-	0.0	NaN	NaN	-inf	49.5	7.9	49.5	1944	0.62	0.0
+3	level	level	still	stays	-	-	0.0	0.00	0.00	0.0	64.9	-0.9	65.1	1994	0.62	0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0
+3	level	level	172	stays	-	-	1.7	1.01	1.01	7.2	63.2	0.2	67.0	1996	0.62	1.7 1.7 1.7 1.7 1.7 1.7 1.7 1.7 1.7
+3	level	level	114650	stays	-	-	1.7	1.01	1.01	7.2	63.1	0.2	64.2	1998	0.62	1.7 1.7 1.7 1.7 1.7 1.7 1.7 1.7 1.7
+3	level	level	3123124719	stays	-	-	1.7	1.01	1.01	7.2	63.0	0.3	67.2	1993	0.62	1.7 1.7 1.7 1.7 1.7 1.7 1.7 1.7 1.7
+3	level	level	3190065193	stays	-	-	1.7	1.01	1.00	7.2	63.1	0.2	66.8	1992	0.62	1.7 1.7 1.7 1.7 1.7 1.7 1.7 1.7 1.7
+3	level	turning	still	lets go at 110 s, 50.5 kt, 8.1 deg, stall 0.40, bank 25.3	-	-	0.3	NaN	NaN	0.1	50.5	8.1	50.5	1977	0.62	0.3
+3	level	turning	172	lets go at 104 s, 50.1 kt, 7.6 deg, stall 0.36, bank 25.9	-	-	0.9	NaN	NaN	1.6	50.1	7.8	50.1	1984	0.62	0.9
+3	level	turning	114650	lets go at 103 s, 50.1 kt, 7.6 deg, stall 0.35, bank 25.7	-	-	0.9	NaN	NaN	1.5	50.1	7.7	50.1	1983	0.62	0.9
+3	level	turning	3123124719	lets go at 107 s, 50.3 kt, 7.9 deg, stall 0.40, bank 26.1	-	-	1.2	NaN	NaN	1.9	50.3	8.0	50.3	1983	0.62	1.2
+3	level	turning	3190065193	lets go at 107 s, 50.2 kt, 6.2 deg, stall 0.16, bank 25.3	-	-	1.0	NaN	NaN	1.6	50.2	8.0	50.2	1984	0.62	1.0
+3	full	level	still	stays	-	-	0.0	0.00	0.00	0.0	65.0	-1.0	96.0	1994	0.62	0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0
+3	full	level	172	stays	-	-	0.6	0.38	0.38	4.5	65.5	-0.8	96.1	1996	0.62	0.6 0.6 0.6 0.6 0.6 0.6 0.6 0.6 0.6
+3	full	level	114650	stays	-	-	0.6	0.38	0.38	4.5	63.6	-0.0	94.3	1995	0.62	0.6 0.6 0.6 0.6 0.6 0.6 0.6 0.6 0.6
+3	full	level	3123124719	stays	-	-	0.6	0.38	0.37	4.6	65.1	-0.7	98.0	1995	0.62	0.6 0.6 0.6 0.6 0.6 0.6 0.6 0.6 0.6
+3	full	level	3190065193	stays	-	-	0.6	0.38	0.38	4.5	64.6	-0.7	98.0	1993	0.62	0.6 0.6 0.6 0.6 0.6 0.6 0.6 0.6 0.6
+3	full	turning	still	stays	-	-	0.0	0.00	0.00	0.0	64.9	0.3	94.9	1994	0.62	0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0
+3	full	turning	172	stays	-	-	0.1	0.04	0.03	0.1	66.2	0.7	96.3	1995	0.62	0.1 0.1 0.1 0.1 0.1 0.1 0.1 0.1 0.1
+3	full	turning	114650	stays	-	-	0.1	0.03	0.03	0.2	63.7	1.3	93.0	1995	0.62	0.1 0.1 0.1 0.1 0.1 0.1 0.1 0.1 0.1
+3	full	turning	3123124719	stays	-	-	0.1	0.03	0.03	0.1	65.1	0.2	94.9	1995	0.62	0.1 0.1 0.1 0.1 0.1 0.1 0.1 0.1 0.1
+3	full	turning	3190065193	stays	-	-	0.1	0.03	0.03	0.1	64.6	0.1	94.2	1995	0.62	0.1 0.1 0.1 0.1 0.1 0.1 0.1 0.1 0.1

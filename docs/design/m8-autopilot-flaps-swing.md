@@ -1,6 +1,6 @@
 # M8: does the autopilot's bank swing with the flaps out?
 
-**Status, 28 December 2026: the 1,157 kg sets are flown but for main's last one. Law 2 lets go in five flights at the 2nd stop where main's autopilot doesn't at the same throttle, so by the lead's rule the players stay on law 1. The 1,027 kg sets are in the air.** What counts as a fault was written down
+**Status, 29 December 2026: every set is flown, at both weights. At one throttle for both, law 2 lets go where main's autopilot doesn't in 5 of 120 flights at 1,157 kg and in 14 of 120 at 1,027, all at 95% of level's throttle. So by the lead's rule the players stay on law 1. Law 3 is the mend ([m8-autopilot-slow-with-spd-off.md](m8-autopilot-slow-with-spd-off.md)): it lets go in none of the same flights. No more sets are flown.** What counts as a fault was written down
 and pushed before any flight (`c703ad44`). Why it swings is in [m8-autopilot-flaps-swing-cause.md](m8-autopilot-flaps-swing-cause.md).
 This is a measurement. It mends nothing.
 
@@ -62,18 +62,18 @@ main lets go and law 2 stays on, 25 of them with the flaps up. Lets go, and the 
 | --- | --- | --- | --- | --- |
 | Up | shut | 0 / 5 | 0 / 5 | 9.1 / let go before the second minute |
 | | two thirds | 0 / 5 | 0 / 5 | 1.7 / 4.4 |
-| | level's | 0 / 0 | 0 / 5 | 0.9 / 1.9 |
+| | level's | 0 / 0 | 0 / 5 | 0.9 / 0.9 |
 | 1st stop | shut | 5 / 5 | 0 / 5 | let go before the second minute, both |
 | | two thirds | 4 / 5 | 0 / 5 | 21.7 / 7.7 |
-| | level's | 4 / 0 | 0 / 5 | 19.2 / 2.8 |
+| | level's | 4 / 0 | 0 / 5 | 19.2 / 1.4 |
 | 2nd stop | shut | 5 / 5 | 5 / 5 | let go before the second minute, both |
 | | two thirds | 5 / 5 | 4 / 5 | 12.6 / 6.5 |
 | | level's | 5 / 0 | 4 / 0 | 11.6 / 1.4 |
 | Full | shut | 5 / 5 | 5 / 5 | let go before the second minute, both |
-| | two thirds | 5 / 0 | 5 / 5 | law 2 let go before the second minute / 2.7 |
+| | two thirds | 5 / 0 | 5 / 5 | law 2 let go before the second minute / 2.6 |
 | | level's | 5 / 0 | 5 / 0 | law 2 let go before the second minute / 1.6 |
 
-At full throttle neither lets go, and neither is over 1.6° off.
+At full throttle neither lets go, and neither is over 1.6° off. *(Three of main's figures in the last column were corrected on 29 December. They had the turning flights in them.)*
 
 **The fair set: switched on with the flaps out. None of law 2's 120 is worse than main.** Law 2 lets go in 57 and main in 75. In 18 main lets go and law 2 stays on, one of which strays (1st stop, two thirds, still air, 20.3°). Lets go, and when, law 2 / main:
 
@@ -124,8 +124,81 @@ At full throttle neither lets go, and neither is over 1.6° off.
 | 85% | 5 / 5 | 49-55 / 134-147 | let go before the second minute / 6.1 | 1,955-1,965 / 2,071-2,109 |
 | 80% | 5 / 5 | 40-44 / 98-112 | let go before the second minute / 6.0 | 1,951-1,960 / 2,078-2,120 |
 
-## Still to come: 1,027 kg
+## As flown, 1,027 kg
 
-The first set and the fair set, and then both kinds with one throttle for both. **"Level's throttle" for the light weight** is the mean of what the two autopilots took in the fair set, still air, wings level, to 0.01 of the travel. That's fixed here before those are flown. After them there are no more sets, by the lead's word.
+The same four sets. **"Level's throttle" for the two at one throttle** is the mean of what the two autopilots took in the fair set, still air, wings level, to 0.01 of the travel. That was fixed before they were flown, and it's 0.49, 0.54 and 0.62 at the three stops. After these there are no more sets, by the lead's word. The tables are from `note.py`.
 
-The flight programs, the scripts and every flight's row are in `m8-runs/flaps-swing`.
+**The first set: the flaps lowered with the autopilot on, each with its own "level's throttle".** It doesn't decide here either. Law 2 lets go in 76 of 160 and main in 85. 20 of law 2's are worse than main: 19 let go where main stays on, at the 2nd stop and full with level's throttle, and one swings by 19.7° at the 1st. In 28 main lets go and law 2 stays on, 16 of them with the flaps up. Two of those stray. Law 2 / main:
+
+| Flaps | Throttle | Wings level | Turning | Most off with the wings level, ° |
+| --- | --- | --- | --- | --- |
+| Up | shut | 4 / 5 | 0 / 5 | 36.0 / let go before the second minute |
+| | two thirds | 0 / 5 | 0 / 5 | 2.1 / 4.0 |
+| | level's | 0 / 0 | 0 / 0 | 0.9 / 0.9 |
+| 1st stop | shut | 5 / 5 | 5 / 5 | let go before the second minute, both |
+| | two thirds | 4 / 5 | 0 / 5 | 28.0 / 5.4 |
+| | level's | 0 / 0 | 0 / 5 | 19.7 / 1.5 |
+| 2nd stop | shut | 5 / 5 | 5 / 5 | let go before the second minute, both |
+| | two thirds | 5 / 5 | 4 / 5 | law 2 let go before the second minute / 5.8 |
+| | level's | 5 / 0 | 4 / 0 | 4.6 / 1.4 |
+| Full | shut | 5 / 5 | 5 / 5 | let go before the second minute, both |
+| | two thirds | 5 / 5 | 5 / 5 | law 2 let go before the second minute / 5.3 |
+| | level's | 5 / 0 | 5 / 0 | 5.2 / 1.7 |
+
+At full throttle neither lets go, and neither is over 1.5° off.
+
+**The fair set: switched on with the flaps out. None of law 2's 120 is worse than main.** Law 2 lets go in 62 and main in 75. In 13 main lets go and law 2 stays on, one of which strays (1st stop, two thirds, still air, 25.9°). Law 2 / main:
+
+| Flaps | Throttle | Wings level | Turning | Most off with the wings level, ° |
+| --- | --- | --- | --- | --- |
+| 1st stop | shut | 5 / 5, 15-26 / 20-24 s | 5 / 5, 20-389 / 19-23 s | let go before the second minute, both |
+| | two thirds | 4 / 5, 60-72 / 68-79 s | 0 / 5, main 49-59 s | 25.9 / 5.8 |
+| | level's | 0 / 0 | 0 / 5, main 241-251 s | 1.5 / 1.5 |
+| 2nd stop | shut | 5 / 5, 12-16 / 18-22 s | 5 / 5, 13-17 / 19-23 s | let go before the second minute, both |
+| | two thirds | 5 / 5, 30-35 / 66-76 s | 4 / 5, 24-27 / 58-64 s | law 2 let go before the second minute / 5.0 |
+| | level's | 0 / 0 | 4 / 5, 85-93 / 289-322 s | 1.6 / 1.6 |
+| Full | shut | 5 / 5, 11-13 / 15-19 s | 5 / 5, 11-13 / 18-23 s | let go before the second minute, both |
+| | two thirds | 5 / 5, 27-31 / 59-68 s | 5 / 5, 23-26 / 49-60 s | law 2 let go before the second minute / 3.1 |
+| | level's | 0 / 0 | 5 / 5, 103-110 / 289-337 s | 1.7 / 1.9 |
+
+**One throttle for both, the flaps lowered with the autopilot on, wings level. Nine of law 2's 60 are worse than main,** all at 95%: four at the 1st stop, in turbulence, and all five at the 2nd. Law 2 lets go in 51 and main in 46. Four of law 2's are better, at the 1st stop in still air, where it stays on but rocks by 20° and sinks. "Feet" is where it lets go or ends, asked 2,000. Law 2 / main:
+
+| Flaps, share | Lets go | When, s | Most off, ° | Feet |
+| --- | --- | --- | --- | --- |
+| 1st, 95% | 4 / 1 | 306-318 / 561 | 20.9 / 3.1 | 1,864-1,876 and 888 / 1,867-1,940 |
+| 90% | 4 / 5 | 177-190 / 284-290 | 20.0 / 6.9 | 1,823-1,855 and 356 / 1,872-1,910 |
+| 85% | 4 / 5 | 133-163 / 181-192 | 23.6 / 5.6 | 1,746-1,830 and −37 / 1,877-1,918 |
+| 80% | 4 / 5 | 102-114 / 132-145 | 22.7 / 4.6 | 1,780-1,829 and −426 / 1,882-1,924 |
+| 2nd, 95% | 5 / 0 | 203-277 / none | 4.5 / 2.3 | 1,987-1,995 / 2,063-2,116 |
+| 90% | 5 / 5 | 88-92 / 348-357 | 4.7 / 4.4 | 1,978-1,987 / 1,967-2,011 |
+| 85% | 5 / 5 | 57-62 / 208-222 | 3.2 / 5.2 | 1,972-1,982 / 1,973-2,017 |
+| 80% | 5 / 5 | 44-48 / 146-162 | law 2 let go before the second minute / 4.8 | 1,967-1,977 / 1,979-2,025 |
+| Full, 95% | 0 / 0 | none / none | 2.4 / 2.3 | 2,000-2,004 / 2,229-2,263 |
+| 90% | 5 / 5 | 101-107 / 463-471 | 4.7 / 5.2 | 1,986-1,994 / 2,060-2,108 |
+| 85% | 5 / 5 | 57-62 / 240-262 | 2.7 / 5.6 | 1,978-1,985 / 2,068-2,116 |
+| 80% | 5 / 5 | 43-47 / 163-181 | law 2 let go before the second minute / 5.8 | 1,972-1,979 / 2,075-2,122 |
+
+**One throttle for both, switched on with the flaps out. Five of law 2's 60 are worse than main,** all at the 2nd stop and 95%. At 1,157 kg none was. Law 2 lets go in 51 and main in 50. The four it stays on in are the 1st stop in still air again, rocking by 20°. Law 2 / main:
+
+| Flaps, share | Lets go | When, s | Most off, ° | Feet |
+| --- | --- | --- | --- | --- |
+| 1st, 95% | 4 / 5 | 317-330 / 506-594 | 19.7 / 12.8 | 1,858-1,875 and 913 / 1,894-1,924 |
+| 90% | 4 / 5 | 183-208 / 253-262 | 19.8 / 6.3 | 1,789-1,851 and 391 / 1,898-1,936 |
+| 85% | 4 / 5 | 135-174 / 160-174 | 20.2 / 4.1 | 1,754-1,830 and −7 / 1,903-1,942 |
+| 80% | 4 / 5 | 112-117 / 118-131 | 20.9 / 4.9 | 1,782-1,800 and −392 / 1,907-1,947 |
+| 2nd, 95% | 5 / 0 | 225-312 / none | 4.4 / 2.6 | 1,980-1,989 / 2,054-2,118 |
+| 90% | 5 / 5 | 98-102 / 279-288 | 4.4 / 4.4 | 1,972-1,981 / 2,021-2,057 |
+| 85% | 5 / 5 | 63-67 / 169-180 | 4.4 / 4.9 | 1,966-1,976 / 2,026-2,060 |
+| 80% | 5 / 5 | 46-52 / 116-131 | law 2 let go before the second minute / 5.1 | 1,961-1,971 / 2,032-2,071 |
+| Full, 95% | 0 / 0 | none / none | 2.4 / 2.5 | 1,991-1,999 / 2,243-2,272 |
+| 90% | 5 / 5 | 109-115 / 319-333 | 5.1 / 5.5 | 1,980-1,988 / 2,144-2,181 |
+| 85% | 5 / 5 | 63-67 / 174-189 | 4.4 / 5.9 | 1,972-1,980 / 2,151-2,184 |
+| 80% | 5 / 5 | 45-49 / 116-131 | law 2 let go before the second minute / 5.2 | 1,967-1,974 / 2,158-2,193 |
+
+- **Feet: main ends higher the more flaps are out,** up to 272 ft over the 2,000 asked for, as it keeps the angle it was switched on with. Law 2 ends within 9 ft of them with full flaps and 95%, where it stays on.
+
+## Law 1 on the lane
+
+**All 160 flights of the first set at 1,157 kg are main's, row for row, to the last digit printed** (`lane-law1-251.tsv` and `main-law1-251.tsv`). Main's build is `b6aa549c` and the lane's `f2ed5e2d`, as above.
+
+The flight programs, the scripts, their log (`run-log.txt`) and every flight's row are in `m8-runs/flaps-swing`.

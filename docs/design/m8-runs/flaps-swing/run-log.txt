@@ -1,0 +1,21 @@
+02:34:49 lane law 2, 251 kg: exit 0, 160 flights
+02:54:34 main law 1, 251 kg: exit 0, 160 flights
+03:10:47 main law 1, 251 kg again: exit 0, 120 flights
+03:28:19 lane law 2, 251 kg again: exit 0, 120 flights
+03:34:59 lane law 2, 251 kg same: exit 0, 60 flights
+03:45:58 main law 1, 251 kg same: exit 0, 60 flights
+03:57:05 lane law 2, 251 kg same again: exit 0, 60 flights
+04:12:00 main law 1, 251 kg same again: exit 0, 60 flights
+04:47:41 lane law 2, 121 kg again: exit 0, 120 flights
+16:02:26 the container restarted; the four missing sets start again
+16:33:43 main law 1, 121 kg again: exit 0, 120 flights
+17:19:31 lane law 2, 121 kg : exit 0, 160 flights
+18:35:51 main law 1, 121 kg : exit 0, 160 flights
+03:12:55 lane law 1, 251 kg : exit 0, 160 flights
+swing done
+03:12:57 LEVELS at 121 kg: 0.49,0.54,0.62
+03:26:09 lane law 2, 121 kg same: exit 0, 60 flights
+03:46:34 main law 1, 121 kg same: exit 0, 60 flights
+04:03:04 lane law 2, 121 kg same again: exit 0, 60 flights
+04:25:41 main law 1, 121 kg same again: exit 0, 60 flights
+all swing sets done
