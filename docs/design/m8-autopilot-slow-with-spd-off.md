@@ -1,6 +1,6 @@
 # M8: law 3 keeps the wing from the stall with SPD off, and the wings calm
 
-**Status, 29 December 2026: the trial has chosen the second guard, and the final law is flying its gates. SO2, SO3, SO5, SO6, SO7, SO10 and SO15 pass. SO8 fails as worded and the lead accepts it. SO4 fails in 4 of 80 flights and is the lead's to rule on. SO1, SO9 and SO11 to SO14 are still to come, but for two lines of SO12. Nothing of it has landed.** By the lead's order (28 December, 02:58 and 03:46 UTC): the mend for what law 2 does with the flaps out goes into law 3, which nobody flies yet. It's flight-model code, so the plan and the code go to Antigravity together, with SPD's part of law 3
+**Status, 29 December 2026: the trial has chosen the second guard, and the final law is flying its gates. SO2, SO3, SO5, SO6, SO7, SO10 and SO15 pass. SO8 fails as worded and the lead accepts it. SO4 fails in 4 of 80 flights, and the lead accepts that too. SO1, SO9 and SO11 to SO14 are still to come, but for two lines of SO12. Nothing of it has landed.** By the lead's order (28 December, 02:58 and 03:46 UTC): the mend for what law 2 does with the flaps out goes into law 3, which nobody flies yet. It's flight-model code, so the plan and the code go to Antigravity together, with SPD's part of law 3
 ([m8-autopilot-slow-speed-hold.md](m8-autopilot-slow-speed-hold.md)). Until then the players fly law 1.
 
 ## What's wrong
@@ -171,13 +171,13 @@ The second guard, on top of the lane at `5481b25d`. The sets come in as they're 
 | 1,157 kg | 58.0 | 55.1 | 54.4 | 53.8 |
 | 1,027 kg | 55.8 | 54.8 | 54.2 | **53.3** |
 
-**SO4 fails, in four of the 80 flights and by up to 0.14°.** At full weight with the flaps up, two thirds of level's throttle and the wings level, the bank is further off than law 2's by 0.57 to 0.64° on all four gusty seeds, where 0.5 is allowed (`so4-digits.txt`).
+**SO4 fails as worded, in four of the 80 flights and by up to 0.14°, and the lead accepts it.** At full weight with the flaps up, two thirds of level's throttle and the wings level, the bank is further off than law 2's by 0.57 to 0.64° on all four gusty seeds, where 0.5 is allowed (`so4-digits.txt`).
 
 - **It's what halving the heading's gain costs.** In light turbulence the bank is at most 2.25 to 2.33° off, and law 2's 1.65 to 1.69. It's the same from the second minute to the tenth, so nothing grows.
 - At 1,027 kg the same flights are 0.28 to 0.32° over. In the other 72 it's no further off than law 2's, by the tables' tenths.
 - **The height passes:** at full weight it ends at most 49 ft lower than law 2, of 100.
 - *I could have seen it at 18:11 UTC on the 28th, as the rows are T2's. I'd only judged them by T2's own words.*
-- **I change no number.** Whether it's accepted is the lead's to say.
+- **The lead accepts it as failed, 29 December, 02:29 UTC, and the law doesn't change:** the 0.5° was set by feel, nothing grows, and the halved gain is what keeps the other flights from growing. "Turning that back to win 0.14° would be the wrong trade." It isn't the last word: Antigravity reviews law 3, and SO4 stands beside SO8 and SO15's 52.1 kt in the first lines of the request.
 
 **SO5 passes, 170 of 170.** With enough throttle it ends at most 16 ft off its altitude, where 50 is allowed: 16 at 1,157 kg and 10 at 1,027, both at level's throttle in gusts. At full throttle in the first sets it's 2.
 
