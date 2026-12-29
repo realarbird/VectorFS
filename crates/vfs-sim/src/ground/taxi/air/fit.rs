@@ -28,10 +28,15 @@ const NAMES: [&str; 3] = [
 /// What the fit moves in G2's place: G2 over [`least_brake`].
 const MARGIN: &str = "H the brakes' hold, times what full throttle needs";
 
-/// The brakes must hold the propeller's thrust at the coldest row: the least torque that does, N m,
+/// The torque per main wheel, N m, that holds full throttle at the coldest row, for each unit of the
+/// thrust's factors: 195.6 at most as flown on the frozen air, at G4's lower bound (run 38 of
+/// docs/design/m7-calibration-ground-fit-run.md), and 0.7% over it.
+const HOLDS_NM: f64 = 197.0;
+
+/// The least brake torque that G2 may have, N m: it holds the propeller's thrust at the coldest row,
 /// with the air fit's thrust factor and a G4 of `standing`.
 fn least_brake(air: &Values, standing: f64) -> f64 {
-    195.0 * air[A6] * standing
+    HOLDS_NM * air[A6] * standing
 }
 
 /// The parameters' estimates, bounds and σ, where G4 is `standing`: G2's lower bound goes with it.
@@ -662,14 +667,14 @@ fn sc2_every_sliding_substep_is_in_one_count() {
 fn the_start_is_inside_the_bounds() {
     let mut air = air::estimates();
     let table = |b: Bounded| [b.estimate, b.low, b.high, b.sigma];
-    let want = [[0.018, 0.009, 0.035, 0.008], [230.0, 195.0, 400.0, 60.0], [1.55, 1.2, 1.9, 0.15]];
+    let want = [[0.018, 0.009, 0.035, 0.008], [230.0, 197.0, 400.0, 60.0], [1.55, 1.2, 1.9, 0.15]];
     assert_eq!(parameters(&air, 1.0).map(table), want);
     assert_eq!(moved().map(table), [want[0], [1.0, 1.0, 2.2, f64::INFINITY], want[2]]);
     assert_eq!((STEPPED.step, STEPPED.smallest_decrease), (0.1, 1e-4));
     assert_eq!(start(&air), [0.018, 1.0, 1.55]);
-    assert_eq!(named(&air, &start(&air)), [0.018, 195.0 * 1.55, 1.55]);
+    assert_eq!(named(&air, &start(&air)), [0.018, 197.0 * 1.55, 1.55]);
     air[A6] = 1.2;
-    assert_eq!(parameters(&air, 1.4)[1].low, 195.0 * 1.2 * 1.4);
+    assert_eq!(parameters(&air, 1.4)[1].low, 197.0 * 1.2 * 1.4);
     // Where the estimate's inside, the start is the estimate.
     air[A6] = 0.7;
     let g2 = named(&air, &start(&air))[1];
@@ -858,7 +863,7 @@ fn the_report_s_columns_are_what_they_say() {
         assert_eq!(cells[2], format!("{:.8}", fitted.p[j]));
         assert_ne!(fitted.p[j], from[j]);
     }
-    let margin = fitted.p[1] / (195.0 * fitted.p[2]);
+    let margin = fitted.p[1] / (197.0 * fitted.p[2]);
     assert!(margin > 1.0 && (margin - moved.p[1]).abs() < 1e-12, "{margin}");
     assert_eq!(parameters[3][..3], [MARGIN.to_owned(), "1".into(), format!("{margin:.8}")]);
     let trials = table("trials: ", moved.iterates.len());
@@ -869,7 +874,7 @@ fn the_report_s_columns_are_what_they_say() {
     let file: serde_json::Value = serde_json::from_str(&file).unwrap();
     assert_eq!(file["air_file_sha256"], "abc");
     assert_eq!(file["parameters"][1]["value"], fitted.p[1]);
-    assert_eq!(file["parameters"][1]["low"], 195.0 * fitted.p[2]);
+    assert_eq!(file["parameters"][1]["low"], 197.0 * fitted.p[2]);
     assert_eq!(file["parameters"][2]["value"], fitted.p[2]);
     assert_eq!(file["holding_margin"]["value"], margin);
 }
