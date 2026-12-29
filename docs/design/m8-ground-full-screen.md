@@ -67,6 +67,7 @@ All with the stand-in's pictures. The build with the change is held against one 
 | --- | --- |
 | **FS1** | **Pass.** All three pictures at 5120 x 2880 are the same bytes. The first tries, at 22:30, weren't settled and count for nothing |
 | **FS2** | **Pass.** Every chosen piece is drawn, at each size and in the turn (277 frames looked at). The table is below |
+| **FS3** | **Pass.** All eleven pictures are the same bytes |
 | **FS4** | **Pass,** the test `every_draw_fits_however_little_room_there_was` |
 | **FS5**, 3456 x 2160 | **Pass.** Standing 0.47 ± 1.09 ms shorter, taking off 2.40 ± 1.03 shorter |
 | **FS5**, 1440 x 900 | **Not passed as worded.** Standing 0.01 ± 0.41 ms longer. **Taking off 0.50 ± 0.74 longer, and 0.3 is allowed.** The four pairs: 1.42, 1.47, -1.67, 0.79. The list of pieces, all that this commit changes there, takes 0.01 ms longer |
