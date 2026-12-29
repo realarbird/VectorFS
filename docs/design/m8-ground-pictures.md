@@ -180,7 +180,7 @@ So the first commit alone doesn't keep a full screen quiet, and the three belong
 
 ### GP1, GP3 and GP4 for the first commit, told without a limit
 
-- **GP1, the whole recorded flight:** at 1440 x 900 it asks for 9,734 where 8,005 are different, 22% over. At 3456 x 2234 for 41,274 where 22,643 are, 82% over.
+- **GP1, the whole recorded flight:** at 1440 x 900 it asks for 9,734 where 8,005 are different, 22% over. At 3456 x 2234 for 41,274 where 22,643 are, 82% over. At Kennedy, 1440 x 900, 7,144 came for 6,798. That's the game's own count, since I flew other sizes beside it. Standing there none came, so GP2 passes.
 - **GP3, the first 100 s:** heights, ground cover and the map are asked for as before, 4,244 for 4,248 heights at 1440 x 900 and 11,248 for 11,248 at 3456 x 2160.
 - **GP4, the most the card held for pictures:** 490 MB at 1440 x 900 as before, 730 at 2880 x 1800, 1,005 at 3456 x 2234, 1,041 at 3840 x 2160 and 1,588 at 5120 x 2880.
 
@@ -198,9 +198,9 @@ At 1440 x 900 nothing is asked for twice: 3,721 and 3,721.
 
 **Why,** by where the pictures lie and when they were asked for: standing, the view goes over the ground to the south. When the flight starts to move, it goes over the west and north. On the way to the city it swings back to the south. So the ground seen standing is wanted again 75 to 105 s later. Twice what's in use is under 6,000 pictures there, and the view in between has taken their place. No piece wanted them meanwhile, so this is the room and not the rule.
 
-### The lead's word on it, 02:22 UTC: three times what's in use
+### Three times what's in use
 
-**The room is three times what's in use, not twice.** The floor of 5,600, the ceiling of 8,000, the 60 a second down and the quarter of a second for a pause all stay. GP1's 2% stays too. If 5120 x 2880 fails, the number is told and the 700 MB aren't raised. One more bug is planted: twice in place of three times.
+**The lead, 29 December, 02:22 UTC: the room is three times what's in use, in place of twice.** The floor of 5,600, the ceiling of 8,000 and the 60 a second stay. With under 3,000 in use at 3456 x 2160, three times is at the ceiling, where the flight above asks for 0.4% over. At 1440 x 900 it stays at the floor, so GP4 isn't touched. What's expected at the five sizes is written before it's flown. At 5120 x 2880 it changes nothing; if GP1 fails there, the number comes to the lead and the 700 MB stay. One more planted bug: twice in place of three times.
 
 **What I expect, written at 02:25 UTC, before the change is built or flown.** "Needed" is the room in which the ground seen standing would still be there when it comes back into view: the two views' own pictures one after the other, 7,850 at 3456 x 2160 by its log, taken to the other sizes by the pictures in use.
 

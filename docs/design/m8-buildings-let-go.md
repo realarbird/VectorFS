@@ -45,3 +45,6 @@ One warm flight at Kennedy, with the two parts timed apart. **If over 80% is the
 **Planted bugs, each caught by a test:** a waiting tile is still drawn; it doesn't count as used; the list never empties; one that's wanted again while it waits is drawn from the old copy.
 
 **Which flights:** I still have Kennedy's map tiles from the earlier flights, and Jackson Hole's. Amsterdam's are gone, and getting them again would be some hundred requests to the map's server. So the flights are Kennedy's, unless the lead wants Amsterdam too.
+
+**The lead, 29 December, 02:22 UTC: the measurement is approved, on Kennedy alone,** when this comes up in the order. The gates are fixed after it, with the lead. Two things for then: a tile that's wanted again while it waits may be taken back from the list rather than built again, if that's simpler; and LG1 is also given without the waiting, since up to 20 of the 43 ms were waiting.
+

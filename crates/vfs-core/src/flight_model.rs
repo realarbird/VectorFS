@@ -317,17 +317,29 @@ pub struct LagDefinition {
 }
 
 /// Slice 4's factors on the propeller's thrust and on the torque it takes (m7-calibration-fit.md,
-/// A6 and A7), after the coefficients' clamps: 1 is the propeller of every aircraft without strips.
+/// A6 and A7), after the coefficients' clamps, and on its thrust standing still, which fades out by
+/// climbing speed (m7-low-speed-thrust.md, G4): 1 is the propeller of every aircraft without strips.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PropellerFactorsDefinition {
     pub thrust_factor: f64,
     pub power_factor: f64,
+    /// Left out at 1, so that what was written before it reads and encodes as it did.
+    #[serde(default = "unchanged", skip_serializing_if = "is_unchanged")]
+    pub standing_thrust_factor: f64,
+}
+
+fn unchanged() -> f64 {
+    1.0
+}
+
+fn is_unchanged(factor: &f64) -> bool {
+    factor.to_bits() == 1.0f64.to_bits()
 }
 
 impl PropellerFactorsDefinition {
     /// The propeller as it is: a finite number times 1 keeps its bits.
-    pub const UNCHANGED: Self = Self { thrust_factor: 1.0, power_factor: 1.0 };
+    pub const UNCHANGED: Self = Self { thrust_factor: 1.0, power_factor: 1.0, standing_thrust_factor: 1.0 };
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]

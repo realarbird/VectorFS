@@ -3,6 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
+use std::time::{Duration, Instant};
 
 use vfs_render::{Gpu, Pace};
 use vfs_world::error::WorldError;
@@ -14,8 +15,10 @@ pub const ATTRIBUTION: &str = "Imagery: Esri, Vantor, Earthstar Geographics, and
 pub const MAX_ZOOM: u8 = 18;
 /// Pixels across a tile.
 pub(crate) const SIZE: u32 = 256;
-/// Textures kept resident; least recently drawn go first.
+/// Textures kept resident, and as many more as are in use; those longest out of use go first.
 const BUDGET: usize = 1400;
+/// A tile that arrives again within this long of the last time counts as one asked for again.
+const AGAIN: Duration = Duration::from_secs(60);
 /// Uploads per frame at 60 frames a second, to bound the hitch when many arrive at once.
 const UPLOADS_PER_FRAME: usize = 24;
 /// The most uploads one pump makes however long since the last, ten frames' worth: the pump
@@ -113,6 +116,36 @@ struct Resident {
     last_used: u64,
 }
 
+/// Tiles that were let go and arrived again soon after. They aren't stored, so each was one more
+/// request: this went unseen at a full screen until 28 December 2026 (docs/design/m8-ground-pictures.md).
+struct Again {
+    /// When each arrived last. What's older than [`AGAIN`] goes with each count.
+    arrived: HashMap<TileKey, Instant>,
+    count: usize,
+    since: Instant,
+}
+
+impl Again {
+    fn new(now: Instant) -> Self {
+        Self { arrived: HashMap::new(), count: 0, since: now }
+    }
+
+    fn arrived(&mut self, key: TileKey, now: Instant) {
+        let last = self.arrived.insert(key, now);
+        self.count += usize::from(last.is_some_and(|last| now - last < AGAIN));
+    }
+
+    /// Once in [`AGAIN`], how many arrived again since the last time it told, if any did.
+    fn tell(&mut self, now: Instant) -> Option<usize> {
+        if now - self.since < AGAIN {
+            return None;
+        }
+        self.since = now;
+        self.arrived.retain(|_, last| now - *last < AGAIN);
+        Some(std::mem::take(&mut self.count)).filter(|count| *count > 0)
+    }
+}
+
 pub struct Imagery {
     /// None in tests, which draw only the neutral ground.
     fetcher: Option<Fetcher<Decoded>>,
@@ -128,6 +161,9 @@ pub struct Imagery {
     last_error: Option<String>,
     /// Paces uploads by the time between pumps.
     pace: Pace,
+    /// [`BUDGET`], but in tests.
+    budget: usize,
+    again: Again,
     layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
     /// Shown before any imagery has arrived: a muted mid-latitude ground colour.
@@ -143,6 +179,24 @@ impl Imagery {
     #[cfg(test)]
     pub(crate) fn offline(gpu: &Gpu) -> Self {
         Self::with(gpu, None)
+    }
+
+    /// Imagery that makes up its own tiles, notes each one `asked` for, and holds `budget` of them
+    /// besides those in use.
+    #[cfg(test)]
+    pub(crate) fn made_up(
+        gpu: &Gpu,
+        budget: usize,
+        asked: std::sync::Arc<std::sync::Mutex<Vec<TileKey>>>,
+    ) -> Self {
+        let levels = mip_chain(vec![128; (SIZE * SIZE * 4) as usize]);
+        let load = move |key| {
+            asked.lock().unwrap().push(key);
+            Ok(Decoded { levels: levels.clone() })
+        };
+        let mut imagery = Self::with(gpu, Some(Fetcher::with_loader(6, load)));
+        imagery.budget = budget;
+        imagery
     }
 
     /// Offline imagery whose neutral ground is `rgba` (sRGB), as if every node's photo were it.
@@ -198,6 +252,8 @@ impl Imagery {
             backoff: Backoff::default(),
             last_error: None,
             pace: Pace::default(),
+            budget: BUDGET,
+            again: Again::new(Instant::now()),
             layout,
             sampler,
             neutral,
@@ -230,6 +286,12 @@ impl Imagery {
         if let Some(resident) = self.textures.get_mut(&key) {
             resident.last_used = frame;
         }
+    }
+
+    /// Keeps the tile a node at `key` would like, if it's resident. A node wants it whether or not it's
+    /// built yet: one that came first would otherwise go again, and be asked for again.
+    pub fn keep_wanted(&mut self, key: TileKey, frame: u64) {
+        self.touch(self.finest(key), frame);
     }
 
     /// The finest imagery tile there is for a node at `key`, as far as is known.
@@ -293,6 +355,7 @@ impl Imagery {
     }
 
     pub fn pump(&mut self, gpu: &Gpu, frame: u64) {
+        let now = Instant::now();
         let results = self.fetcher.as_ref().map(Fetcher::poll).unwrap_or_default();
         self.receive(results);
         let count = self.arrived.len().min(self.pace.next(UPLOADS_PER_FRAME, MAX_UPLOADS_PER_PUMP));
@@ -303,6 +366,7 @@ impl Imagery {
                     let texture = create_texture(gpu, SIZE, &decoded.levels);
                     let group = group(gpu, &self.layout, &self.sampler, &texture);
                     self.textures.insert(key, Resident { group, last_used: frame });
+                    self.again.arrived(key, now);
                     self.backoff.succeeded(key);
                 }
                 Err(WorldError::NoSuchTile) if key.z > 0 => {
@@ -317,11 +381,18 @@ impl Imagery {
                 }
             }
         }
-        if self.textures.len() > BUDGET {
+        if let Some(count) = self.again.tell(now) {
+            log::info!(
+                "imagery: {count} of the ground's pictures were let go and asked for again within a minute; \
+                 {} are held",
+                self.textures.len()
+            );
+        }
+        if self.textures.len() > self.budget {
             let mut ages: Vec<(u64, TileKey)> =
                 self.textures.iter().filter(|(k, _)| k.z > 2).map(|(k, r)| (r.last_used, *k)).collect();
             ages.sort_unstable();
-            for (last_used, key) in ages.into_iter().take(self.textures.len() - BUDGET) {
+            for (last_used, key) in ages.into_iter().take(self.textures.len() - self.budget) {
                 if last_used + 2 < frame {
                     self.textures.remove(&key);
                 }
@@ -450,6 +521,56 @@ mod tests {
         imagery.pump(gpu, 2);
         assert!(imagery.group(key).is_some());
         assert_eq!(imagery.failing(key), None, "resident again");
+    }
+
+    /// A tile some node wants stays over the budget, however long the node takes to be built, and so
+    /// does the coarser one that stands for a picture there isn't. One that nobody wants goes.
+    #[test]
+    fn a_wanted_picture_stays_and_an_unwanted_one_goes() {
+        let Some(capture) = vfs_render::Capture::for_test(8, 8) else { return };
+        let gpu = capture.gpu();
+        let mut imagery = Imagery::new(gpu);
+        imagery.budget = 0;
+        let [near, bare, unwanted] =
+            [49_000, 49_010, 49_020].map(|x| TileKey::new(MAX_ZOOM, x, 95_000).unwrap());
+        let deeper = TileKey::new(MAX_ZOOM + 1, 2 * near.x + 1, 2 * near.y).unwrap();
+        let coarser = ancestor(bare, MAX_ZOOM - 1);
+        imagery.receive(vec![(bare, Err(WorldError::NoSuchTile))]);
+        imagery.pump(gpu, 1);
+        imagery.receive(vec![(near, tile()), (coarser, tile()), (unwanted, tile())]);
+        for frame in 2..12 {
+            imagery.pump(gpu, frame);
+            for node in [deeper, bare] {
+                imagery.keep_wanted(node, frame);
+            }
+        }
+        assert!(imagery.group(near).is_some() && imagery.group(coarser).is_some());
+        assert!(imagery.group(unwanted).is_none());
+        for frame in 12..16 {
+            imagery.pump(gpu, frame);
+        }
+        assert!(imagery.group(near).is_none(), "once no node wants it, it goes too");
+    }
+
+    #[test]
+    fn pictures_that_arrive_again_are_told_once_a_minute() {
+        let start = Instant::now();
+        let at = |seconds: u64| start + Duration::from_secs(seconds);
+        let [a, b] = [1, 2].map(|x| TileKey::new(MAX_ZOOM, x, 0).unwrap());
+        let mut again = Again::new(start);
+        for (key, seconds) in [(a, 1), (b, 2), (a, 10), (a, 20)] {
+            again.arrived(key, at(seconds));
+            assert_eq!(again.tell(at(seconds)), None);
+        }
+        assert_eq!(again.tell(at(60)), Some(2));
+        assert_eq!(again.tell(at(61)), None, "not in every frame");
+        // One that comes back after more than a minute is what a flight does.
+        again.arrived(b, at(63));
+        assert_eq!(again.tell(at(120)), None);
+        again.arrived(b, at(121));
+        assert_eq!(again.tell(at(180)), Some(1));
+        assert_eq!(again.tell(at(300)), None);
+        assert!(again.arrived.is_empty(), "and nothing is remembered for longer");
     }
 
     /// Fetches what the nodes at `keys` want from `load`, as the terrain does each frame, until

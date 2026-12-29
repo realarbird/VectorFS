@@ -125,3 +125,6 @@ So it's **some 750,000 requests counted, and perhaps over a million, in one day.
 ## Order
 
 The lead's: limit 1, then limit 3 in two commits (`m8-ground-pictures.md`), then limit 2 (`m8-ground-pieces.md`), then the kept bounds, then Jackson Hole's buildings (`m8-kit-off-the-main-thread.md`).
+
+**The lead, 29 December, 02:22 UTC: FS5 at 1440 x 900 failed as worded, and it's accepted.** It doesn't hold the commit up. What the change touches is within 0.01 ms, the part that rises holds none of its lines, and eight pairs can't tell 0.47 ± 0.46 from the 0.3 allowed.
+

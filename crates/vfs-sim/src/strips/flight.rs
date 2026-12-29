@@ -26,7 +26,7 @@ use super::geometry::{Prepared, prepare};
 use super::lag::{Targets, advance, checked_memory, try_targets};
 use super::profile;
 use super::validation::checked_definition;
-use crate::aerodynamics::{evaluate_forces_legacy_view, evaluate_forces_without_airframe};
+use crate::aerodynamics::{evaluate_forces_legacy_view, evaluate_forces_without_airframe, low_speed_thrust};
 use crate::aircraft::trainer;
 use crate::dynamics::{PHYSICS_DT, PackedState, derivatives_from, pack, unpack};
 use crate::error::SimError;
@@ -192,6 +192,11 @@ pub(crate) struct Flight {
     pub(crate) memory: StripAerodynamicsState,
 }
 
+thread_local! {
+    /// The least V/nD that this thread's harnesses have flown at, for gate LT2.
+    pub(crate) static LEAST_ADVANCE: Cell<f64> = const { Cell::new(f64::INFINITY) };
+}
+
 /// The aircraft, its strip definition, prepared, and the evaluator's settings, built once.
 pub(crate) struct Harness {
     pub(crate) a: AircraftDefinition,
@@ -199,8 +204,8 @@ pub(crate) struct Harness {
     pub(crate) p: Prepared,
     pub(crate) settings: Settings,
     /// Slice 4's factors on the propeller's thrust and torque (m7-calibration-fit.md, A6 and
-    /// A7): 1 and 1 but in the fitting tool's overlay.
-    pub(crate) propeller: [f64; 2],
+    /// A7; m7-low-speed-thrust.md, G4): 1 but in the fitting tools' overlays.
+    pub(crate) propeller: PropellerFactorsDefinition,
 }
 
 impl Harness {
@@ -248,7 +253,13 @@ impl Harness {
             return Err(FlightError::Refused("the harness takes the propeller's factors on its own"));
         }
         let p = prepare(&d, a.wing_area, a.prop_diameter).map_err(FlightError::Prepare)?;
-        Ok(Harness { a, d, p, settings: Settings::bounded(), propeller: [1.0; 2] })
+        Ok(Harness {
+            a,
+            d,
+            p,
+            settings: Settings::bounded(),
+            propeller: PropellerFactorsDefinition::UNCHANGED,
+        })
     }
 
     pub(crate) fn scratch(&self) -> Scratch {
@@ -321,7 +332,12 @@ impl Harness {
     ) -> Result<ForceResult, FlightError> {
         let mut f = evaluate_forces_without_airframe(s, c, env, &self.a)?;
         let idle = evaluate_forces_without_airframe(s, &Controls { throttle: 0.0, ..*c }, env, &self.a)?;
-        let [thrust, torque] = self.propeller;
+        let PropellerFactorsDefinition { thrust_factor, power_factor: torque, standing_thrust_factor } =
+            self.propeller;
+        // V/nD, as the legacy's thrust has it.
+        let advance = f.tas / (max(max(0.0, s.rpm) / 60.0, 3.0) * self.a.prop_diameter);
+        LEAST_ADVANCE.with(|least| least.set(least.get().min(advance)));
+        let thrust = thrust_factor * low_speed_thrust(standing_thrust_factor, advance);
         let friction = 2.0 * vfs_core::fdlibm::oracle::tanh(s.rpm / 80.0);
         let per_torque = 30.0 / (std::f64::consts::PI * self.a.prop_inertia);
         let propeller = -idle.rpm_derivative / per_torque - friction;

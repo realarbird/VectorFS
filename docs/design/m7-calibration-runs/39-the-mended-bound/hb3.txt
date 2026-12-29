@@ -1,0 +1,17 @@
+# real::hb3_every_row_flies_at_the_range_s_corners on 195e763bf7faab1145052c64feb6aebe5889863a
+# start 2026-12-29T00:42:34Z
+
+running 1 test
+test ground::taxi::air::fit::real::hb3_every_row_flies_at_the_range_s_corners ... HB3: G1 0.009, H 1, G4 1.2 (G2 220.4 N m): 0 of 11 fail
+HB3: G1 0.035, H 1, G4 1.2 (G2 220.4 N m): 0 of 11 fail
+HB3: G1 0.009, H 2.2, G4 1.2 (G2 484.9 N m): 0 of 11 fail
+HB3: G1 0.035, H 2.2, G4 1.2 (G2 484.9 N m): 0 of 11 fail
+HB3: G1 0.009, H 1, G4 1.9 (G2 349.0 N m): 0 of 11 fail
+HB3: G1 0.035, H 1, G4 1.9 (G2 349.0 N m): 0 of 11 fail
+HB3: G1 0.009, H 2.2, G4 1.9 (G2 767.7 N m): 0 of 11 fail
+HB3: G1 0.035, H 2.2, G4 1.9 (G2 767.7 N m): 0 of 11 fail
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 741 filtered out; finished in 114.55s
+
+# exit 0 at 2026-12-29T00:44:28Z

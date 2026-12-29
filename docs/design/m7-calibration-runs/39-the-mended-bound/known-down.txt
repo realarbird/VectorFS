@@ -1,0 +1,125 @@
+# gf4_gf5_gf7_and_one_with_the_brakes_at_their_least on 195e763bf7faab1145052c64feb6aebe5889863a
+# start 2026-12-29T01:40:17Z
+
+running 1 test
+test ground::taxi::air::fit::gf4_gf5_gf7_and_one_with_the_brakes_at_their_least ... GF5: the observations are the model's own at p*, the prior's weight 0
+phi 3.382253120e-5: data 3.382253120e-5, prior 0.000000000e0
+stopped by SmallDecrease after 15 trials, 3 accepted
+
+rows, ft: source | observed | u | start | end | residual at the start | at the end
+take-off, POH page iii, sea level ISA | 894.3704 | 89.4370 | 872.0816 | 894.3403 | -0.2492 | -3.375e-4
+take-off, Fig. 5-4, 0 ft, 0 C | 790.8727 | 79.0873 | 769.5734 | 790.8197 | -0.2693 | -6.707e-4
+take-off, Fig. 5-4, 0 ft, 30 C | 1005.9260 | 100.5926 | 983.4542 | 1005.9256 | -0.2234 | -3.474e-6
+take-off, Fig. 5-4, 4000 ft, 0 C | 1154.6242 | 115.4624 | 1131.5731 | 1154.6785 | -0.1996 | +4.708e-4
+take-off, Fig. 5-4, 4000 ft, 20 C | 1361.7249 | 136.1725 | 1338.3242 | 1360.9592 | -0.1718 | -5.623e-3
+landing, POH page iii, sea level ISA | 537.0640 | 80.5596 | 502.6925 | 537.0237 | -0.4267 | -4.996e-4
+landing, Section 5 table, 0 ft, 0 C | 510.4611 | 76.5692 | 477.8651 | 510.4224 | -0.4257 | -5.057e-4
+landing, Section 5 table, 0 ft, 40 C | 581.8443 | 87.2766 | 544.5836 | 581.8016 | -0.4269 | -4.897e-4
+landing, Section 5 table, 4000 ft, 10 C | 607.1165 | 91.0675 | 568.1588 | 607.0723 | -0.4278 | -4.857e-4
+landing, Section 5 table, 8000 ft, 0 C | 678.4433 | 101.7665 | 634.8897 | 678.3953 | -0.4280 | -4.717e-4
+landing, Section 5 table, 8000 ft, 40 C | 768.6266 | 115.2940 | 719.1829 | 768.5726 | -0.4288 | -4.683e-4
+
+reported, not fitted, over 50 ft, ft: source | the handbook's | start | end
+take-off, POH page iii, sea level ISA | 1630 | 1434.8 | 1457.8
+take-off, Fig. 5-4, 0 ft, 0 C | 1465 | 1299.7 | 1322.5
+take-off, Fig. 5-4, 0 ft, 30 C | 1810 | 1579.4 | 1602.7
+take-off, Fig. 5-4, 4000 ft, 0 C | 2120 | 1768.7 | 1791.8
+take-off, Fig. 5-4, 4000 ft, 20 C | 2480 | 2026.0 | 2048.7
+
+at the end: source | speed at the brakes' release, m/s | substeps with a main tire at its sliding limit after its spin-up | the largest normal force on one, N
+take-off, POH page iii, sea level ISA | 2.1e-6 | 42 | 58.2
+take-off, Fig. 5-4, 0 ft, 0 C | 1.8e-6 | 37 | 56.7
+take-off, Fig. 5-4, 0 ft, 30 C | 2.9e-6 | 44 | 55.3
+take-off, Fig. 5-4, 4000 ft, 0 C | 5.8e-6 | 48 | 55.0
+take-off, Fig. 5-4, 4000 ft, 20 C | 9.2e-6 | 51 | 51.5
+landing, POH page iii, sea level ISA | - | 248 | 2742.3
+landing, Section 5 table, 0 ft, 0 C | - | 239 | 2704.6
+landing, Section 5 table, 0 ft, 40 C | - | 262 | 2790.8
+landing, Section 5 table, 4000 ft, 10 C | - | 268 | 2816.1
+landing, Section 5 table, 8000 ft, 0 C | - | 286 | 2851.1
+landing, Section 5 table, 8000 ft, 40 C | - | 307 | 2984.2
+
+parameters: name | start | end | bound | sigma | its prior term's share of phi
+G1 rolling resistance, dry pavement | 0.018 | 0.01516421 | 0.009 to 0.035 | 0.008 | 0.0000
+G2 brake torque per main wheel, N m | 305.35 | 284.87735694 | 284.4438467721274 to 400 | 60 | 0.0000
+G4 the standing propeller's thrust, times ours | 1.55 | 1.44387739 | 1.2 to 1.9 | 0.15 | 0.0000
+H the brakes' hold, times what full throttle needs | 1 | 1.00152406 | 1 to 2.2 | G2's
+
+the scaled Jacobian's singular values, each with its combination
+2.5653e0: +0.203 G1 +0.979 G2 +0.035 G4
+1.1536e0: -0.477 G1 +0.068 G2 +0.876 G4
+8.9034e-2: +0.855 G1 -0.195 G2 +0.481 G4
+
+trials: phi | lambda | accepted | the parameters | H
+1.349540217e0 | 1e-3 | true | 0.01800000 305.350000 1.55000000 | 1.00000000
+5.910612274e-3 | 1e-3 | true | 0.01500725 283.474101 1.43895483 | 1.00000000
+3.382253382e-5 | 1e-4 | true | 0.01516421 284.877357 1.44387739 | 1.00152406
+5.771034690e-4 | 1e-5 | false | 0.01545483 284.971001 1.44655331 | 1.00000000
+5.253558748e-4 | 1e-4 | false | 0.01544806 284.956759 1.44648101 | 1.00000000
+2.086464023e-4 | 1e-3 | false | 0.01539526 284.845798 1.44591776 | 1.00000000
+6.029585488e-5 | 1e-2 | false | 0.01525481 284.704907 1.44442250 | 1.00054006
+5.712259584e-5 | 1e-1 | false | 0.01519207 284.813367 1.44379030 | 1.00135950
+4.692716197e-5 | 1e0 | false | 0.01517449 284.847089 1.44378419 | 1.00148230
+3.541784034e-5 | 1e1 | false | 0.01516576 284.871199 1.44385850 | 1.00151552
+3.397728593e-5 | 1e2 | false | 0.01516437 284.876661 1.44387528 | 1.00152308
+3.383787813e-5 | 1e3 | false | 0.01516423 284.877286 1.44387718 | 1.00152396
+3.382406459e-5 | 1e4 | false | 0.01516421 284.877350 1.44387737 | 1.00152405
+3.382268635e-5 | 1e5 | false | 0.01516421 284.877356 1.44387739 | 1.00152406
+3.382254538e-5 | 1e6 | false | 0.01516421 284.877357 1.44387739 | 1.00152406
+3.382253120e-5 | 1e7 | true | 0.01516421 284.877357 1.44387739 | 1.00152406
+
+{
+  "air_file_sha256": "the estimates, no file",
+  "commit": "this run's commit",
+  "held": "the pavement's dry friction stays the profile's: no fitted row reads it",
+  "holding_margin": {
+    "high": 2.2,
+    "low": 1.0,
+    "name": "H the brakes' hold, times what full throttle needs",
+    "value": 1.0015240623990596
+  },
+  "parameters": [
+    {
+      "estimate": 0.018,
+      "high": 0.035,
+      "low": 0.009,
+      "name": "G1 rolling resistance, dry pavement",
+      "sigma": 0.008,
+      "value": 0.015164209290650925
+    },
+    {
+      "estimate": 230.0,
+      "high": 400.0,
+      "low": 284.4438467721274,
+      "name": "G2 brake torque per main wheel, N m",
+      "sigma": 60.0,
+      "value": 284.8773569436367
+    },
+    {
+      "estimate": 1.55,
+      "high": 1.9,
+      "low": 1.2,
+      "name": "G4 the standing propeller's thrust, times ours",
+      "sigma": 0.15,
+      "value": 1.4438773947823726
+    }
+  ],
+  "rolling_resistance_on": [
+    "asphalt",
+    "concrete"
+  ],
+  "run": "GF5: the observations are the model's own at p*, the prior's weight 0",
+  "standing_thrust_on": "the thrust under V/nD 0.42, times 1 + (G4 - 1)(1 - J/0.42)^1.1"
+}
+
+GF5: name | p* | found | the difference, % of its bound's width
+G1 rolling resistance, dry pavement | 0.015300 | 0.015164 | -0.5223
+H the brakes' hold, times what full throttle needs | 1.000000 | 1.001524 | +0.1270
+G4 the standing propeller's thrust, times ours | 1.445000 | 1.443877 | -0.1604
+GF7: 16 iterates, 0 outside a bound, 0 with a row that failed; 9.2e-6 m/s at the answer's fastest release
+GF4: the second run, on one thread, gives the same bytes: true
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 741 filtered out; finished in 2413.82s
+
+# exit 0 at 2026-12-29T02:20:31Z

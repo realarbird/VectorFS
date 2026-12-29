@@ -272,6 +272,7 @@ fn gate_v_f1_a_number_isnt_finite() {
             case("lag minimum airspeed", move |d| d.lag.minimum_airspeed_mps = n),
             case("propeller thrust", move |d| d.propeller.thrust_factor = n),
             case("propeller power", move |d| d.propeller.power_factor = n),
+            case("propeller standing thrust", move |d| d.propeller.standing_thrust_factor = n),
         ],
     );
 }
@@ -1031,6 +1032,13 @@ fn gate_v_t1_propeller() {
             case("thrust above 2", |d| d.propeller.thrust_factor = 2.0f64.next_up()),
             case("power below 0.5", |d| d.propeller.power_factor = 0.5f64.next_down()),
             case("power above 2", |d| d.propeller.power_factor = 2.0f64.next_up()),
+            case("standing thrust 0", |d| d.propeller.standing_thrust_factor = 0.0),
+            case("standing thrust below 0.5", |d| {
+                d.propeller.standing_thrust_factor = 0.5f64.next_down();
+            }),
+            case("standing thrust above 2", |d| {
+                d.propeller.standing_thrust_factor = 2.0f64.next_up();
+            }),
         ],
     );
 }
