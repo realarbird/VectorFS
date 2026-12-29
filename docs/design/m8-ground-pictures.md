@@ -259,7 +259,7 @@ With three times the room and the faster encoder, against the first commit, four
 
 **GP8, the start of the flight, not passed yet.** Warm, from the same four rounds: 0.20, 1.57, 0.35 and -0.05 s later, **0.52 ± 0.36** where 0.5 is allowed. Cold, three pairs with an empty cache: -2.92, 0.38 and 0.19 s, so no later.
 
-**GP8's own warm flights, declared at 04:27 UTC, before they're flown:** the rounds above were flown for GP7. The gate gets eight pairs of its own, one build after the other in turn, on a quiet machine, from the launch to the start. Their mean decides. Both sets are told.
+**GP8's own warm flights, declared at 04:27 UTC, before they're flown:** the rounds above were flown for GP7. I meant to fly eight pairs of its own, one build after the other in turn, on a quiet machine, and let their mean decide. The lead's ruling below puts all twelve together.
 
 **GP9, the frames in which pictures arrive:**
 
@@ -271,3 +271,21 @@ With three times the room and the faster encoder, against the first commit, four
 | and the second | 50.8 | 59.7 | 73.4 | 1.77 and 3.78 |
 
 **Pass at 3456 x 2160. At 1440 x 900 not as worded:** the middle frame is 1.2 ms longer and the 95% one 0.4, though the pictures' own part is shorter in both. They arrive in half as many frames, 276 for 611, so it's not the same frames that are compared.
+
+**GP9 over the same seconds of both flights,** as the lead asked (04:33 UTC): from the first picture that arrives in either to the last, 20 to 100 s after the start, at 1440 x 900 (`gp9.py`):
+
+| Round | The mean frame, ms | The 95% one | The worst |
+| --- | --- | --- | --- |
+| 1 | 15.71 to 15.52 | 18.6 to 18.2 | 29.3 to 27.4 |
+| 2 | 18.30 to 19.46 | 22.1 to 25.2 | 37.5 to 46.4 |
+| 3 | 16.29 to 17.16 | 19.2 to 20.7 | 31.0 to 36.3 |
+| 4 | 16.68 to 16.54 | 20.3 to 19.2 | 30.4 to 31.6 |
+| Longer by | 0.42 ± 0.35 | 0.76 ± 0.93 | |
+
+Two rounds are shorter and two longer. It can't be told from noise either way.
+
+**The lead's rulings (04:33 UTC), fixed before any more is flown:**
+- **GP8, warm:** eight more pairs. The first four count too, so all twelve together, their mean, 0.5 s as worded, both sets told. None after that. Cold: pass.
+- **GP7 at 1440 x 900:** four more pairs on a quiet machine, all eight together, 0.3 ms and 1% as worded. If it still fails the numbers go to the lead, and no better set is looked for.
+- **GP7 and GP9 at 3456 x 2160: pass.**
+- **GP2** is flown on the build with everything. The second commit may land on the lane before that, once GP5 to GP10 are settled, the user has seen GP6's pictures and the lead has read the code.

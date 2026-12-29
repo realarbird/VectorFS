@@ -117,3 +117,19 @@ Flown with the stand-in for the pictures, on top of limit 1 and the pictures' tw
 **What I expect at 3456 x 2160, taking off:** some 1,500 pieces compared in place of 8,700, so 1.0 ms in place of 6.0 in those frames. That's less than before this commit too. GN6 taking off comes to some 1 to 1.5 ms longer from 2.12, which **still fails**: the rest is the table twice as large. The kept bounds are for that.
 
 **Gates for it:** the count without a card is the same to the piece at 1440 x 900 (GN5's words). Tests: each row of the table above. Bugs to plant: never compared again; compared only once after it's built; the runways' number forgotten; the water's floors forgotten; compared, but the answer not kept.
+
+**The lead's ruling, 04:33 UTC: yes, as the last part of this commit,** with three conditions:
+- The count without a card never lets heights arrive, so it says nothing about this change. It stays, and a test is added in which tiles, floors and runways come, go and come back between frames, with pieces in and out of view.
+- In every debug build, a piece that's said to be current is compared again from the start.
+- One frame uses one snapshot for all its questions, the shadows' too. A planted bug: the snapshot taken again in the middle of a frame.
+
+**How limit 2 lands (the same ruling):** GN6 at 3456 x 2160 is recorded as failed as worded for limit 2 alone. It lands together with the kept bounds, in two commits, and GN6 is then flown as worded for the two together, with limit 2's own cost told beside it. GN2 is timed again on the final code. If a frame is over 2 ms again, how many and by how much goes to the lead.
+
+### The mend as built
+
+A piece holds the number of the last change it was compared with. The frame's snapshot is taken once and kept for the frame.
+
+- **Two tests.** One goes through each row of the table above, and a change that comes in the middle of a frame. The other has 300 frames in which Jackson Hole's finest tiles, water over them and the airport's runways come and go, and each frame asks for a quarter of the pieces. A piece said to be current has to be as if it were built from the ground there is now: the same heights and middle, not only the same names of tiles.
+- **Planted bugs: eight, each caught in release by the tests alone** (`planted-compare.txt`): the plan's five, the lead's, water alone not counted as a change, and a new piece that counts as never compared.
+
+**The second test found an older hole, which I leave as it is.** A piece's nine tiles are compared by the finest one at each place. But where a coarser tile shows beside a finer one, the coarser tile hidden under the finer one reaches the corner between them. If that hidden one comes or goes, the corner moves and nothing builds the piece again. Shown with tiles 10 m apart in height: the corner is 5 m off. Real tiles of one place differ by far less, and in the game the coarser one is nearly always there first. It was so before this change and is the same after it.
