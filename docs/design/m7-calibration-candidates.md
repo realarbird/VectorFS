@@ -66,6 +66,8 @@ goes the same way, being zero.
    (`crates/vfs-sim/src/strips/fit/real.rs`) by its own commit, for your review.
 5. **After the fit is frozen,** publish the indices and the salt. `handbook.py unseal <salt> 12 34 …` prints the hash
    again, and `handbook.py read <handbook.pdf> 12 34 …` prints the values with the climb speeds they need.
+   *29 December:* on `ce9116a8`, `handbook.py reveal <handbook.pdf> <salt> 12 34 …` writes the one evaluation's file, and
+   refuses any selection but the sealed one (m7-held-out-evaluation.md).
 
 The hash is SHA-256 over the indices in ascending order joined by commas, a colon, and the salt, with no line end.
 

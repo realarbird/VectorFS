@@ -1,6 +1,6 @@
 # The one evaluation of the held-out rows: how it's flown
 
-By Claude (the lead), 29 December 2026, 03:00 UTC. **Status: a plan, written before its code, before the ground fit has an answer, and before anyone but the holder knows a cell.** It's step 5 of m7-calibration.md's order. It goes to Antigravity with the ground fit's result, so that the reveal waits for nothing.
+By Claude (the lead), 29 December 2026, 03:00 UTC. **Status: coded as `ce9116a8` on `claude/wizardly-heisenberg-lvugku`, for Antigravity's review with the ground fit's result. Its gates pass (section 9). The plan was committed before the code, before the ground fit had an answer, and before anyone but the holder knew a cell.** It's step 5 of m7-calibration.md's order. It goes to Antigravity with the ground fit's result, so that the reveal waits for nothing.
 
 **Why now:** the policy (m7-calibration-policy.md) fixes the tolerances and names each channel's method. It leaves some choices open, and nothing is coded for three weights, a whole climb or a fuel flow at a published speed. Every choice made after the reveal could lean on the values. So they're all made here.
 
@@ -71,3 +71,21 @@ Its output is committed before it's read. A miss is a finding, nothing is refitt
 2. **`handbook.py reveal` refuses every selection but the sealed one,** by its hash, before it opens the PDF. So nobody can use it early, and I haven't run it on the handbook. It was tried on made-up values, with no handbook, and the evaluation read its file.
 3. **The reveal's file is `m7-calibration-candidates/reveal.json`.** It's committed before the run, as every input is.
 4. **The cells in the air fly on version 2's legs too.** They only move the wheels, so nothing changes in the air. HE1 compares with the fit's own flights, which were on version 1's.
+
+## 9. As run (29 December, 03:42 UTC)
+
+On `ce9116a8`, the lane's head with the ground fit's mended bound (`195e763b`) and this. Test-only.
+
+| Gate | Result |
+| --- | --- |
+| HE1, the training rows to the bit | Pass: seven climbs, eleven cruises with their fuel flows, four take-offs with both distances, five landings |
+| HE2, every candidate is read | Pass: 560 cells, and seven wrong lines refused |
+| HE3, every candidate can be flown | **Pass: 560 of 560 finish,** on the estimates. No prediction was printed. 24 minutes |
+| HE4, the climb from sea level to 8,000 ft against the rates' sum | Pass, of 2%: the time 0.91% under, the distance 1.10% under, the fuel 0.78% under. It failed first on the distance (section 8, item 1) |
+| HE5, the refusals | Pass: every one of section 4's, and eleven kinds of wrong reveal |
+| HE6, planted bugs | All caught. There are nine, as the temperature's sign is planted in the air and on the ground |
+| HE7, test-only | Its files are all in test modules. The full check and the corpus are running |
+
+**A risk I looked at, and it isn't one:** a take-off whose brakes don't hold the run-up is a miss, and the fit's least brakes (197 N·m) were measured on rows at 2,550 lb only. At sea level and 0 °C, the coldest place in the list, the lighter airplanes need slightly less: 195.61, 195.55 and 195.49 N·m at 2,550, 2,400 and 2,200 lb with G4 at 1.2, and less still at 1.38, 1.55 and 1.9. So they hold wherever the fit may end.
+
+**One more question for the review: 5. May HE3 run again on the two frozen files, before the reveal?** It says only whether each of the 560 finishes. A cell that can't be flown there would be a miss, and it's better known before anyone knows the picks.
