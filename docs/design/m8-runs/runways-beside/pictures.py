@@ -3,9 +3,10 @@ time. Kept as days/CODE_NUMBER.npz. Contains modified Copernicus Sentinel data 2
 import json,math,os,sys,subprocess,time
 import numpy as np,tifffile
 sys.path.insert(0,'SIDE'); from s2 import Http,get,utm,S
-os.makedirs(S+'days',exist_ok=True); DAYS=7
+os.makedirs(S+'days',exist_ok=True); DAYS=7; BRIGHT=0; CLOUD=20; LIMIT=30
+if 'again' in sys.argv: BRIGHT,CLOUD,LIMIT=1,60,80   # for those with under three days: bright ground too where the whole scene has under 1% of cloud, and cloudier scenes
 def search(lat,lon,cloud):
-    q={"collections":["sentinel-2-l2a"],"intersects":{"type":"Point","coordinates":[lon,lat]},"datetime":"2024-01-01T00:00:00Z/2026-12-20T00:00:00Z","query":{"eo:cloud_cover":{"lt":cloud}},"sortby":[{"field":"properties.eo:cloud_cover","direction":"asc"}],"limit":30}
+    q={"collections":["sentinel-2-l2a"],"intersects":{"type":"Point","coordinates":[lon,lat]},"datetime":"2024-01-01T00:00:00Z/2026-12-20T00:00:00Z","query":{"eo:cloud_cover":{"lt":cloud}},"sortby":[{"field":"properties.eo:cloud_cover","direction":"asc"}],"limit":LIMIT}
     r=subprocess.run(['curl','-sS','--fail','-m','60','--retry','3','-H','Content-Type: application/json','-d',json.dumps(q),'https://earth-search.aws.element84.com/v1/search'],capture_output=True)
     if r.returncode: raise IOError(r.stderr[-200:])
     return json.loads(r.stdout)['features']
@@ -22,18 +23,18 @@ def cut(f,lat,lon,half):
             i=ty*nx+tx; a=pg.decode(get(url,pg.dataoffsets[i],pg.dataoffsets[i]+pg.databytecounts[i]-1),i,jpegtables=pg.jpegtables)[0][0]
             ys,xs=max(ty*tl,r1),max(tx*tw,c0); ye,xe=min(ty*tl+a.shape[0],r1+2*h),min(tx*tw+a.shape[1],c0+2*h)
             img[ys-r1:ye-r1,xs-c0:xe-c0]=a[ys-ty*tl:ye-ty*tl,xs-tx*tw:xe-tx*tw]
-    if (img.sum(2)==0).mean()>.02 or (img.min(2)>=190).mean()>.1: return None
+    if (img.sum(2)==0).mean()>.02 or p['eo:cloud_cover']>=BRIGHT and (img.min(2)>=190).mean()>.1: return None  # bright: a cloud, but for sand under a clear sky
     return img,dict(id=f['id'],zone=epsg%100,north=epsg//100==326,x0=tp[3]+c0*sx,y0=tp[4]-r1*sy,px=sx)
 if __name__=='__main__':
     todo=json.load(open(S+'first.json')); n=0
     for o in todo:
         k,num,a,b,c,d,w,side,turn,way=o; name=S+'days/%s_%s'%(k,num.replace('/','-'))
-        if os.path.exists(name+'.json'): continue
+        if os.path.exists(name+'.json') and not ('again' in sys.argv and len(json.load(open(name+'.json')))<3): continue
         t0=time.time()
         try:
             half=max(700,math.hypot((c-a)*111132,(d-b)*111320*math.cos(math.radians(a)))/2+side+300); lat,lon=(a+c)/2,(b+d)/2
             got=[]; seen=set()
-            for f in search(lat,lon,20):
+            for f in search(lat,lon,CLOUD):
                 day=f['properties']['datetime'][:10]
                 if day in seen: continue
                 g=cut(f,lat,lon,half)

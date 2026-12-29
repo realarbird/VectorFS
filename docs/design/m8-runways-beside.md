@@ -109,6 +109,36 @@ form where only their part has to be read. Its terms are in the table. **What it
 - **Of the 1,856 where none fits,** 1,313 have no runway of theirs within 3 km at all, 307 have none in our direction, 116 only longer ones and 90 only shorter ones. 25 have one that fits 1.5 to 3 km off. Those stay, and go on the list.
 - **Some of theirs are drawn in two or three pieces,** as at LIRE and VOAT. The rule as frozen doesn't join them, so such a runway stays or counts as "several fit". I don't change that now that I've seen it.
 
+## Who would move, 29 December
+
+**By all six rules 748 runways move, at 721 airports.** Nothing is moved in the app: this is a table on my machine (`decide.py`, `decided.txt`). Every one of the 16,934 is in one of the two lists, so gate 1's sums add up.
+
+| Of the 1,689 to the side | |
+| --- | --- |
+| **Move** | **748** |
+| Not hard | 356 |
+| **A strip on our line too** | **241** |
+| At an airport the FAA lists for the public | 148 |
+| No strip on theirs | 99 |
+| Not on every third of theirs | 45 |
+| Under 700 m | 32 |
+| Rule 6: the number 8, a displaced threshold past the middle 2 | 10 |
+| It would lie across one that stays | 6 |
+| Under three clear days in three years of pictures | 4 |
+
+- **How far the 748 go:** 183 by 15 to 30 m, 211 by 30 to 50, 171 by 50 to 100, 109 by 100 to 300, and 30 by more. 44 are only turned.
+- **The 241 stay for now, by the lead's word** (29 December, 02:29 UTC). 155 of them are 15 to 30 m to the side, where the two bands overlap. Rule 5 lets one move if OpenStreetMap has a taxiway along our line, and my reading has no taxiways. A second reading of Overture waits for the user's answer on the license.
+- **Of the 1,429 airports, 677 have a runway that moves and 752 don't.** Of the 899 of them that are off by over 30 m, 505 do. *(The 906 above counts seven more, whose runways are so wide that 30 m is less than half of them.)*
+- **Old recordings** made at the 721 airports would be refused.
+- **The file** would be some 12 KB packed, of the 100 that gate 8 allows.
+- **Not done yet:** rule 6's slope for the 341 whose heights are the ground's. They have to be read again at the new place, and that can still keep some where they are.
+
+**Gate 3 fails so far.** 38 of the sample's runways over 30 m apart move, where at least 42 have to. The other half of its words is in doubt too.
+
+- **Why 22 stay:** on seven there's a strip on our line too, five aren't on every third of theirs, four show none on theirs, three have another of ours that fits as well, and three have one reason each. Six of the seven could move if OpenStreetMap has a taxiway there. LIRE does. That would make 44 at most.
+- **"72TA isn't moved": the runway that was looked at, 11/29, isn't. Its other one, 18/36, is,** by 187 m. I looked at the picture. Ours runs along the edge of a wide apron, and OpenStreetMap's lies on a separate old strip and is shorter than it. I can't tell which of them is in use, so the move isn't proven.
+- **I don't change the rule for either.** Both are for the lead.
+
 ## The rule, one runway at a time
 
 A runway is moved only if **all** of these are so. Else it stays, and its name goes on a list with the reason.
