@@ -379,5 +379,5 @@ Outputs: `m7-calibration-runs/39-the-mended-bound/`. The change is one number in
 | LT4, the first answer | Found twice, the same bytes. Off by −0.23% (G1) and −0.07% (G4) of the bound's width, of 2; 17 iterates, none outside a bound or failed |
 | LT4, the second, H at 1 | Found twice, the same bytes. Off by −0.52% (G1) and −0.16% (G4); 16 iterates, none outside or failed |
 
-**The full check of `195e763b` runs from 02:21 UTC.** The request went to Antigravity with it running. Nothing lands, and the fit doesn't run again, before both are in.
+**The full check of `195e763b`, 02:21 to 02:57 UTC: clean.** Cross-check clean, 90 results, 1,771 passed, 0 failed, 306 ignored, the recordings' corpus unchanged (8,715 checkpoints, the same hash). The request is with Antigravity (bus `46588577`). Nothing lands, and the fit doesn't run again, before its yes.
 
