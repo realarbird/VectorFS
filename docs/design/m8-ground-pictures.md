@@ -150,6 +150,40 @@ Four pairs at each size, against the build with limit 1 alone:
 
 All eleven pictures are the same bytes as with limit 1 alone.
 
+### GP2 for the first commit: passes at the small size, fails at a full screen, and why
+
+Standing with everything loaded, 44 s of it, until the view changes to the seat:
+
+| Window | Pictures that came | A second | Pieces built again, a second |
+| --- | --- | --- | --- |
+| 1440 x 900 | **0: pass** | 0 | 0.1 |
+| 2880 x 1800 | 34: fails | 0.8 | 0.1 |
+| 3456 x 2234 | 842: fails | 19 | 14 |
+| 3840 x 2160 | 84: fails | 1.9 | 2.5 |
+| 5120 x 2880 | 47: fails | 1.1 | 0 |
+
+None of them comes for the first time. Before this commit it was some 290 a second while pieces were being built.
+
+**Why (a build that writes down each piece and picture that comes and goes, `look.patch`):** the airplane trembles while it stands. The eye moves by 2.5 mm and the view turns by under a pixel. So a piece right at the picture's edge, or right at the size where it splits, is in use in one frame and not in the next. At a full screen more is in use than the limits hold. So what's out of use for three frames goes at once, and a frame later it's asked for again.
+
+At 3456 x 2234 it's one piece, its four smaller ones and one more, every four and eight frames.
+
+**The next two commits stop it,** at the size that does it the most, 3456 x 2234 in the same 44 s:
+
+| | Pictures that came | Pieces built again |
+| --- | --- | --- |
+| The first commit | 842 | 616 |
+| And the second | **0** | 421 |
+| And limit 2 | **0** | **0** |
+
+So the first commit alone doesn't keep a full screen quiet, and the three belong together on main.
+
+### GP1, GP3 and GP4 for the first commit, told without a limit
+
+- **GP1, the whole recorded flight:** at 1440 x 900 it asks for 9,734 where 8,005 are different, 22% over. At 3456 x 2234 for 41,274 where 22,643 are, 82% over.
+- **GP3, the first 100 s:** heights, ground cover and the map are asked for as before, 4,244 for 4,248 heights at 1440 x 900 and 11,248 for 11,248 at 3456 x 2160.
+- **GP4, the most the card held for pictures:** 490 MB at 1440 x 900 as before, 730 at 2880 x 1800, 1,005 at 3456 x 2234, 1,041 at 3840 x 2160 and 1,588 at 5120 x 2880.
+
 ### GP1, a first look at the second commit: it fails at 3456 x 2160
 
 | One recorded flight each, 3456 x 2160 | Asked for | Different ones | Over |

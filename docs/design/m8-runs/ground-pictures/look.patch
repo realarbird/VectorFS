@@ -1,0 +1,220 @@
+diff --git a/crates/vfs-app/src/bench.rs b/crates/vfs-app/src/bench.rs
+index c55904c4..9ed7ed83 100644
+--- a/crates/vfs-app/src/bench.rs
++++ b/crates/vfs-app/src/bench.rs
+@@ -41,7 +41,7 @@ pub const DAY_MS: f64 = 1_792_022_400_000.0;
+ pub const FRAMES: usize = 240;
+ const WARM_UP: usize = 30;
+ /// How long a shot waits for its ground and buildings to stop streaming.
+-const SETTLE_LIMIT: Duration = Duration::from_secs(180);
++const SETTLE_LIMIT: Duration = Duration::from_secs(1800);
+ /// How long the aircraft flies from its start before it is held.
+ const FLOWN_S: f64 = 1.0;
+ 
+@@ -103,9 +103,9 @@ const fn shot(
+ 
+ /// The suite, airport by airport so each builds its scenery once.
+ pub const SHOTS: [Shot; 12] = [
+-    shot("01-kjac-final", "KJAC", "19", Place::Final(3.0), 30.0),
+-    shot("02-kjac-short-final", "KJAC", "19", Place::Final(0.5), 30.0),
+-    shot("03-kjac-evening", "KJAC", "19", Place::Final(3.0), 8.0),
++    shot("01-kjac-final-north", "KJAC", "01", Place::Final(3.0), 30.0),
++    shot("02-kjac-final-south", "KJAC", "19", Place::Final(3.0), 30.0),
++    shot("03-kbos-final", "KBOS", "04R", Place::Final(3.0), 30.0),
+     shot("04-kjac-dusk", "KJAC", "19", Place::Final(3.0), -flight::DUSK_SUN_DEG),
+     shot("05-kjac-night", "KJAC", "19", Place::Final(3.0), -20.0),
+     Shot { metar: Some(KJAC_RAIN), ..shot("06-kjac-rain-final", "KJAC", "19", Place::Final(3.0), 30.0) },
+@@ -192,7 +192,7 @@ pub fn run(dir: &Path, options: Options) -> Result<()> {
+     std::fs::create_dir_all(dir)?;
+     let mut results = Vec::new();
+     let mut setup = serde_json::Map::new();
+-    let suite: Vec<&Shot> = SHOTS.iter().chain(LAYERED.iter().filter(|_| options.cloud_layers)).collect();
++    let suite: Vec<&Shot> = SHOTS.iter().chain(LAYERED.iter().filter(|_| options.cloud_layers)).filter(|shot| std::env::var("VFS_SHOT").map_or(true, |name| name == shot.name)).collect();
+     let mut airports: Vec<&str> = suite.iter().map(|shot| shot.airport).collect();
+     airports.dedup();
+     for icao in airports {
+diff --git a/crates/vfs-app/src/main.rs b/crates/vfs-app/src/main.rs
+index ecfca3ca..4082e747 100644
+--- a/crates/vfs-app/src/main.rs
++++ b/crates/vfs-app/src/main.rs
+@@ -1125,7 +1125,7 @@ impl Look {
+             up: -down,
+             fov_y: 55_f32.to_radians(),
+             sun: direction(self.sun_azimuth, self.sun_elevation),
+-            exposure: Exposure::Auto { compensation_ev: 0.0 },
++            exposure: std::env::var("VFS_EXPOSURE").map_or(Exposure::Auto { compensation_ev: 0.0 }, |v| Exposure::Manual(v.parse().unwrap())),
+             dt: 1.0 / 60.0,
+         }
+     }
+@@ -2038,7 +2038,7 @@ impl Chase {
+             up: up.as_vec3(),
+             fov_y: CHASE_FOV_DEG.to_radians(),
+             sun: DVec3::from(sun::direction_ecef(utc_ms)).as_vec3(),
+-            exposure: Exposure::Auto { compensation_ev: 0.0 },
++            exposure: std::env::var("VFS_EXPOSURE").map_or(Exposure::Auto { compensation_ev: 0.0 }, |v| Exposure::Manual(v.parse().unwrap())),
+             dt,
+         }
+     }
+@@ -2207,7 +2207,11 @@ impl Shell {
+         }
+         let attributes = Window::default_attributes()
+             .with_title("VectorFS")
+-            .with_inner_size(LogicalSize::new(1440.0, 900.0));
++            .with_inner_size({
++                let size = std::env::var("VFS_WINDOW").unwrap_or_else(|_| "1440x900".into());
++                let (w, h) = size.split_once('x').unwrap();
++                LogicalSize::new(w.parse::<f64>().unwrap(), h.parse::<f64>().unwrap())
++            });
+         let window = Arc::new(event_loop.create_window(attributes)?);
+         let size = window.inner_size();
+         let (gpu, presenter) = Gpu::for_window(window.clone(), size.width, size.height)?;
+diff --git a/crates/vfs-terrain/src/imagery.rs b/crates/vfs-terrain/src/imagery.rs
+index cb2602c3..73b0ef18 100644
+--- a/crates/vfs-terrain/src/imagery.rs
++++ b/crates/vfs-terrain/src/imagery.rs
+@@ -16,7 +16,8 @@ pub const MAX_ZOOM: u8 = 18;
+ /// Pixels across a tile.
+ pub(crate) const SIZE: u32 = 256;
+ /// Textures kept resident, and as many more as are in use; those longest out of use go first.
+-const BUDGET: usize = 1400;
++static BUDGET: std::sync::LazyLock<usize> =
++    std::sync::LazyLock::new(|| std::env::var("VFS_PICTURES").map_or(1400, |n| n.parse().unwrap()));
+ /// A tile that arrives again within this long of the last time counts as one asked for again.
+ const AGAIN: Duration = Duration::from_secs(60);
+ /// Uploads per frame at 60 frames a second, to bound the hitch when many arrive at once.
+@@ -24,15 +25,14 @@ const UPLOADS_PER_FRAME: usize = 24;
+ /// The most uploads one pump makes however long since the last, ten frames' worth: the pump
+ /// paces uploads by time ([`vfs_render::allowance`]), so a software renderer's frames of seconds
+ /// take the hundreds that arrive meanwhile rather than 24 each.
+-const MAX_UPLOADS_PER_PUMP: usize = 10 * UPLOADS_PER_FRAME;
++static MAX_UPLOADS_AT: std::sync::LazyLock<usize> = std::sync::LazyLock::new(|| std::env::var("VFS_UPLOADS").map_or(10 * UPLOADS_PER_FRAME, |n| n.parse().unwrap()));
+ 
+ /// Where there's no picture as fine as asked for, Esri draws a gray tile that says so, unless it's asked
+ /// not to: then it answers 404 (docs/design/m8-imagery-gaps.md).
+ fn esri() -> TileSource {
+     TileSource {
+         name: "esri-world-imagery",
+-        url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}\
+-              ?blankTile=false",
++        url: "http://127.0.0.1:8018/tile/{z}/{y}/{x}?blankTile=false",
+         max_zoom: MAX_ZOOM,
+         cache: None,
+         seed: None,
+@@ -252,7 +252,7 @@ impl Imagery {
+             backoff: Backoff::default(),
+             last_error: None,
+             pace: Pace::default(),
+-            budget: BUDGET,
++            budget: *BUDGET,
+             again: Again::new(Instant::now()),
+             layout,
+             sampler,
+@@ -331,6 +331,10 @@ impl Imagery {
+         }
+     }
+ 
++    pub fn held(&self) -> usize {
++        self.textures.len()
++    }
++
+     /// Decoded tiles still queued for upload.
+     pub fn uploading(&self) -> usize {
+         self.arrived.len()
+@@ -358,7 +362,7 @@ impl Imagery {
+         let now = Instant::now();
+         let results = self.fetcher.as_ref().map(Fetcher::poll).unwrap_or_default();
+         self.receive(results);
+-        let count = self.arrived.len().min(self.pace.next(UPLOADS_PER_FRAME, MAX_UPLOADS_PER_PUMP));
++        let count = self.arrived.len().min(if std::env::var("VFS_UPLOADS").is_ok() { *MAX_UPLOADS_AT } else { self.pace.next(UPLOADS_PER_FRAME, *MAX_UPLOADS_AT) });
+         vfs_render::hitch::count("pictures", count as f64);
+         for (key, result) in self.arrived.drain(..count) {
+             self.queued.remove(&key);
+@@ -368,6 +372,7 @@ impl Imagery {
+                     let group = group(gpu, &self.layout, &self.sampler, &texture);
+                     self.textures.insert(key, Resident { group, last_used: frame });
+                     self.again.arrived(key, now);
++                    if crate::looking_in() { println!("LOOP {frame} picture arrived {}", key.name()); }
+                     self.backoff.succeeded(key);
+                 }
+                 Err(WorldError::NoSuchTile) if key.z > 0 => {
+@@ -395,6 +400,7 @@ impl Imagery {
+             ages.sort_unstable();
+             for (last_used, key) in ages.into_iter().take(self.textures.len() - self.budget) {
+                 if last_used + 2 < frame {
++                    if crate::looking_in() { println!("LOOP {frame} picture let go {} last used {last_used}", key.name()); }
+                     self.textures.remove(&key);
+                 }
+             }
+diff --git a/crates/vfs-terrain/src/lib.rs b/crates/vfs-terrain/src/lib.rs
+index 587d8d8b..789db949 100644
+--- a/crates/vfs-terrain/src/lib.rs
++++ b/crates/vfs-terrain/src/lib.rs
+@@ -1049,9 +1049,16 @@ impl GeometryPass for Terrain {
+                 unbuilt += 1;
+                 continue;
+             }
++            if looking_in() {
++                let who = if visit.draws.iter().any(|d| d.0 == *key) { "stale" } else if visit.builds.iter().any(|d| d.0 == *key) { "camera" } else if visit.beside.iter().any(|d| d.0 == *key) { "beside" } else { "shadows" };
++                println!("LOOP {} built {} for {who}", self.frame, key.name());
++            }
+             self.build(gpu, &surface, *key);
+             vfs_render::hitch::count("nodes", 1.0);
+         }
++        if looking_in() {
++            println!("LOOP {} eye {:?} planes {:?} ppr {}", self.frame, camera.eye.to_array(), camera.planes[0].to_array(), camera.pixels_per_radian);
++        }
+         vfs_render::hitch::mark("prepare terrain/building");
+ 
+         let mut imagery_wanted = Vec::new();
+@@ -1123,6 +1130,7 @@ impl GeometryPass for Terrain {
+ 
+         vfs_render::hitch::mark("prepare terrain/asking");
+         vfs_render::hitch::count("nodes drawn", visit.draws.len() as f64);
++        let chosen_to_draw = visit.draws.len();
+         self.draws.clear();
+         let mut uniforms = vec![0_u8; visit.draws.len() * DRAW_STRIDE as usize];
+         for (slot, (key, _)) in visit.draws.iter().enumerate() {
+@@ -1157,6 +1165,24 @@ impl GeometryPass for Terrain {
+         vfs_render::hitch::mark("prepare terrain/shadow casters");
+         self.uniforms.write(gpu, &uniforms);
+ 
++        let all = uniforms.len() / DRAW_STRIDE as usize;
++        vfs_render::hitch::count("draws in all", all as f64);
++        let line = format!("draws: {chosen_to_draw} chosen, {} drawn, {all} with the shadows' own", self.draws.len());
++        if std::env::var("VFS_DRAWS").is_ok() && self.frame.is_multiple_of(8) {
++            println!("{line}");
++            println!("held: {} pieces, {} pictures, waiting {parts:?}", self.meshes.len(), self.imagery.held());
++            if parts == [0; 4] && let Some(report) = gpu.device.generate_allocator_report() {
++                let mut by: std::collections::BTreeMap<&str, (usize, u64)> = Default::default();
++                for a in &report.allocations {
++                    let at = by.entry(&a.name).or_default();
++                    (at.0, at.1) = (at.0 + 1, at.1 + a.size);
++                }
++                let mut by: Vec<_> = by.into_iter().collect();
++                by.sort_by_key(|(_, (_, size))| std::cmp::Reverse(*size));
++                let list: Vec<String> = by.iter().take(14).map(|(name, (n, size))| format!("{name} {n}: {} MB", size / 1_000_000)).collect();
++                println!("card: {} MB in use, {} MB taken; {}", report.total_allocated_bytes / 1_000_000, report.total_reserved_bytes / 1_000_000, list.join("; "));
++            }
++        }
+         vfs_render::hitch::mark("prepare terrain/sending");
+         let used = self.meshes.values().filter(|m| m.last_used.get() + 1 >= self.frame).count();
+         vfs_render::hitch::count("pieces in use", used as f64);
+@@ -1166,6 +1192,7 @@ impl GeometryPass for Terrain {
+             let excess = self.meshes.len() - MESH_BUDGET;
+             let built = self.meshes.iter().map(|(key, mesh)| (*key, mesh.last_used.get()));
+             for key in let_go(built, self.frame, excess) {
++                if looking_in() { println!("LOOP {} let go {} last used {}", self.frame, key.name(), self.meshes[&key].last_used.get()); }
+                 self.falls.gone.insert(key, self.frame);
+                 self.meshes.remove(&key);
+                 self.stale.remove(&key);
+@@ -2603,3 +2630,10 @@ mod tests {
+         assert!(!heights_current(None, false), "not built");
+     }
+ }
++
++/// From VFS_LOOK seconds after the first call, for two seconds.
++pub(crate) fn looking_in() -> bool {
++    static T: std::sync::OnceLock<(Instant, f64)> = std::sync::OnceLock::new();
++    let (start, at) = T.get_or_init(|| (Instant::now(), std::env::var("VFS_LOOK").ok().and_then(|v| v.parse().ok()).unwrap_or(1e9)));
++    (*at..*at + 2.0).contains(&start.elapsed().as_secs_f64())
++}
