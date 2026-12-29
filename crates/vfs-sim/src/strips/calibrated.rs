@@ -33,9 +33,11 @@ pub(crate) const AIR: Option<(&str, &str)> = Some((
     "b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288",
 ));
 
-/// The frozen ground file and its SHA-256, once the ground fit has given one
-/// (docs/design/m7-calibration-ground-fit-run.md).
-pub(crate) const GROUND: Option<(&str, &str)> = None;
+/// The frozen ground file and its SHA-256: run 40's answer (docs/design/m7-calibration-ground-fit-run.md).
+pub(crate) const GROUND: Option<(&str, &str)> = Some((
+    "docs/design/m7-calibration-runs/40-the-real-ground-fit-again-ground.json",
+    "4e997f539e614a7706385f11bac301be33006d7fa244adf4ddab04ddd0709871",
+));
 
 /// Gate W item 1's digest on the calibrated model, once run 1 has recorded it.
 const GATE_W_ITEM_1_SHA256: Option<&str> = None;
@@ -520,6 +522,17 @@ fn a_ground_file_that_isn_t_the_fit_s_is_refused() {
     assert!(ground(&text, "another", "the air's").expect_err("refused").contains("not the pinned another"));
     let air = pinned(AIR).expect("the frozen air");
     assert!(pinned_ground(None, &air).expect_err("refused").starts_with("no ground file is frozen yet"));
+}
+
+/// The frozen ground file is run 40's answer, over the frozen air file, and its G4 is in the harness.
+#[test]
+fn the_frozen_ground_file_is_the_fit_s() {
+    let air = pinned(AIR).expect("the frozen air");
+    let ground = pinned_ground(GROUND, &air).expect("the frozen ground");
+    assert_eq!(ground.values, [0.013202337336474747, 264.8202279129955, 1.441908017226093]);
+    let another = Frozen { sha256: "another".into(), ..air };
+    assert!(pinned_ground(GROUND, &another).is_err_and(|why| why.contains("over the air file")));
+    assert_eq!(frozen_on_both().propeller.standing_thrust_factor, ground.values[2]);
 }
 
 /// Both files' harness is the air file's but for the propeller's standing thrust, and that reaches its
