@@ -62,7 +62,7 @@ That's over your 700 MB at every size but the small one.
 
 1. **In use is what a piece wants,** drawn or still being built, and what a drawn piece shows meanwhile. *Added while coding:* also what a built piece wants that waits for the ones beside it. A piece gives way to its four smaller ones only when all four are there, and until then the built ones are in no list. The test found it: 358 requests for 222 pictures without that, and 222 with it. My count above builds two pieces a frame and didn't see it.
 2. **The loader compresses** each picture and its smaller copies, where the card can. `vfs-render` asks the card for it: one line.
-3. **The room is 5,600 pictures, 490 MB: as much memory as today.** If twice what's in use is more, the room is that, but never over 8,000 (700 MB). What's in use is kept in any case. It follows as the pieces' limit does: up at once, down slowly.
+3. **The room is 5,600 pictures, 490 MB: as much memory as today.** If twice what's in use is more, the room is that, but never over 8,000 (700 MB). What's in use is kept in any case. It follows as the pieces' limit does: up at once, and down by at most 60 a second, by the time between frames (the lead's, 23:38 UTC; the counts here have 4 a frame).
 4. **A line in the log, once a minute at most,** when pictures are asked for again within a minute of the first time, with how many (the lead's).
 5. The order in which pictures are asked for stays.
 
@@ -109,7 +109,7 @@ All flights with the stand-in (`m8-runs/stand-in/pictures.py`), whose own log is
 **Planted bugs, each caught by a test:**
 1. The pictures of unbuilt pieces don't count as used, or those of pieces that wait for the ones beside them.
 2. The room doesn't follow: 5,600 whatever is in use.
-3. The room falls at once after one frame with few pieces.
+3. The room falls at once after one frame with few pieces, or by the frame and not by the second (the lead's).
 4. The smaller copies aren't compressed right: a wrong row length.
 5. The two ends of a block's colors are swapped, and the order of its dots isn't.
 6. The log's line comes in every frame.
