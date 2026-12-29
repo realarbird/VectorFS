@@ -1,0 +1,114 @@
+# a throwaway measurement on 825593b0e6fa2af7b59e9e475f0afb21b173af33, landing the approved 227639e2, with the change at the end of this file (docs/design/m7-calibration-ground-fit-run.md, "Added on 28 December")
+# host: 4 CPUs, Intel(R) Xeon(R) Processor
+# start: 2026-12-29T00:00:19Z
+
+running 1 test
+test ground::taxi::air::fit::real::probe_the_friction ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+the airplane's version: 2
+G1, G2, G4: [0.0145, 262.0, 1.43]
+friction | source | ft | moved, of its u | over the handbook, % | slides | before rolling | largest normal, N
+None | take-off, POH page iii, sea level ISA | 977.2027 | +0.0000 | +1.79 | 38 | 0 | 0 | same true
+None | take-off, Fig. 5-4, 0 ft, 0 C | 861.6208 | +0.0000 | +0.19 | 36 | 0 | 0 | same true
+None | take-off, Fig. 5-4, 0 ft, 30 C | 1102.6816 | +0.0000 | +3.05 | 41 | 0 | 0 | same true
+None | take-off, Fig. 5-4, 4000 ft, 0 C | 1271.5655 | +0.0000 | +2.96 | 42 | 0 | 0 | same true
+None | take-off, Fig. 5-4, 4000 ft, 20 C | 1508.0144 | +0.0000 | +4.72 | 32 | 0 | 0 | same true
+None | landing, POH page iii, sea level ISA | 557.6851 | +0.0000 | -3.01 | 275 | 13 | 14720 | same true
+None | landing, Section 5 table, 0 ft, 0 C | 529.7141 | +0.0000 | -2.80 | 265 | 14 | 14140 | same true
+None | landing, Section 5 table, 0 ft, 40 C | 603.5682 | +0.0000 | -3.43 | 288 | 13 | 15528 | same true
+None | landing, Section 5 table, 4000 ft, 10 C | 630.1167 | +0.0000 | -3.80 | 289 | 13 | 15749 | same true
+None | landing, Section 5 table, 8000 ft, 0 C | 703.9007 | +0.0000 | -4.23 | 317 | 13 | 17188 | same true
+None | landing, Section 5 table, 8000 ft, 40 C | 796.7588 | +0.0000 | -5.15 | 335 | 13 | 18692 | same true
+Some(0.8) | take-off, POH page iii, sea level ISA | 977.2027 | +0.0000 | +1.79 | 38 | 0 | 0 | same true
+Some(0.8) | take-off, Fig. 5-4, 0 ft, 0 C | 861.6208 | +0.0000 | +0.19 | 36 | 0 | 0 | same true
+Some(0.8) | take-off, Fig. 5-4, 0 ft, 30 C | 1102.6816 | +0.0000 | +3.05 | 41 | 0 | 0 | same true
+Some(0.8) | take-off, Fig. 5-4, 4000 ft, 0 C | 1271.5655 | +0.0000 | +2.96 | 42 | 0 | 0 | same true
+Some(0.8) | take-off, Fig. 5-4, 4000 ft, 20 C | 1508.0144 | +0.0000 | +4.72 | 32 | 0 | 0 | same true
+Some(0.8) | landing, POH page iii, sea level ISA | 557.6851 | +0.0000 | -3.01 | 275 | 13 | 14720 | same true
+Some(0.8) | landing, Section 5 table, 0 ft, 0 C | 529.7141 | +0.0000 | -2.80 | 265 | 14 | 14140 | same true
+Some(0.8) | landing, Section 5 table, 0 ft, 40 C | 603.5682 | +0.0000 | -3.43 | 288 | 13 | 15528 | same true
+Some(0.8) | landing, Section 5 table, 4000 ft, 10 C | 630.1167 | +0.0000 | -3.80 | 289 | 13 | 15749 | same true
+Some(0.8) | landing, Section 5 table, 8000 ft, 0 C | 703.9007 | +0.0000 | -4.23 | 317 | 13 | 17188 | same true
+Some(0.8) | landing, Section 5 table, 8000 ft, 40 C | 796.7588 | +0.0000 | -5.15 | 335 | 13 | 18692 | same true
+Some(0.5) | take-off, POH page iii, sea level ISA | 977.2032 | +0.0000 | +1.79 | 67 | 0 | 0 | same false
+Some(0.5) | take-off, Fig. 5-4, 0 ft, 0 C | 861.6213 | +0.0000 | +0.19 | 62 | 0 | 0 | same false
+Some(0.5) | take-off, Fig. 5-4, 0 ft, 30 C | 1102.6822 | +0.0000 | +3.05 | 74 | 0 | 0 | same false
+Some(0.5) | take-off, Fig. 5-4, 4000 ft, 0 C | 1271.5661 | +0.0000 | +2.96 | 80 | 0 | 0 | same false
+Some(0.5) | take-off, Fig. 5-4, 4000 ft, 20 C | 1508.0151 | +0.0000 | +4.72 | 88 | 0 | 0 | same false
+Some(0.5) | landing, POH page iii, sea level ISA | 554.5558 | -0.0363 | -3.56 | 946 | 26 | 14752 | same false
+Some(0.5) | landing, Section 5 table, 0 ft, 0 C | 526.6310 | -0.0377 | -3.37 | 927 | 26 | 14172 | same false
+Some(0.5) | landing, Section 5 table, 0 ft, 40 C | 600.1944 | -0.0360 | -3.97 | 972 | 25 | 15563 | same false
+Some(0.5) | landing, Section 5 table, 4000 ft, 10 C | 626.3276 | -0.0386 | -4.38 | 986 | 25 | 15785 | same false
+Some(0.5) | landing, Section 5 table, 8000 ft, 0 C | 700.2127 | -0.0335 | -4.73 | 1011 | 24 | 17226 | same false
+Some(0.5) | landing, Section 5 table, 8000 ft, 40 C | 792.4989 | -0.0338 | -5.65 | 1052 | 24 | 18733 | same false
+Some(0.65) | take-off, POH page iii, sea level ISA | 977.2029 | +0.0000 | +1.79 | 49 | 0 | 0 | same false
+Some(0.65) | take-off, Fig. 5-4, 0 ft, 0 C | 861.6210 | +0.0000 | +0.19 | 45 | 0 | 0 | same false
+Some(0.65) | take-off, Fig. 5-4, 0 ft, 30 C | 1102.6818 | +0.0000 | +3.05 | 53 | 0 | 0 | same false
+Some(0.65) | take-off, Fig. 5-4, 4000 ft, 0 C | 1271.5657 | +0.0000 | +2.96 | 56 | 0 | 0 | same false
+Some(0.65) | take-off, Fig. 5-4, 4000 ft, 20 C | 1508.0147 | +0.0000 | +4.72 | 59 | 0 | 0 | same false
+Some(0.65) | landing, POH page iii, sea level ISA | 557.8344 | +0.0017 | -2.99 | 457 | 17 | 14732 | same false
+Some(0.65) | landing, Section 5 table, 0 ft, 0 C | 529.8595 | +0.0018 | -2.78 | 445 | 18 | 14152 | same false
+Some(0.65) | landing, Section 5 table, 0 ft, 40 C | 603.7303 | +0.0017 | -3.40 | 471 | 17 | 15541 | same false
+Some(0.65) | landing, Section 5 table, 4000 ft, 10 C | 630.2775 | +0.0016 | -3.77 | 473 | 17 | 15763 | same false
+Some(0.65) | landing, Section 5 table, 8000 ft, 0 C | 704.1155 | +0.0019 | -4.20 | 490 | 17 | 17203 | same false
+Some(0.65) | landing, Section 5 table, 8000 ft, 40 C | 796.9724 | +0.0017 | -5.12 | 506 | 17 | 18709 | same false
+Some(1.0) | take-off, POH page iii, sea level ISA | 977.2025 | -0.0000 | +1.79 | 28 | 0 | 0 | same false
+Some(1.0) | take-off, Fig. 5-4, 0 ft, 0 C | 861.6206 | -0.0000 | +0.19 | 27 | 0 | 0 | same false
+Some(1.0) | take-off, Fig. 5-4, 0 ft, 30 C | 1102.6814 | -0.0000 | +3.05 | 27 | 0 | 0 | same false
+Some(1.0) | take-off, Fig. 5-4, 4000 ft, 0 C | 1271.5653 | -0.0000 | +2.96 | 26 | 0 | 0 | same false
+Some(1.0) | take-off, Fig. 5-4, 4000 ft, 20 C | 1508.0142 | -0.0000 | +4.72 | 26 | 0 | 0 | same false
+Some(1.0) | landing, POH page iii, sea level ISA | 557.5737 | -0.0013 | -3.03 | 196 | 10 | 14709 | same false
+Some(1.0) | landing, Section 5 table, 0 ft, 0 C | 529.6012 | -0.0014 | -2.83 | 178 | 11 | 14129 | same false
+Some(1.0) | landing, Section 5 table, 0 ft, 40 C | 603.4536 | -0.0012 | -3.45 | 202 | 10 | 15516 | same false
+Some(1.0) | landing, Section 5 table, 4000 ft, 10 C | 630.0156 | -0.0010 | -3.81 | 204 | 10 | 15737 | same false
+Some(1.0) | landing, Section 5 table, 8000 ft, 0 C | 703.8262 | -0.0007 | -4.24 | 223 | 10 | 17175 | same false
+Some(1.0) | landing, Section 5 table, 8000 ft, 40 C | 796.6902 | -0.0005 | -5.16 | 224 | 10 | 18679 | same false
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 739 filtered out; finished in 179.28s
+
+# exit 0 at 2026-12-29T00:03:18Z
+
+diff --git a/crates/vfs-sim/src/ground/taxi/air/fit/real.rs b/crates/vfs-sim/src/ground/taxi/air/fit/real.rs
+index ca409d41..c6f7387a 100644
+--- a/crates/vfs-sim/src/ground/taxi/air/fit/real.rs
++++ b/crates/vfs-sim/src/ground/taxi/air/fit/real.rs
+@@ -241,6 +241,39 @@ fn the_rolls_before_the_fit() {
+     }
+ }
+ 
++/// Throwaway: the friction on version 2's legs at one point, before the fit (run 36).
++#[test]
++#[ignore = "a throwaway measurement"]
++fn probe_the_friction() {
++    let air = pinned(AIR).unwrap_or_else(|why| panic!("no frozen air: {why}"));
++    let p = [0.0145, 262.0, 1.43];
++    println!("{}\nthe airplane's version: {}\nG1, G2, G4: {p:?}", air.record, worn(poh_aircraft()).version);
++    let threads = optimizer::threads();
++    let at = |mu: Option<f64>| each_roll(Overlay { friction: mu, ..Overlay::new(&air.values, &p) }, threads);
++    let own = at(None);
++    println!("friction | source | ft | moved, of its u | over the handbook, % | slides | before rolling | largest normal, N");
++    for mu in [None, Some(0.8), Some(0.5), Some(0.65), Some(1.0)] {
++        for ((row, base), roll) in rows().iter().zip(&own).zip(at(mu)) {
++            let base = base.as_ref().map(|r| r.roll_ft).unwrap_or(f64::NAN);
++            match roll {
++                Ok(r) => println!(
++                    "{mu:?} | {} | {:.4} | {:+.4} | {:+.2} | {} | {} | {:.0} | same {}",
++                    row.source,
++                    r.roll_ft,
++                    (r.roll_ft - base) / row.u(row.observed_ft),
++                    100.0 * (r.roll_ft - row.observed_ft) / row.observed_ft,
++                    r.slides.substeps,
++                    r.slides.before,
++                    r.slides.before_normal_n,
++                    r.roll_ft.to_bits() == base.to_bits()
++                ),
++                Err(why) => println!("{mu:?} | {} | failed: {why}", row.source),
++            }
++        }
++    }
++}
++
++
+ mod tests {
+     use super::super::optimizer::{Iterate, Stop};
+     use super::*;
