@@ -178,12 +178,7 @@ At 3456 x 2234 it's one piece, its four smaller ones and one more, every four an
 
 So the first commit alone doesn't keep a full screen quiet, and the three belong together on main.
 
-**The lead, 29 December, 03:47 UTC: limit 1 and the first commit are approved.** GP2 is recorded as failed as worded at the four larger sizes, and accepted as this step's result, on these terms:
-- The gate's words stay. It's flown again at all five sizes on the second commit with limit 2, and has to pass there.
-- Neither commit goes to main without the second one and limit 2.
-- No run over 1440 x 900 loads pictures from Esri until then.
-- GP6's before and after go to the lead first, and the user sees them before the second commit goes on any shared branch.
-
+**The lead has approved it on terms (03:47 UTC):** they're further down, under the lead's review.
 ### GP1, GP3 and GP4 for the first commit, told without a limit
 
 - **GP1, the whole recorded flight:** at 1440 x 900 it asks for 9,734 where 8,005 are different, 22% over. At 3456 x 2234 for 41,274 where 22,643 are, 82% over. At Kennedy, 1440 x 900, 7,144 came for 6,798. That's the game's own count, since I flew other sizes beside it. Standing there none came, so GP2 passes.
@@ -242,6 +237,13 @@ At the large size the start doesn't wait any longer than 15 s, so that row says 
 | Values off by more than 8, and by more than 12 | 0.102%, 0.025% | the same |
 
 It still counts in whole numbers, so its bytes are the same on every machine. They differ a little from the first version's, by rounding. **I expect GP8 at 0.35 to 0.45 s,** inside the 0.5 but not by much.
+
+## The lead's review of the first commit (29 December, 03:47 UTC)
+
+**Limit 1 (`8fd64b4d`) and the first commit (`f5016a48`) are approved,** read in full. They land together once the full check is clean.
+- **GP2 is recorded as failed as worded at the four larger sizes,** and accepted as this step's result only. Its words don't change. It's flown again at all five sizes on the second commit with limit 2, and has to pass there.
+- **Neither goes to main without the second commit and limit 2.** Until GP2 passes, no run over 1440 x 900 loads pictures from Esri.
+- GP8's half second and the 700 MB stay as frozen.
 
 ### The second commit as it is now: GP7, GP8 and GP9
 

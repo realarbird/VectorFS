@@ -101,4 +101,19 @@ Flown with the stand-in for the pictures, on top of limit 1 and the pictures' tw
 | When heights arrive, every kept piece is checked for being out of date | in the first 10 s of taking off | some 3 ms longer |
 | Pieces aren't built again and again any more | flying on, 75 to 95 s | **4.7 ms shorter** |
 
-**The mend I'd make for the second:** a piece is checked when it's next asked for, not all of them at once. Then it's as many as are in use, as before this commit. The same pieces are built in the same frames. For the first, the kept bounds come next, and they take most of the questions away. I'd measure again after that.
+### The mend for out-of-date pieces, written before it's coded (04:32 UTC)
+
+**The cost is this limit's doing.** Whenever heights arrive, every kept piece has its nine tiles compared with the ones there now. While taking off that's in three frames of four, and it takes 2.6 ms with 4,000 kept and 6.0 with 8,700. Row 3 of the list, looking for out-of-date ground, was left out of the kept bounds, so I ask the lead before it's part of this commit.
+
+**The change:** a piece is compared when it's next asked for, once for each time the heights or the water's floors change. A piece nobody asks for isn't compared. All that's drawn is asked for in the same frame before it's looked at, so nothing out of date is drawn that wasn't before.
+
+| What happens to a piece | Before | After |
+| --- | --- | --- |
+| New heights under it, and it's in use | marked in that frame | the same |
+| New heights under it, and it's out of view | marked in that frame | marked in the frame it's asked for again |
+| Another airport's runways, in view or not | marked | the same, by a number that goes up with each |
+| A tile goes and comes back while it's out of view | marked, and built again for nothing | not marked: it was built from that tile |
+
+**What I expect at 3456 x 2160, taking off:** some 1,500 pieces compared in place of 8,700, so 1.0 ms in place of 6.0 in those frames. That's less than before this commit too. GN6 taking off comes to some 1 to 1.5 ms longer from 2.12, which **still fails**: the rest is the table twice as large. The kept bounds are for that.
+
+**Gates for it:** the count without a card is the same to the piece at 1440 x 900 (GN5's words). Tests: each row of the table above. Bugs to plant: never compared again; compared only once after it's built; the runways' number forgotten; the water's floors forgotten; compared, but the answer not kept.

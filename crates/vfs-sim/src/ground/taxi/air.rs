@@ -475,11 +475,21 @@ fn take_off_start(field: Field, on: impl Into<On>, substeps: usize) -> Result<Ru
     Ok(Run::new(taxi, controls))
 }
 
-fn fly_take_off(mut run: Run) -> Result<TakeOff, String> {
-    run.fly(STATIC_SETTLE_S)?;
+/// A take-off up to the brakes' release: the settle, then 5 s at full throttle on them.
+fn run_up(field: Field, on: impl Into<On>) -> Result<Run, String> {
+    let mut run = take_off_start(field, on, 4)?;
+    hold(&mut run)?;
+    Ok(run)
+}
 
+fn hold(run: &mut Run) -> Result<(), String> {
+    run.fly(STATIC_SETTLE_S)?;
     run.controls.throttle = 1.0;
-    run.fly(5.0)?;
+    run.fly(5.0)
+}
+
+fn fly_take_off(mut run: Run) -> Result<TakeOff, String> {
+    hold(&mut run)?;
     let start_agl = run.sensors().agl;
     let start = run.taxi.legacy.position;
     let release_mps = run.speed_mps();
