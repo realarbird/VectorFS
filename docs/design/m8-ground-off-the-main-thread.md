@@ -194,7 +194,7 @@ The right column was known when the 0.05 was chosen: the code before the revisio
 
 At Jackson Hole most of them are in the recording, the pictures and the tiles' arrivals. Part of it has nothing to do with the thread: the worst full-screen frame with the frame's own building waited 9.62 ms in its building. **Written in advance:** the revision makes its buffers on the thread, so it can add to these. If its mean at 1440 x 900 is over 10 at Jackson Hole or over 6 at Kennedy (7 and 3 now), it doesn't land until that's explained, with the allocator's lock looked at first. This is no gate for the code as it's checked.
 
-**What's first now** among the hitches that are a job of ours is the sending of the draw list (`prepare terrain/sending`): 410 ms over the ordinary frame at Jackson Hole, 205 at Kennedy, 1,058 at 3456 x 2160. Claude2 looks at it after these flights. Each draw takes a slot of 256 bytes, and wgpu makes a new buffer for the whole list in every frame.
+**What's first now? Not known yet.** The sending of the draw list stood first here (410 ms at Jackson Hole). *Claude2, 14:31 UTC: that was its own counter, which wrote a memory report in every eighth frame.* Sending costs 0.06 ms in the middle frame, and 0.35 at 3456 x 2160. With an ordinary frame's sending in its place no verdict of these flights changes. Claude2 reads the pictures' gates again in the same way.
 
 ### Claude2's review of the code (12:13 UTC)
 
@@ -227,6 +227,20 @@ The revision's 18 flights are in the air until about 14:30 UTC.
 OG4 and OG5 pass so far. **OG3 fails as worded again,** by its worst frames. None of the five over 2 ms is work, which is 0.84 ms at the most in any frame. In the three at Jackson Hole the wait is where the old piece's buffer is let go.
 
 **The lead's ruling, made after the result: revision 1 doesn't land as it is.** It keeps within both lines I'd set at 1440 x 900 (10 and 6), if only just at Jackson Hole. But at the full screen the other parts wait four times as often as without the thread, and three times as often as with `677ee57b`. The likely cause is the allocator's one lock: the thread takes it for two buffers a piece, and the frame needs it for every buffer and picture it makes or lets go. Claude2 times that lock next. It isn't shown yet.
+
+### Revision 1, all three rounds (Claude2, 14:31 UTC)
+
+| | Result |
+| --- | --- |
+| **OG3,** 99% at most 0.5 ms | Pass: 4.22 to 0.06 ms at Jackson Hole, 2.58 to 0.05 at Kennedy, 6.72 to 0.31 at 3456 x 2160 |
+| **OG3,** 2 ms in any | **Fails as worded** at Jackson Hole (11.34, 0.53, 6.47) and at 3456 x 2160 (11.24, 3.13, 3.52). Kennedy is inside (1.76, 1.33, 1.33). None of the eight frames is work, which is 0.51 ms at the most. Five stood without a core, two were mostly asleep, one was both |
+| **OG3,** row 1 down by 80% | Pass: 484 to 13, 253 to 0 and 744 to 0 ms |
+| **OG3,** the middle frame | **Fails as worded at Jackson Hole:** 8.69 to 9.57 ms (−0.13, +0.67, +2.11). Kennedy 8.47 to 7.73. *The third flight at Jackson Hole was some 20% slower in every part, and Claude2 worked beside it. That pair is flown again. This one stays in the table* |
+| **OG4, OG5** | Pass. A piece's wait in the middle 19.6 to 20.7 ms, 18.2 to 17.0 and 1,358 to 84 |
+| **OG17** | Pass: 1.65 to 1.50 and 1.63 to 1.52 (1.48 to 1.50 at 3456 x 2160, told) |
+| Frames that waited over 2 ms in all our parts | Jackson Hole 3, 3, 8 to 8, 11, 20: **a mean of 13, over the line of 10.** Kennedy 2, 4, 4 to 3, 6, 3. At 3456 x 2160 19, 30, 26 to 101, 124, 106 |
+
+So by the line set in advance, too, revision 1 waits for an explanation. In the air until about 15:15 UTC: the lock timed at 3456 x 2160 and at Jackson Hole.
 
 ## Revision 2: a draft, waiting for the timing of the lock (13:55 UTC)
 
