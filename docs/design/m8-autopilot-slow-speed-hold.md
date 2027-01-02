@@ -203,8 +203,8 @@ Gate 5 takes the power away by giving SPD no more than 0.30 to 0.35 of the throt
 | LOW SPD before that | never | in 17 of the 42, 0.3 to 17 s before. In 25 it stays dark |
 
 - **What the player sees:** on law 2 the autopilot goes off 8 to 16 s after the engine stops, with no sign before it. On law 3 it goes off 10 to 19 s after, with LOW SPD lit first in two flights of five. On both, AP OFF flashes, and the airplane is at 50 to 59 kt and up to 150 ft low.
-- **Law 3 is worse in one, by the line above,** where I'd said in none: 1,027 kg, flaps up, seed 172. It lets go 2.4 s later than law 2, but at 52.2 kt where law 2 has 53.9. Law 3 goes there for the gyros' suction with the stall reading at 0.51, and law 2 for the stall reading.
-- **I was wrong about the time, too.** I'd expected the flights that the guard catches to go on for 20 to 200 s. But the propeller slows with the airplane, and at 52 to 57 kt it turns too slowly for the gyros 15 to 19 s after the engine has stopped.
+- **Law 3 is worse in one, by the line above,** where I'd said in none: 1,027 kg, flaps up, seed 172. It lets go 2.4 s later than law 2, but at 52.2 kt where law 2 has 53.9. Law 3 goes there for the gyros' suction with the stall reading at 0.51, and law 2 for the stall reading. *The lead's answer, 2 January: it's told and doesn't hold the request, as law 3 is further from the stall there. My line stays as written, and the request names the flight as over it.*
+- **I was wrong about the time, too.** I'd expected the flights that the guard catches to go on for 20 to 200 s. But the propeller slows with the airplane, and at 52 to 57 kt it turns too slowly for the gyros 15 to 19 s after the engine has stopped. A later guard that works before the throttle's stop has to reckon with that.
 
 ## Sixty fresh flights for the new guard
 
@@ -223,3 +223,5 @@ of 50 to 64 kt, level, turning at 25° of bank or climbing. Five minutes each, o
 2. **Gate 1's height, 30 ft where the half page said 20?** *Yes, once the evidence is in the folder.* It's part 5 of `flown.txt`: from trim, today's law is 20 to 23 ft low at 62 to 70 kt in light turbulence, and 21 to 27 at 60. So 20 would ask more of this than the altitude hold gives anywhere. Those flights are from before the plan.
 3. **M7GroundWind flown and not judged?** *Not on its numbers, but where law 2 stays on, law 3 has to.*
 4. **SPD shows the speed chosen while it flies a faster one, with LOW SPD lit?** *My default stands. It goes to the user with the next batch, with a picture, together with the sign's word.*
+5. **Gate 7(c) fails in 10 of 45. Does the law change?** *No. It goes down as failed as worded and is named in the request's first lines, with law 2's 45 of 45 and the two other sets beside it. A guard that works before the throttle's stop goes on the open list as a later plan of its own, and Antigravity is asked whether it has to come before law 3 may be used.*
+6. **The engine stopped with SPD on?** *Told, and no gate. See its section for the one flight that's over my own line.*
