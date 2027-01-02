@@ -240,4 +240,14 @@ OG4 and OG5 pass so far. **OG3 fails as worded again,** by its worst frames. Non
 
 **If the lock isn't the cause,** and it's only the crowded cores: revision 1 without its filling on the thread.
 
+**What the plan has to settle,** from Claude2's reading (13:46 UTC). It sees no hole in overwriting a slot that the last frame still draws from: wgpu's barrier covers all that was handed to the same queue before.
+
+- The copies are recorded before any pass of that frame draws from the slab. `prepare` has no encoder, so the terrain hands in one of its own, or the trait gets one. A frame that's prepared and never handed in would lose its copies.
+- Nothing binds a whole slab, or wgpu clears it first.
+- The points' empty `Vec`s go back to the thread to be filled again.
+- A free slot is always used before a new slab is made, so the memory stays bounded. That needs a test.
+- To measure: the copy from points that another thread has just written, into mapped memory.
+
+**The pictures may matter more at that lock than the pieces:** each picture makes a texture and a staging buffer for every level. Claude2 times that too. If so, its cure is one buffer for all levels, and that's Claude2's.
+
 Gates and predictions come with the plan, after Claude2's timing and before any code.
