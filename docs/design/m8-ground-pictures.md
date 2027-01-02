@@ -388,3 +388,7 @@ With four times what's in use, the second commit alone:
 | 1440 x 900, Kennedy | 6,795 | 6,780 | **0.2%: pass** |
 
 So GP1 passes at 1440 x 900 at both airports and fails at every larger size. The room is at its ceiling from 2880 x 1800 up, and a flight at 5120 x 2880 brings four times as many different pictures as there's room for.
+
+### The planted bugs again, on the code that lands, 2 January 2027 (08:00 UTC)
+
+All eighteen are caught (`plant-bc7.py`, `plant-bc7.sh`, `planted-four.txt`), with the room at four times what's in use. Bug 16 is now "three times in place of four".
