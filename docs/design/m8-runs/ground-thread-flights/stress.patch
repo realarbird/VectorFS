@@ -1,0 +1,71 @@
+diff --git a/crates/vfs-terrain/src/builder/tests.rs b/crates/vfs-terrain/src/builder/tests.rs
+index 242cc532..4102e889 100644
+--- a/crates/vfs-terrain/src/builder/tests.rs
++++ b/crates/vfs-terrain/src/builder/tests.rs
+@@ -708,3 +708,66 @@ fn what_comes_in_counts_as_used_when_it_is() {
+         assert_eq!(stage.terrain.used.get(), used + new.len());
+     });
+ }
++
++/// THROWAWAY (Claude2's review): nodes that cost next to nothing, so that the frame and the thread meet at
++/// every step. Each round ends with all that was wanted there, each once, and the thread asleep. It fails if
++/// a wake is ever missed.
++#[test]
++fn stress_nothing_is_ever_left_lying() {
++    let (surface, floors) = (jackson_hole(), WaterFloors::new());
++    let grounds: Vec<Ground> = (0..3).map(|_| ground(&surface, &floors)).collect();
++    let all = nodes();
++    let spins = |n: u64| (0..n).for_each(|_| std::hint::spin_loop());
++    let mut seed = 0x9e37_79b9_7f4a_7c15_u64;
++    let mut random = move |below: u64| {
++        seed ^= seed << 13;
++        seed ^= seed >> 7;
++        seed ^= seed << 17;
++        seed % below
++    };
++    for with_fill in [false, true] {
++        let fill: Option<Fill> = with_fill.then(|| Arc::new(|_: &[Vertex]| None) as Fill);
++        let pace = Arc::new(AtomicU64::new(0));
++        let slow = Arc::clone(&pace);
++        let empty = move |_: &SurfaceSnapshot, _: &WaterFloors, _: TileKey| {
++            (0..slow.load(Ordering::Relaxed)).for_each(|_| std::hint::spin_loop());
++            Ok(mesh::Built { vertices: Vec::new(), centre: glam::DVec3::ZERO, min_height: 0.0, max_height: 0.0, sources: Default::default(), floors: Default::default(), coarse_error: 0.0 })
++        };
++        let builder = Builder::new(empty, fill).unwrap();
++        let (mut busy, mut frames, mut slept) = (0_u64, 0_u64, 0_u64);
++        for round in 0..40_000_u64 {
++            pace.store(random(400), Ordering::Relaxed);
++            let n = if round % 50 == 0 { all.len() } else { 1 + random(40) as usize };
++            let (mut left, started): (Vec<TileKey>, _) = (all[..n].to_vec(), Instant::now());
++            loop {
++                frames += 1;
++                for node in builder.take().0 {
++                    let at = left.iter().position(|key| *key == node.key).expect("wanted, and only once");
++                    left.remove(at);
++                }
++                let gap = if random(4) == 0 { 6_000 } else { 300 };
++                spins(random(gap));
++                let g = grounds[random(3) as usize].clone();
++                let pending = builder.want(g, left.iter().copied());
++                if left.is_empty() && pending == 0 {
++                    break;
++                }
++                assert!(pending >= left.len().min(1), "nothing pending with {} left", left.len());
++                busy += u64::from(pending > left.len());
++                spins(random(300));
++                // If its list went in, one frame must be enough: the thread may not sleep beside work it can do.
++                if random(2) == 0 {
++                    let asked = Instant::now();
++                    let idle = |desk: &Desk| desk.waiting && (!desk.left.is_empty() || !desk.wanted.is_empty() && desk.finished.len() < FINISHED);
++                    while idle(&builder.0.desk()) {
++                        assert!(asked.elapsed() < Duration::from_secs(2), "round {round}: asleep beside work");
++                        std::thread::yield_now();
++                    }
++                    slept += 1;
++                }
++                assert!(started.elapsed() < Duration::from_secs(10), "round {round}: {} never came", left.len());
++            }
++        }
++        println!("fill {with_fill}: {frames} frames, {busy} told of more than was left, {slept} looked at");
++    }
++}

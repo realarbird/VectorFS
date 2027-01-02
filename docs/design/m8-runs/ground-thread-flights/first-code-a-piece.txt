@@ -1,0 +1,180 @@
+== og-jac-1-t
+  pieces 6975, old dropped 1095; us a piece: 74.4 the whole part; making buffers 12.1; writing 11.6; the list 2.5; dropping the old 0.8
+  frames with 32 or more: 53; their part middle 0.78 ms, 99% 1.39; frames with any: 1252 of 22428; over 0.5: 55, over 2: 1
+     1- 4 pieces:  1103 frames, part middle 0.116, 99% 0.32, worst 0.46; us a piece, middle 33
+     5- 8 pieces:    65 frames, part middle 0.183, 99% 0.60, worst 0.60; us a piece, middle 27
+     9-16 pieces:     7 frames, part middle 0.315, 99% 0.55, worst 0.55; us a piece, middle 35
+    17-31 pieces:    24 frames, part middle 0.703, 99% 6.08, worst 6.08; us a piece, middle 23
+    32-99 pieces:    53 frames, part middle 0.779, 99% 1.39, worst 1.39; us a piece, middle 24
+      6.08 ms (building 0.01, putting in 6.07) frame   12.7 ms,   45.0 s, taking off; pieces 31, old 31; making buffers 0.04, writing 0.60, the list 0.07, dropping the old 0.11
+      1.39 ms (building 0.01, putting in 1.38) frame   18.6 ms,  105.6 s, to the city; pieces 32, old 1; making buffers 3.88, writing 0.43, the list 0.12, dropping the old 0.01
+      1.34 ms (building 0.01, putting in 1.33) frame   13.4 ms,  105.1 s, to the city; pieces 32, old 17; making buffers 0.13, writing 0.99, the list 0.08, dropping the old 0.07
+      1.30 ms (building 0.00, putting in 1.30) frame   10.3 ms,  324.0 s, over the city; pieces 27, old 27; making buffers 0.28, writing 0.50, the list 0.08, dropping the old 0.15
+      1.25 ms (building 0.01, putting in 1.24) frame   16.0 ms,  324.2 s, over the city; pieces 32, old 32; making buffers 0.41, writing 0.55, the list 0.11, dropping the old 0.10
+      1.21 ms (building 0.01, putting in 1.20) frame    8.8 ms,  105.0 s, to the city; pieces 32, old 32; making buffers 0.12, writing 0.85, the list 0.08, dropping the old 0.10
+      1.21 ms (building 0.01, putting in 1.20) frame   15.7 ms,  324.2 s, over the city; pieces 32, old 32; making buffers 0.40, writing 0.56, the list 0.07, dropping the old 0.11
+      1.20 ms (building 0.01, putting in 1.19) frame   18.3 ms,  324.1 s, over the city; pieces 32, old 32; making buffers 0.41, writing 0.59, the list 0.07, dropping the old 0.09
+      1.14 ms (building 0.02, putting in 1.12) frame   12.3 ms,  363.1 s, over the city; pieces 27, old 1; making buffers 0.51, writing 0.46, the list 0.07, dropping the old 0.02
+      1.06 ms (building 0.02, putting in 1.04) frame   11.7 ms,  324.4 s, over the city; pieces 32, old 26; making buffers 0.37, writing 0.48, the list 0.08, dropping the old 0.06
+      1.05 ms (building 0.00, putting in 1.05) frame   10.3 ms,  324.4 s, over the city; pieces 32, old 22; making buffers 0.32, writing 0.53, the list 0.06, dropping the old 0.10
+      1.03 ms (building 0.00, putting in 1.03) frame   11.9 ms,  324.1 s, over the city; pieces 29, old 29; making buffers 0.32, writing 0.54, the list 0.07, dropping the old 0.08
+== og-jac-2-t
+  pieces 6976, old dropped 1126; us a piece: 82.8 the whole part; making buffers 16.3; writing 14.5; the list 2.6; dropping the old 0.9
+  frames with 32 or more: 47; their part middle 0.81 ms, 99% 5.60; frames with any: 1261 of 21756; over 0.5: 85, over 2: 3
+     1- 4 pieces:  1103 frames, part middle 0.137, 99% 0.38, worst 0.98; us a piece, middle 40
+     5- 8 pieces:    71 frames, part middle 0.202, 99% 0.55, worst 0.55; us a piece, middle 33
+     9-16 pieces:     9 frames, part middle 0.348, 99% 0.62, worst 0.62; us a piece, middle 27
+    17-31 pieces:    31 frames, part middle 0.851, 99% 14.71, worst 14.71; us a piece, middle 37
+    32-99 pieces:    47 frames, part middle 0.811, 99% 5.60, worst 5.60; us a piece, middle 25
+     14.71 ms (building 13.99, putting in 0.72) frame   27.4 ms,  105.5 s, to the city; pieces 22, old 3; making buffers 0.39, writing 0.25, the list 0.04, dropping the old 0.02
+      5.60 ms (building 0.01, putting in 5.58) frame   28.2 ms,   45.4 s, taking off; pieces 32, old 5; making buffers 0.17, writing 5.23, the list 0.09, dropping the old 0.04
+      4.62 ms (building 0.02, putting in 4.61) frame   14.2 ms,  324.0 s, over the city; pieces 32, old 32; making buffers 0.28, writing 0.43, the list 0.06, dropping the old 0.10
+      1.65 ms (building 0.01, putting in 1.64) frame   11.7 ms,  105.9 s, to the city; pieces 32, old 0; making buffers 0.86, writing 0.62, the list 0.11, dropping the old 0.01
+      1.63 ms (building 0.02, putting in 1.61) frame   27.9 ms,  105.4 s, to the city; pieces 32, old 4; making buffers 7.76, writing 0.54, the list 0.08, dropping the old 0.03
+      1.52 ms (building 0.00, putting in 1.52) frame   11.9 ms,  106.0 s, to the city; pieces 32, old 0; making buffers 0.82, writing 0.58, the list 0.07, dropping the old 0.01
+      1.45 ms (building 0.01, putting in 1.44) frame   14.4 ms,  105.5 s, to the city; pieces 32, old 4; making buffers 0.70, writing 0.56, the list 0.08, dropping the old 0.03
+      1.44 ms (building 0.01, putting in 1.43) frame   10.6 ms,  106.0 s, to the city; pieces 27, old 0; making buffers 0.76, writing 0.57, the list 0.07, dropping the old 0.01
+      1.42 ms (building 0.01, putting in 1.42) frame   27.7 ms,  105.8 s, to the city; pieces 32, old 0; making buffers 0.72, writing 0.58, the list 0.07, dropping the old 0.01
+      1.40 ms (building 0.01, putting in 1.39) frame   18.9 ms,  105.7 s, to the city; pieces 30, old 0; making buffers 0.68, writing 0.60, the list 0.07, dropping the old 0.01
+      1.37 ms (building 0.01, putting in 1.36) frame   17.1 ms,  105.4 s, to the city; pieces 32, old 4; making buffers 0.75, writing 0.47, the list 0.08, dropping the old 0.02
+      1.37 ms (building 0.01, putting in 1.36) frame   12.3 ms,  106.0 s, to the city; pieces 32, old 0; making buffers 0.77, writing 0.46, the list 0.08, dropping the old 0.01
+== og-jfk-1-t
+  pieces 6164, old dropped 1050; us a piece: 89.1 the whole part; making buffers 8.7; writing 12.7; the list 2.9; dropping the old 0.8
+  frames with 32 or more: 17; their part middle 0.67 ms, 99% 1.18; frames with any: 1354 of 25109; over 0.5: 24, over 2: 0
+     1- 4 pieces:  1275 frames, part middle 0.116, 99% 0.33, worst 0.54; us a piece, middle 30
+     5- 8 pieces:    41 frames, part middle 0.194, 99% 0.47, worst 0.47; us a piece, middle 28
+     9-16 pieces:    10 frames, part middle 0.281, 99% 0.51, worst 0.51; us a piece, middle 23
+    17-31 pieces:    11 frames, part middle 0.416, 99% 1.06, worst 1.06; us a piece, middle 18
+    32-99 pieces:    17 frames, part middle 0.671, 99% 1.18, worst 1.18; us a piece, middle 21
+      1.18 ms (building 0.00, putting in 1.18) frame   11.0 ms,  105.5 s, to the city; pieces 32, old 0; making buffers 0.26, writing 0.77, the list 0.09, dropping the old 0.01
+      1.14 ms (building 0.01, putting in 1.14) frame    9.9 ms,  105.1 s, to the city; pieces 32, old 32; making buffers 0.07, writing 3.69, the list 0.07, dropping the old 0.10
+      1.14 ms (building 0.01, putting in 1.13) frame   11.3 ms,  105.4 s, to the city; pieces 32, old 3; making buffers 0.09, writing 0.44, the list 0.56, dropping the old 0.02
+      1.06 ms (building 0.01, putting in 1.06) frame    8.5 ms,  105.0 s, to the city; pieces 28, old 28; making buffers 0.08, writing 0.76, the list 0.08, dropping the old 0.10
+      1.02 ms (building 0.01, putting in 1.01) frame   16.2 ms,   45.0 s, taking off; pieces 32, old 32; making buffers 0.06, writing 0.69, the list 0.09, dropping the old 0.12
+      0.98 ms (building 0.00, putting in 0.98) frame   11.0 ms,  380.7 s, over the city; pieces 32, old 4; making buffers 0.14, writing 0.70, the list 0.06, dropping the old 0.03
+      0.89 ms (building 0.03, putting in 0.86) frame   16.4 ms,   20.0 s, standing; pieces 24, old 8; making buffers 0.04, writing 0.64, the list 0.19, dropping the old 0.04
+      0.87 ms (building 0.02, putting in 0.85) frame   11.0 ms,  321.3 s, to the city; pieces 20, old 4; making buffers 0.44, writing 0.30, the list 0.05, dropping the old 0.02
+      0.72 ms (building 0.01, putting in 0.71) frame   13.6 ms,  105.1 s, to the city; pieces 32, old 32; making buffers 0.12, writing 0.34, the list 0.08, dropping the old 0.10
+      0.69 ms (building 0.01, putting in 0.69) frame   19.5 ms,   45.1 s, taking off; pieces 32, old 8; making buffers 0.10, writing 0.43, the list 0.07, dropping the old 0.04
+      0.68 ms (building 0.01, putting in 0.68) frame   10.7 ms,  105.4 s, to the city; pieces 32, old 0; making buffers 0.19, writing 0.36, the list 0.08, dropping the old 0.01
+      0.67 ms (building 0.01, putting in 0.67) frame   22.4 ms,   45.1 s, taking off; pieces 32, old 14; making buffers 0.10, writing 0.40, the list 1.46, dropping the old 0.04
+== og-jfk-2-t
+  pieces 6125, old dropped 1009; us a piece: 83.5 the whole part; making buffers 8.0; writing 11.5; the list 2.5; dropping the old 0.8
+  frames with 32 or more: 14; their part middle 0.56 ms, 99% 1.37; frames with any: 1332 of 25312; over 0.5: 15, over 2: 1
+     1- 4 pieces:  1256 frames, part middle 0.109, 99% 0.27, worst 0.39; us a piece, middle 28
+     5- 8 pieces:    39 frames, part middle 0.168, 99% 0.31, worst 0.31; us a piece, middle 24
+     9-16 pieces:     7 frames, part middle 0.226, 99% 0.44, worst 0.44; us a piece, middle 19
+    17-31 pieces:    16 frames, part middle 0.447, 99% 3.01, worst 3.01; us a piece, middle 20
+    32-99 pieces:    14 frames, part middle 0.562, 99% 1.37, worst 1.37; us a piece, middle 18
+      3.01 ms (building 2.67, putting in 0.33) frame   10.7 ms,  105.3 s, to the city; pieces 25, old 0; making buffers 0.06, writing 0.21, the list 0.04, dropping the old 0.01
+      1.37 ms (building 0.01, putting in 1.36) frame    9.0 ms,  105.0 s, to the city; pieces 32, old 32; making buffers 0.13, writing 0.98, the list 0.10, dropping the old 0.28
+      0.99 ms (building 0.00, putting in 0.99) frame    8.4 ms,  380.7 s, over the city; pieces 32, old 4; making buffers 0.12, writing 0.71, the list 0.10, dropping the old 0.03
+      0.91 ms (building 0.01, putting in 0.90) frame    9.4 ms,  105.3 s, to the city; pieces 32, old 8; making buffers 0.08, writing 0.70, the list 0.07, dropping the old 0.01
+      0.82 ms (building 0.01, putting in 0.81) frame    9.1 ms,  105.1 s, to the city; pieces 27, old 27; making buffers 0.09, writing 0.58, the list 0.06, dropping the old 0.06
+      0.81 ms (building 0.00, putting in 0.80) frame   13.7 ms,   20.0 s, standing; pieces 23, old 7; making buffers 0.04, writing 0.59, the list 0.10, dropping the old 0.04
+      0.78 ms (building 0.01, putting in 0.77) frame    8.3 ms,  105.3 s, to the city; pieces 32, old 2; making buffers 0.09, writing 0.27, the list 0.40, dropping the old 0.01
+      0.72 ms (building 0.02, putting in 0.71) frame    8.7 ms,  321.3 s, to the city; pieces 20, old 4; making buffers 0.31, writing 0.31, the list 0.04, dropping the old 0.02
+      0.59 ms (building 0.01, putting in 0.58) frame    8.4 ms,  105.2 s, to the city; pieces 32, old 32; making buffers 0.08, writing 0.29, the list 0.07, dropping the old 0.08
+      0.57 ms (building 0.00, putting in 0.57) frame    7.4 ms,  105.4 s, to the city; pieces 32, old 0; making buffers 0.10, writing 0.37, the list 0.06, dropping the old 0.01
+      0.57 ms (building 0.00, putting in 0.57) frame    9.5 ms,   45.0 s, taking off; pieces 27, old 27; making buffers 0.03, writing 0.37, the list 0.14, dropping the old 0.07
+      0.56 ms (building 0.01, putting in 0.56) frame    7.7 ms,  105.4 s, to the city; pieces 32, old 0; making buffers 0.09, writing 0.38, the list 0.05, dropping the old 0.01
+== og-full-1-t
+  pieces 19186, old dropped 2151; us a piece: 64.5 the whole part; making buffers 41.4; writing 18.5; the list 2.6; dropping the old 1.1
+  frames with 32 or more: 291; their part middle 1.78 ms, 99% 6.87; frames with any: 2218 of 6286; over 0.5: 558, over 2: 104
+     1- 4 pieces:  1444 frames, part middle 0.264, 99% 0.77, worst 1.79; us a piece, middle 74
+     5- 8 pieces:   365 frames, part middle 0.411, 99% 1.10, worst 1.35; us a piece, middle 55
+     9-16 pieces:    88 frames, part middle 0.579, 99% 2.11, worst 2.11; us a piece, middle 48
+    17-31 pieces:    30 frames, part middle 1.124, 99% 5.66, worst 5.66; us a piece, middle 52
+    32-99 pieces:   291 frames, part middle 1.782, 99% 6.87, worst 12.85; us a piece, middle 56
+     12.85 ms (building 0.04, putting in 12.81) frame   58.5 ms,   47.2 s, taking off; pieces 32, old 0; making buffers 2.21, writing 0.52, the list 0.10, dropping the old 0.01
+      8.66 ms (building 0.06, putting in 8.61) frame   61.3 ms,   49.5 s, taking off; pieces 32, old 0; making buffers 7.42, writing 24.16, the list 0.19, dropping the old 0.03
+      6.87 ms (building 0.07, putting in 6.80) frame   64.6 ms,   49.2 s, taking off; pieces 32, old 0; making buffers 2.06, writing 4.53, the list 0.10, dropping the old 0.01
+      5.99 ms (building 0.06, putting in 5.93) frame   41.8 ms,  109.9 s, to the city; pieces 32, old 0; making buffers 8.34, writing 1.46, the list 0.14, dropping the old 0.02
+      5.66 ms (building 0.03, putting in 5.64) frame   40.8 ms,  138.6 s, to the city; pieces 18, old 6; making buffers 4.27, writing 0.99, the list 0.14, dropping the old 0.10
+      4.49 ms (building 0.01, putting in 4.47) frame   31.4 ms,  113.1 s, to the city; pieces 32, old 0; making buffers 0.43, writing 0.40, the list 0.07, dropping the old 0.01
+      4.42 ms (building 4.39, putting in 0.02) frame   47.0 ms,  158.4 s, to the city; pieces 0, old 0; making buffers 0.00, writing 0.00, the list 0.00, dropping the old 0.00
+      4.17 ms (building 0.08, putting in 4.09) frame   56.4 ms,   49.6 s, taking off; pieces 32, old 0; making buffers 2.68, writing 0.44, the list 0.18, dropping the old 0.01
+      3.86 ms (building 0.04, putting in 3.82) frame   37.4 ms,  108.9 s, to the city; pieces 32, old 0; making buffers 1.07, writing 0.40, the list 0.07, dropping the old 0.01
+      3.81 ms (building 0.02, putting in 3.79) frame   52.7 ms,   54.6 s, taking off; pieces 32, old 0; making buffers 3.01, writing 0.53, the list 0.12, dropping the old 0.02
+      3.46 ms (building 1.52, putting in 1.94) frame   37.1 ms,  107.9 s, to the city; pieces 32, old 0; making buffers 1.32, writing 0.48, the list 0.09, dropping the old 0.01
+      3.46 ms (building 0.04, putting in 3.41) frame   33.7 ms,  111.0 s, to the city; pieces 32, old 0; making buffers 2.47, writing 0.73, the list 0.10, dropping the old 0.01
+== og-full-2-t
+  pieces 19322, old dropped 2187; us a piece: 52.7 the whole part; making buffers 30.1; writing 14.3; the list 2.5; dropping the old 0.8
+  frames with 32 or more: 280; their part middle 1.42 ms, 99% 3.52; frames with any: 2308 of 7361; over 0.5: 456, over 2: 26
+     1- 4 pieces:  1553 frames, part middle 0.217, 99% 0.61, worst 1.74; us a piece, middle 62
+     5- 8 pieces:   345 frames, part middle 0.343, 99% 1.25, worst 3.17; us a piece, middle 48
+     9-16 pieces:    93 frames, part middle 0.483, 99% 1.62, worst 1.62; us a piece, middle 40
+    17-31 pieces:    37 frames, part middle 0.844, 99% 2.08, worst 2.08; us a piece, middle 38
+    32-99 pieces:   280 frames, part middle 1.421, 99% 3.52, worst 11.98; us a piece, middle 44
+     11.98 ms (building 0.01, putting in 11.97) frame   28.1 ms,  105.1 s, to the city; pieces 32, old 18; making buffers 0.55, writing 0.44, the list 0.06, dropping the old 0.06
+      3.59 ms (building 2.88, putting in 0.71) frame   27.1 ms,   45.2 s, taking off; pieces 32, old 6; making buffers 0.14, writing 0.40, the list 0.08, dropping the old 0.03
+      3.52 ms (building 0.80, putting in 2.72) frame   38.4 ms,   75.1 s, to the city; pieces 32, old 1; making buffers 7.37, writing 0.75, the list 0.10, dropping the old 0.02
+      3.47 ms (building 0.03, putting in 3.44) frame   34.3 ms,   50.0 s, taking off; pieces 32, old 0; making buffers 1.27, writing 0.45, the list 0.07, dropping the old 0.01
+      3.17 ms (building 2.76, putting in 0.41) frame   40.0 ms,  280.8 s, to the city; pieces 5, old 1; making buffers 0.31, writing 0.06, the list 0.01, dropping the old 0.01
+      2.76 ms (building 0.01, putting in 2.75) frame   27.7 ms,  111.0 s, to the city; pieces 32, old 0; making buffers 1.90, writing 0.67, the list 0.08, dropping the old 0.01
+      2.25 ms (building 0.04, putting in 2.21) frame   35.0 ms,   48.8 s, taking off; pieces 32, old 0; making buffers 1.56, writing 7.05, the list 0.10, dropping the old 0.01
+      2.19 ms (building 0.71, putting in 1.48) frame   26.2 ms,   46.9 s, taking off; pieces 32, old 0; making buffers 0.97, writing 0.39, the list 0.07, dropping the old 0.01
+      2.16 ms (building 0.01, putting in 2.15) frame   35.2 ms,  324.1 s, over the city; pieces 32, old 32; making buffers 0.55, writing 1.10, the list 0.10, dropping the old 0.20
+      2.14 ms (building 0.59, putting in 1.54) frame   31.6 ms,   47.8 s, taking off; pieces 32, old 0; making buffers 1.05, writing 0.36, the list 0.09, dropping the old 0.01
+      2.11 ms (building 0.04, putting in 2.06) frame   33.4 ms,   49.9 s, taking off; pieces 32, old 0; making buffers 1.47, writing 0.40, the list 0.13, dropping the old 0.01
+      2.11 ms (building 0.04, putting in 2.06) frame   36.6 ms,   52.0 s, taking off; pieces 32, old 0; making buffers 1.51, writing 4.17, the list 0.09, dropping the old 0.01
+== og-jac-3-t
+  pieces 6918, old dropped 1056; us a piece: 78.6 the whole part; making buffers 14.5; writing 13.8; the list 2.6; dropping the old 0.9
+  frames with 32 or more: 60; their part middle 0.96 ms, 99% 1.89; frames with any: 1250 of 22201; over 0.5: 75, over 2: 0
+     1- 4 pieces:  1112 frames, part middle 0.130, 99% 0.39, worst 0.55; us a piece, middle 37
+     5- 8 pieces:    57 frames, part middle 0.178, 99% 0.44, worst 0.44; us a piece, middle 26
+     9-16 pieces:     5 frames, part middle 0.302, 99% 0.42, worst 0.42; us a piece, middle 22
+    17-31 pieces:    16 frames, part middle 0.720, 99% 1.36, worst 1.36; us a piece, middle 33
+    32-99 pieces:    60 frames, part middle 0.956, 99% 1.89, worst 1.89; us a piece, middle 30
+      1.89 ms (building 0.01, putting in 1.88) frame   23.3 ms,  105.7 s, to the city; pieces 32, old 0; making buffers 0.99, writing 4.91, the list 0.12, dropping the old 0.01
+      1.86 ms (building 0.01, putting in 1.85) frame   25.8 ms,  105.5 s, to the city; pieces 32, old 0; making buffers 0.89, writing 0.79, the list 0.09, dropping the old 0.01
+      1.64 ms (building 0.01, putting in 1.62) frame   25.0 ms,  105.3 s, to the city; pieces 32, old 10; making buffers 0.80, writing 0.62, the list 0.09, dropping the old 0.06
+      1.62 ms (building 0.01, putting in 1.61) frame   23.8 ms,  105.6 s, to the city; pieces 32, old 0; making buffers 0.92, writing 0.54, the list 0.09, dropping the old 0.01
+      1.59 ms (building 0.01, putting in 1.58) frame   16.9 ms,  324.2 s, over the city; pieces 32, old 32; making buffers 0.49, writing 0.87, the list 0.07, dropping the old 0.09
+      1.46 ms (building 0.00, putting in 1.46) frame   10.5 ms,  106.0 s, to the city; pieces 32, old 0; making buffers 0.76, writing 0.54, the list 0.11, dropping the old 0.01
+      1.42 ms (building 0.04, putting in 1.38) frame   16.2 ms,  324.0 s, over the city; pieces 32, old 32; making buffers 0.37, writing 0.66, the list 0.08, dropping the old 0.15
+      1.36 ms (building 0.02, putting in 1.34) frame   17.8 ms,  363.1 s, over the city; pieces 29, old 1; making buffers 0.53, writing 0.65, the list 0.08, dropping the old 0.02
+      1.29 ms (building 0.01, putting in 1.28) frame   21.9 ms,  324.1 s, over the city; pieces 32, old 32; making buffers 0.40, writing 0.63, the list 0.07, dropping the old 0.12
+      1.29 ms (building 0.02, putting in 1.27) frame   18.2 ms,  105.4 s, to the city; pieces 32, old 15; making buffers 0.58, writing 0.53, the list 0.07, dropping the old 0.04
+      1.24 ms (building 0.00, putting in 1.24) frame   13.6 ms,  324.4 s, over the city; pieces 32, old 16; making buffers 0.38, writing 0.66, the list 0.06, dropping the old 0.05
+      1.24 ms (building 0.00, putting in 1.24) frame    9.6 ms,  106.0 s, to the city; pieces 32, old 0; making buffers 0.70, writing 0.41, the list 0.08, dropping the old 0.01
+== og-jfk-3-t
+  pieces 6127, old dropped 1013; us a piece: 91.2 the whole part; making buffers 9.1; writing 13.0; the list 2.8; dropping the old 0.9
+  frames with 32 or more: 19; their part middle 0.78 ms, 99% 2.05; frames with any: 1328 of 25109; over 0.5: 25, over 2: 2
+     1- 4 pieces:  1248 frames, part middle 0.119, 99% 0.33, worst 3.27; us a piece, middle 30
+     5- 8 pieces:    45 frames, part middle 0.187, 99% 0.42, worst 0.42; us a piece, middle 26
+     9-16 pieces:     7 frames, part middle 0.228, 99% 0.67, worst 0.67; us a piece, middle 25
+    17-31 pieces:     9 frames, part middle 0.618, 99% 1.15, worst 1.15; us a piece, middle 27
+    32-99 pieces:    19 frames, part middle 0.778, 99% 2.05, worst 2.05; us a piece, middle 24
+      3.27 ms (building 3.17, putting in 0.10) frame   12.1 ms,  293.1 s, to the city; pieces 4, old 0; making buffers 0.03, writing 0.05, the list 0.01, dropping the old 0.00
+      2.05 ms (building 0.01, putting in 2.04) frame   31.4 ms,  105.1 s, to the city; pieces 32, old 32; making buffers 0.15, writing 1.43, the list 0.15, dropping the old 0.17
+      1.47 ms (building 0.01, putting in 1.46) frame   20.1 ms,  105.2 s, to the city; pieces 32, old 32; making buffers 0.17, writing 0.99, the list 0.09, dropping the old 0.15
+      1.36 ms (building 0.01, putting in 1.35) frame   24.3 ms,  105.5 s, to the city; pieces 32, old 6; making buffers 0.16, writing 0.43, the list 0.68, dropping the old 0.03
+      1.15 ms (building 0.41, putting in 0.74) frame   15.3 ms,  105.7 s, to the city; pieces 29, old 23; making buffers 0.13, writing 0.40, the list 0.07, dropping the old 0.09
+      1.03 ms (building 0.00, putting in 1.03) frame   11.6 ms,  380.7 s, over the city; pieces 32, old 4; making buffers 0.15, writing 0.70, the list 0.10, dropping the old 0.03
+      0.92 ms (building 0.01, putting in 0.91) frame   20.6 ms,  105.2 s, to the city; pieces 32, old 32; making buffers 0.12, writing 0.49, the list 0.08, dropping the old 0.13
+      0.90 ms (building 0.01, putting in 0.90) frame   14.6 ms,  105.7 s, to the city; pieces 32, old 4; making buffers 0.23, writing 0.47, the list 0.09, dropping the old 0.04
+      0.88 ms (building 0.01, putting in 0.87) frame   14.2 ms,  105.6 s, to the city; pieces 32, old 0; making buffers 0.26, writing 0.48, the list 0.08, dropping the old 0.01
+      0.86 ms (building 0.01, putting in 0.85) frame   10.3 ms,  105.0 s, to the city; pieces 22, old 22; making buffers 0.07, writing 0.60, the list 0.06, dropping the old 0.08
+      0.82 ms (building 0.03, putting in 0.80) frame   15.4 ms,   20.0 s, standing; pieces 23, old 7; making buffers 0.04, writing 4.08, the list 0.05, dropping the old 0.03
+      0.82 ms (building 0.01, putting in 0.81) frame   13.2 ms,  105.4 s, to the city; pieces 32, old 2; making buffers 0.12, writing 0.55, the list 0.07, dropping the old 0.02
+== og-full-3-t
+  pieces 19262, old dropped 2196; us a piece: 59.1 the whole part; making buffers 34.7; writing 16.3; the list 2.7; dropping the old 1.0
+  frames with 32 or more: 283; their part middle 1.56 ms, 99% 4.13; frames with any: 2250 of 6605; over 0.5: 574, over 2: 35
+     1- 4 pieces:  1477 frames, part middle 0.258, 99% 0.80, worst 1.49; us a piece, middle 71
+     5- 8 pieces:   363 frames, part middle 0.382, 99% 1.20, worst 2.16; us a piece, middle 53
+     9-16 pieces:    86 frames, part middle 0.558, 99% 2.21, worst 2.21; us a piece, middle 48
+    17-31 pieces:    41 frames, part middle 0.928, 99% 2.67, worst 2.67; us a piece, middle 38
+    32-99 pieces:   283 frames, part middle 1.561, 99% 4.13, worst 5.80; us a piece, middle 49
+      5.80 ms (building 0.04, putting in 5.76) frame   31.0 ms,  109.5 s, to the city; pieces 32, old 0; making buffers 1.86, writing 0.47, the list 0.09, dropping the old 0.01
+      5.51 ms (building 0.03, putting in 5.48) frame   35.4 ms,   46.8 s, taking off; pieces 32, old 0; making buffers 1.20, writing 0.41, the list 0.08, dropping the old 0.01
+      4.13 ms (building 0.02, putting in 4.11) frame   36.6 ms,  112.7 s, to the city; pieces 32, old 0; making buffers 0.62, writing 0.46, the list 0.08, dropping the old 0.01
+      2.84 ms (building 0.06, putting in 2.79) frame   39.1 ms,   50.4 s, taking off; pieces 32, old 0; making buffers 2.15, writing 0.70, the list 0.10, dropping the old 0.01
+      2.78 ms (building 0.08, putting in 2.70) frame   33.0 ms,   49.2 s, taking off; pieces 32, old 0; making buffers 4.70, writing 0.55, the list 0.11, dropping the old 0.34
+      2.67 ms (building 1.77, putting in 0.90) frame   48.8 ms,  217.0 s, to the city; pieces 24, old 4; making buffers 0.47, writing 0.31, the list 0.06, dropping the old 0.02
+      2.65 ms (building 0.01, putting in 2.64) frame   33.2 ms,  113.1 s, to the city; pieces 32, old 0; making buffers 1.65, writing 0.79, the list 0.11, dropping the old 0.02
+      2.52 ms (building 0.07, putting in 2.46) frame   39.9 ms,   47.7 s, taking off; pieces 32, old 0; making buffers 1.81, writing 0.47, the list 0.09, dropping the old 0.01
+      2.44 ms (building 0.06, putting in 2.38) frame   38.5 ms,   49.0 s, taking off; pieces 32, old 0; making buffers 1.73, writing 4.50, the list 0.09, dropping the old 0.01
+      2.43 ms (building 0.01, putting in 2.42) frame   42.1 ms,  324.4 s, over the city; pieces 32, old 32; making buffers 0.93, writing 3.72, the list 0.08, dropping the old 0.12
+      2.35 ms (building 0.00, putting in 2.35) frame   36.5 ms,  114.2 s, to the city; pieces 32, old 0; making buffers 1.77, writing 0.48, the list 0.08, dropping the old 0.01
+      2.35 ms (building 0.97, putting in 1.38) frame   30.7 ms,   46.5 s, taking off; pieces 32, old 0; making buffers 0.72, writing 5.96, the list 0.09, dropping the old 0.01

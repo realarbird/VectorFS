@@ -52,3 +52,62 @@ Pieces that stop being wanted before they come are told apart, or the faster bui
 
 - **The middle frame on this machine** (OG3). The software card takes all four cores, so the thread takes its time from the drawing. At 3456 x 2160 I expect it to miss the 0.3 ms or 1% more often than not, while ground is coming. Standing, with nothing to build, it shouldn't show.
 - **Which cores a Mac gives a plain thread.** Nothing here can show it. It belongs on the list for the first run on a real one.
+
+# The flights
+
+2 January 2027, 09:52 to 12:02 UTC, on `677ee57b` with 32 pieces a frame, before revision 1. 18 flights, three each way at each place. Programs and lists are in `m8-runs/ground-thread-flights/`.
+
+**OG3 fails as worded at all three places. OG4 and OG5 pass.** Each number is the mean of three, the frame's own building first, then the thread:
+
+| | Jackson Hole | Kennedy | Jackson Hole, 3456 x 2160 |
+| --- | --- | --- | --- |
+| **OG3** the building's part, 99% (limit 0.5 ms) | 3.74 → 0.25 | 2.35 → 0.18 | 6.65 → **1.89** |
+| The worst frame of each flight with the thread (limit 2 ms) | **6.08, 14.71**, 1.89 | 1.18, **3.01, 3.27** | **12.85, 11.98, 5.80** |
+| Row 1 of the ranked list (80% less) | 572 → 5 ms | 235 → 0 | 551 → 20 |
+| The middle frame (0.3 ms or 1% longer) | 9.62 → 8.79 | 7.94 → 7.67 | 29.9 → 28.8, told |
+| **OG4** falls to a coarser piece, in the camera's view | 0 → 0 | 0 → 0 | 0 → 0 |
+| **OG5** the wait for a piece, middle | 21 → 18 ms | 17 → 17 | 1,072 → 80 |
+| The mean of the longest tenth | 1,592 → 828 ms | 518 → 289 | 13,819 → 5,310 |
+| Nothing pending after the start | 0 → 0 s | 0 → 0 | 7.4 → 0.14 |
+| Finished and no longer wanted | 13 of 6,956 | 5 of 6,139 | 24 of 19,257 |
+
+**The frames over 2 ms.**
+
+- **At 1440 x 900 there are 7 in six flights: 6 of waiting and 1 of work** (2.05 ms, 32 pieces, Kennedy). *My first message to the lead said all of them were waiting. That was before round three.* In the waiting ones the main thread went to sleep by itself, for 2.65 to 13.97 ms. Three were in handing over the list, where I see nothing to wait for but the lock.
+- **At 3456 x 2160 it's mostly work:** 280 to 291 frames a flight put in 32 pieces, at 1.4 to 1.8 ms in the middle.
+- **Not all the waiting is the lock's.** The worst full-screen frame of the frame's own building (13.74 ms) has 9.62 ms of it, and no thread was building then.
+
+**What a piece costs the frame, in microseconds, by the clock:**
+
+| | Jackson Hole | Kennedy | 3456 x 2160 |
+| --- | --- | --- | --- |
+| Making the buffer | 12, 16, 15 | 9, 8, 9 | 41, 30, 35 |
+| Writing it | 12, 15, 14 | 13, 12, 13 | 19, 14, 16 |
+| The list | 2.5 | 2.7 | 2.6 |
+| Dropping the old one | 0.9 | 0.8 | 1.0 |
+
+**Two smaller costs, both mended in revision 1.** The old ground was freed in `want`, up to 2.8 ms and under the lock. And an idle frame cost 26 to 32 µs, where it was 2, because the thread was woken twice in every frame.
+
+**Frames that waited over 2 ms in all our parts together,** each flight, and the longest:
+
+| | The frame builds | The thread builds |
+| --- | --- | --- |
+| Jackson Hole | 1, 4, 2 (10.2 ms) | 6, 9, 6 (14.0 ms) |
+| Kennedy | 2, 2, 2 (5.2) | 2, 2, 5 (10.8) |
+| 3456 x 2160 | 28, 33, 37 (19.2) | 47, 34, 28 (25.7) |
+
+**OG17's first number couldn't be used.** The whole frame's 99% with the frame's own building was 17.7, 16.4 and 21.6 ms at Jackson Hole. So a change that does nothing would have failed 0.3 ms about two times in five. Against the ordinary frame round it, the same 99% is steady: 1.77, 1.74 and 1.75 there, and 1.74, 1.75 and 1.74 at Kennedy. The lead has taken that measure, with 0.05 as the limit, before revision 1 flew. The code before the revision would pass it (1.68 and 1.66).
+
+**The ranking now** (ms over the ordinary frame per flight, and hitches; the frame's own building in brackets):
+
+| | Jackson Hole | 3456 x 2160 | Kennedy | Worst |
+| --- | --- | --- | --- | --- |
+| Everything slower at once | 268, 19 (418, 31) | 2,890, 136 (3,152, 152) | 369, 27 (549, 44) | +41 |
+| **The draw list, sent up** | 410, 39 (597, 53) | 1,058, 75 (595, 51) | 205, 20 (219, 22) | +36 |
+| The pictures | 13, 1 (12, 1) | 287, 15 (220, 10) | 0 (0) | +32 |
+| The tiles' arrivals | 114, 2 (18, 1) | 119, 6 (91, 7) | 20, 1 (12, 1) | +25 |
+| Building and putting in | 0 (548, 21) | 8, 1 (598, 40) | 0 (236, 11) | +18 |
+
+# Revision 1, its code
+
+2 January 2027, 12:15 UTC, on `c85bbce4`. **Nothing in it should stop it.** I read the waking, the pending count, the loop after a build, `Drop` and the old ground. All its tests pass here. A stress test of mine, with nodes that cost next to nothing, ran 2.9 million frames: every piece came, each once, and the thread never slept beside work it could do. It catches a planted wake that gets lost (`stress.patch`).

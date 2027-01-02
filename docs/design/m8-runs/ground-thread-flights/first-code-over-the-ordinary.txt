@@ -1,0 +1,15 @@
+og-jac   99%, ms                          frame    18.56 (17.71 16.36 21.61) | thread    16.21 (14.84 17.90 15.88) | -2.35; spread 2.22, of the difference of two means 1.81
+og-jac   99% over the ordinary, ms        frame     7.34 (7.21 6.78 8.02) | thread     6.13 (5.53 6.76 6.11) | -1.20; spread 0.62, of the difference of two means 0.51
+og-jac   99% as a share of the ordinary   frame     1.75 (1.77 1.74 1.75) | thread     1.68 (1.68 1.69 1.67) | -0.07; spread 0.01, of the difference of two means 0.01
+og-jac   frames over by 8 ms              frame   162.00 (161.00 115.00 210.00) | thread    83.00 (54.00 119.00 76.00) | -79.00; spread 40.93, of the difference of two means 33.42
+og-jac   their ms                         frame  1660.87 (1609.26 1130.23 2243.10) | thread   855.07 (519.35 1225.08 820.78) | -805.80; spread 467.45, of the difference of two means 381.67
+og-jfk   99%, ms                          frame    15.47 (15.44 14.38 16.60) | thread    14.28 (15.17 12.66 15.01) | -1.19; spread 1.27, of the difference of two means 1.03
+og-jfk   99% over the ordinary, ms        frame     6.10 (6.17 5.88 6.25) | thread     5.28 (5.67 4.49 5.70) | -0.81; spread 0.50, of the difference of two means 0.41
+og-jfk   99% as a share of the ordinary   frame     1.74 (1.74 1.75 1.74) | thread     1.66 (1.69 1.59 1.70) | -0.08; spread 0.04, of the difference of two means 0.04
+og-jfk   frames over by 8 ms              frame    99.00 (110.00 85.00 102.00) | thread    49.67 (66.00 25.00 58.00) | -49.33; spread 17.82, of the difference of two means 14.55
+og-jfk   their ms                         frame  1044.79 (1133.60 919.15 1081.63) | thread   511.95 (666.51 239.89 629.43) | -532.85; spread 184.89, of the difference of two means 150.96
+og-full  99%, ms                          frame    48.47 (49.06 43.45 52.91) | thread    46.23 (50.98 40.89 46.83) | -2.24; spread 4.92, of the difference of two means 4.01
+og-full  99% over the ordinary, ms        frame    14.97 (15.01 12.06 17.85) | thread    14.84 (17.70 11.87 14.94) | -0.14; spread 2.90, of the difference of two means 2.37
+og-full  99% as a share of the ordinary   frame     1.48 (1.46 1.43 1.56) | thread     1.49 (1.53 1.43 1.50) | +0.01; spread 0.06, of the difference of two means 0.05
+og-full  frames over by 8 ms              frame   369.67 (400.00 244.00 465.00) | thread   339.33 (441.00 220.00 357.00) | -30.33; spread 112.57, of the difference of two means 91.91
+og-full  their ms                         frame  4485.24 (4712.05 2785.52 5958.13) | thread  4183.40 (5546.30 2582.58 4421.32) | -301.84; spread 1548.11, of the difference of two means 1264.03
