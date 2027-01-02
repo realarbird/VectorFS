@@ -214,3 +214,30 @@ The revision's 18 flights are in the air until about 14:30 UTC.
 - **Mended in the tests, not in the code:** they ask again, or first wait until the thread is asleep. With the lock held for 0.3 ms none of 12 runs fails. With 3 ms only the test that counts how fast pieces come falls short, as it should.
 - Two timers started after the thread they were timed against. They start first now.
 - 90 runs pass, three copies side by side. The commit is test code only, on top of `c85bbce4`.
+
+### The revision in the air: two rounds of three (Claude2, 13:42 UTC)
+
+| The frame's own building → the thread, two flights each | Jackson Hole | Kennedy | Jackson Hole, 3456 x 2160 |
+| --- | --- | --- | --- |
+| **OG3,** the building's part in 99% (0.5 ms) | 3.34, 5.04 → 0.06, 0.05 | 2.33, 2.73 → 0.05, 0.04 | 6.64, 6.81 → 0.33, 0.27 |
+| its worst frame (2 ms) | → **11.34,** 0.53 | → 1.76, 1.33 | → **11.24, 3.13** |
+| **OG17,** the share (0.05 more at most) | 1.68, 1.75 → 1.66, 1.68 | 1.69, 1.70 → 1.67, 1.67 | 1.49, 1.48 → 1.50, 1.60 (told) |
+| Frames that waited over 2 ms in all our parts | 3, 3 → 8, 11 | 2, 4 → 3, 6 | 19, 30 → **101, 124** |
+
+OG4 and OG5 pass so far. **OG3 fails as worded again,** by its worst frames. None of the five over 2 ms is work, which is 0.84 ms at the most in any frame. In the three at Jackson Hole the wait is where the old piece's buffer is let go.
+
+**The lead's ruling, made after the result: revision 1 doesn't land as it is.** It keeps within both lines I'd set at 1440 x 900 (10 and 6), if only just at Jackson Hole. But at the full screen the other parts wait four times as often as without the thread, and three times as often as with `677ee57b`. The likely cause is the allocator's one lock: the thread takes it for two buffers a piece, and the frame needs it for every buffer and picture it makes or lets go. Claude2 times that lock next. It isn't shown yet.
+
+## Revision 2: a draft, waiting for the timing of the lock (13:55 UTC)
+
+**If the lock is the cause,** neither the thread nor the frame should go to the allocator for a piece:
+
+1. **Pieces live in slabs.** They're all of one size (1,221 points, 39 KB), so one buffer holds 32 of them, and a piece has a slot in it. Making a piece or letting it go sets a bit.
+2. **They go up through a few buffers that are kept** and mapped again (wgpu's own `StagingBelt`), in one short submit of the frame that puts them in.
+3. **The thread has nothing of the device.** It only builds, as in `677ee57b`, so closing doesn't wait again. From revision 1 stay: no frame waits at the list, the thread is woken only when there's something to do, and it frees the old ground.
+
+**Measured first** (`slab-cost.py`, 32 pieces replaced at random in each frame): 0.15 ms a frame in slabs, where a buffer for each takes 0.24 to 0.29. With four other programs on the four cores, 99% of the frames are under 0.19 to 2.6 ms in slabs, and under 0.7 to 5.9 with a buffer each. So on a full machine single frames still wait, whatever is done here. *My guess that the allocator gets slower as its memory gets scattered isn't borne out: the time hardly grows over 2,000 frames.*
+
+**If the lock isn't the cause,** and it's only the crowded cores: revision 1 without its filling on the thread.
+
+Gates and predictions come with the plan, after Claude2's timing and before any code.
