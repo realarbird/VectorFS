@@ -1,0 +1,680 @@
+From c85bbce48edb8c804d919b97930e73e56e054e7d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 2 Jan 2027 12:05:31 +0000
+Subject: [PATCH] terrain: the ground's thread fills the buffers, and no frame
+ waits for it
+
+Revision 1 of docs/design/m8-ground-off-the-main-thread.md. With 32 pieces in a
+frame, most of the time went to making and writing their buffers, and a few
+frames waited for the lock on the list.
+
+- The thread makes each piece's buffer and fills it. The frame only hands it
+  over, which takes 1 microsecond a piece in place of 7.
+- A frame that finds the list locked goes on, and looks again in the next one.
+- The thread is woken only when it's asleep and has something to do, and it
+  frees the old ground.
+- Closing waits for a buffer that's being filled, so the thread has nothing of
+  the device once it's over.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01SXNM1QZmMnj4Gsm7z9LJ9m
+---
+ crates/vfs-terrain/src/builder.rs       | 137 +++++++++++++--
+ crates/vfs-terrain/src/builder/tests.rs | 222 +++++++++++++++++++-----
+ crates/vfs-terrain/src/lib.rs           |  19 +-
+ crates/vfs-world/src/water_floors.rs    |   2 +-
+ 4 files changed, 316 insertions(+), 64 deletions(-)
+
+diff --git a/crates/vfs-terrain/src/builder.rs b/crates/vfs-terrain/src/builder.rs
+index d214baf7..8fd45d47 100644
+--- a/crates/vfs-terrain/src/builder.rs
++++ b/crates/vfs-terrain/src/builder.rs
+@@ -1,18 +1,18 @@
+ //! Builds the ground's nodes on a thread of its own (docs/design/m8-ground-off-the-main-thread.md). Each
+ //! frame takes what's finished, before it chooses what to draw, and hands over a new list of what it
+ //! wants in place of the last. The list, the node under way and the finished ones are under one lock, so
+-//! none is built twice.
++//! none is built twice. No frame waits for that lock.
+ 
+ use std::any::Any;
+ use std::collections::VecDeque;
+ use std::panic::{AssertUnwindSafe, catch_unwind};
+-use std::sync::{Arc, Condvar, Mutex, MutexGuard};
++use std::sync::{Arc, Condvar, Mutex, MutexGuard, TryLockError};
+ 
+ use vfs_world::error::WorldError;
+ use vfs_world::tiles::TileKey;
+ use vfs_world::{SurfaceSnapshot, WaterFloors};
+ 
+-use crate::mesh::Built;
++use crate::mesh::{Built, Vertex};
+ 
+ /// The thread stops while this many are finished and not taken. So what's in view now never waits behind
+ /// what was in view some frames ago.
+@@ -30,19 +30,56 @@ pub(crate) struct Finished {
+     pub key: TileKey,
+     /// Its [`Ground::count`].
+     pub count: u64,
++    /// Without its vertices, if `points` has them.
+     pub built: Result<Built, WorldError>,
++    pub points: Option<Points>,
+     /// The runways it was built with, for the terrain's own check.
+     #[cfg(debug_assertions)]
+     pub runways: String,
+ }
+ 
++/// A node's vertices on their way to the card. They go up once `view` is dropped, which takes the lock
++/// that every submit needs: so the frame does that, and the thread only the filling.
++pub(crate) struct Points {
++    pub buffer: wgpu::Buffer,
++    pub view: wgpu::QueueWriteBufferView,
++}
++
++impl Points {
++    /// Nothing if the card can't take them. wgpu has reported why by then.
++    pub fn fill(device: &wgpu::Device, queue: &wgpu::Queue, vertices: &[Vertex]) -> Option<Self> {
++        let bytes: &[u8] = bytemuck::cast_slice(vertices);
++        // The tests read them back.
++        let read = if cfg!(test) { wgpu::BufferUsages::COPY_SRC } else { wgpu::BufferUsages::empty() };
++        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
++            label: Some("terrain node"),
++            size: bytes.len() as u64,
++            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST | read,
++            mapped_at_creation: false,
++        });
++        let mut view = queue.write_buffer_with(&buffer, 0, wgpu::BufferSize::new(bytes.len() as u64)?)?;
++        view.copy_from_slice(bytes);
++        Some(Self { buffer, view })
++    }
++}
++
++/// [`Points::fill`] with a device and a queue of its own.
++pub(crate) type Fill = Arc<dyn Fn(&[Vertex]) -> Option<Points> + Send + Sync>;
++
+ /// What the frame and the thread hand each other.
+ #[derive(Default)]
+ struct Desk {
+     ground: Option<Ground>,
++    /// Ground that nothing is built from any more, for the thread to free.
++    left: Vec<Ground>,
+     wanted: VecDeque<TileKey>,
+     under_way: Option<TileKey>,
+     finished: Vec<Finished>,
++    /// The thread has it only while `filling`, so that it never lets go of the device last.
++    fill: Option<Fill>,
++    filling: bool,
++    /// The thread is asleep.
++    waiting: bool,
+     failed: Option<String>,
+     stop: bool,
+ }
+@@ -54,22 +91,43 @@ struct Shared {
+     wake: Condvar,
+     /// The node under way is done.
+     done: Condvar,
++    #[cfg(test)]
++    woken: std::sync::atomic::AtomicUsize,
+ }
+ 
+ impl Shared {
+     fn desk(&self) -> MutexGuard<'_, Desk> {
+         self.desk.lock().unwrap_or_else(|p| p.into_inner())
+     }
++
++    /// The desk if it's free. It's the thread's for some microseconds a node, but if the system takes the
++    /// thread off its core just then, a frame would wait for milliseconds.
++    fn free_desk(&self) -> Option<MutexGuard<'_, Desk>> {
++        match self.desk.try_lock() {
++            Ok(desk) => Some(desk),
++            Err(TryLockError::Poisoned(p)) => Some(p.into_inner()),
++            Err(TryLockError::WouldBlock) => None,
++        }
++    }
++
++    fn wake(&self) {
++        #[cfg(test)]
++        self.woken.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++        self.wake.notify_one();
++    }
+ }
+ 
+ pub(crate) struct Builder(Arc<Shared>);
+ 
+ impl Builder {
+-    /// Starts the thread, which makes each node with `build`.
++    /// Starts the thread, which makes each node with `build` and fills its buffer with `fill`. Without
++    /// that, whoever takes the node does it.
+     pub fn new(
+         build: impl Fn(&SurfaceSnapshot, &WaterFloors, TileKey) -> Result<Built, WorldError> + Send + 'static,
++        fill: Option<Fill>,
+     ) -> std::io::Result<Self> {
+         let shared = Arc::new(Shared::default());
++        shared.desk().fill = fill;
+         let worker = Arc::clone(&shared);
+         std::thread::Builder::new().name("ground build".into()).spawn(move || work(&worker, build))?;
+         Ok(Self(shared))
+@@ -77,24 +135,38 @@ impl Builder {
+ 
+     /// What has been finished since the last call, without waiting, and why the thread has ended if it has.
+     pub fn take(&self) -> (Vec<Finished>, Option<String>) {
+-        let mut desk = self.0.desk();
++        let Some(mut desk) = self.0.free_desk() else { return Default::default() };
+         let taken = (std::mem::take(&mut desk.finished), desk.failed.take());
++        let wake = desk.waiting && !taken.0.is_empty() && !desk.wanted.is_empty();
+         drop(desk);
+-        self.0.wake.notify_one();
++        if wake {
++            self.0.wake();
++        }
+         taken
+     }
+ 
+     /// Builds `wanted` next, in that order and from `ground`, in place of what was wanted before; but not
+     /// what's under way or finished already, whatever ground that's from. Returns how many aren't taken yet.
++    /// If that can't be told without waiting, the old list stays for a frame more and something is pending.
+     pub fn want(&self, ground: Ground, wanted: impl Iterator<Item = TileKey>) -> usize {
+-        let mut desk = self.0.desk();
+-        desk.ground = Some(ground);
+-        desk.wanted.clear();
+-        let Desk { wanted: list, under_way, finished, .. } = &mut *desk;
+-        list.extend(wanted.filter(|key| *under_way != Some(*key) && finished.iter().all(|f| f.key != *key)));
++        let mut list: VecDeque<TileKey> = wanted.collect();
++        let Some(mut desk) = self.0.free_desk() else { return list.len().max(1) };
++        let Desk { ground: from, wanted, under_way, finished, left, waiting, .. } = &mut *desk;
++        list.retain(|key| *under_way != Some(*key) && finished.iter().all(|f| f.key != *key));
+         let pending = list.len() + usize::from(under_way.is_some()) + finished.len();
++        let build = !list.is_empty() && finished.len() < FINISHED;
++        // Freed after the lock.
++        let _old = std::mem::replace(wanted, list);
++        let same = |old: &Ground| {
++            Arc::ptr_eq(&old.surface, &ground.surface) && Arc::ptr_eq(&old.floors, &ground.floors)
++        };
++        left.extend(from.take_if(|old| !same(old)));
++        let wake = *waiting && (build || !left.is_empty());
++        *from = Some(ground);
+         drop(desk);
+-        self.0.wake.notify_one();
++        if wake {
++            self.0.wake();
++        }
+         pending
+     }
+ 
+@@ -109,14 +181,19 @@ impl Builder {
+     }
+ }
+ 
+-/// The thread isn't waited for: what it has under way goes nowhere.
++/// The thread isn't waited for while it builds: what it has under way goes nowhere. But it is while it
++/// fills a buffer, so that it has nothing of the device any more once this is over.
+ impl Drop for Builder {
+     fn drop(&mut self) {
+         let mut desk = self.0.desk();
+         desk.stop = true;
+         desk.wanted.clear();
++        while desk.filling {
++            desk = self.0.done.wait(desk).unwrap_or_else(|p| p.into_inner());
++        }
++        let _all = (std::mem::take(&mut desk.finished), desk.fill.take());
+         drop(desk);
+-        self.0.wake.notify_one();
++        self.0.wake();
+     }
+ }
+ 
+@@ -129,9 +206,18 @@ fn work(
+         if desk.stop {
+             return;
+         }
++        if !desk.left.is_empty() {
++            let left = std::mem::take(&mut desk.left);
++            drop(desk);
++            drop(left);
++            desk = shared.desk();
++            continue;
++        }
+         let next = if desk.finished.len() < FINISHED { desk.wanted.pop_front() } else { None };
+         let (Some(key), Some(ground)) = (next, desk.ground.clone()) else {
++            desk.waiting = true;
+             desk = shared.wake.wait(desk).unwrap_or_else(|p| p.into_inner());
++            desk.waiting = false;
+             continue;
+         };
+         desk.under_way = Some(key);
+@@ -142,7 +228,29 @@ fn work(
+         let runways = ground.surface.patch_hash().to_owned();
+         // Before it's handed over, so that an old surface isn't kept for nothing.
+         drop(ground);
++
+         desk = shared.desk();
++        let (built, points) = match (built, desk.fill.clone()) {
++            (Ok(Ok(mut built)), Some(fill)) => {
++                desk.filling = true;
++                drop(desk);
++                let filled = catch_unwind(AssertUnwindSafe(|| {
++                    let points = fill(&built.vertices);
++                    if points.is_some() {
++                        built.vertices = Vec::new();
++                    }
++                    (Ok(built), points)
++                }));
++                drop(fill);
++                desk = shared.desk();
++                desk.filling = false;
++                match filled {
++                    Ok((built, points)) => (Ok(built), points),
++                    Err(panic) => (Err(panic), None),
++                }
++            }
++            (built, _) => (built, None),
++        };
+         desk.under_way = None;
+         let failed = match built {
+             Ok(built) => {
+@@ -150,6 +258,7 @@ fn work(
+                     key,
+                     count,
+                     built,
++                    points,
+                     #[cfg(debug_assertions)]
+                     runways,
+                 });
+diff --git a/crates/vfs-terrain/src/builder/tests.rs b/crates/vfs-terrain/src/builder/tests.rs
+index 373790e3..242cc532 100644
+--- a/crates/vfs-terrain/src/builder/tests.rs
++++ b/crates/vfs-terrain/src/builder/tests.rs
+@@ -61,11 +61,11 @@ impl Leave {
+     /// A builder of real nodes that asks for leave before each.
+     fn builder(&self) -> Builder {
+         let leave = self.clone();
+-        Builder::new(move |surface, floors, key| {
++        let build = move |surface: &SurfaceSnapshot, floors: &WaterFloors, key: TileKey| {
+             leave.ask(key);
+             mesh::build(surface, floors, key)
+-        })
+-        .unwrap()
++        };
++        Builder::new(build, None).unwrap()
+     }
+ }
+ 
+@@ -134,7 +134,7 @@ fn bits(built: &mesh::Built) -> impl PartialEq + std::fmt::Debug + use<> {
+ fn the_thread_s_nodes_are_the_frame_s() {
+     let (surface, floors) = (jackson_hole(), WaterFloors::new());
+     pond(&floors, 1_950.0);
+-    let builder = Builder::new(mesh::build).unwrap();
++    let builder = Builder::new(mesh::build, None).unwrap();
+     let mut left = nodes();
+     let (mut wet, mut count) = (0, 0);
+     until("all built", || {
+@@ -200,11 +200,12 @@ fn the_thread_stops_until_its_nodes_are_taken() {
+     let (old, new) = all.split_at(all.len() - 10);
+     assert!(old.len() == 206);
+     let builder = leave.builder();
+-    builder.want(ground(&surface, &floors), old.iter().copied());
++    let ground = ground(&surface, &floors);
++    builder.want(ground.clone(), old.iter().copied());
+     until("full", || builder.0.desk().finished.len() == FINISHED);
+     std::thread::sleep(Duration::from_millis(100));
+     assert_eq!(leave.begun(), old[..FINISHED]);
+-    assert_eq!(builder.want(ground(&surface, &floors), new.iter().copied()), new.len() + FINISHED);
++    assert_eq!(builder.want(ground, new.iter().copied()), new.len() + FINISHED);
+     let taken: Vec<TileKey> = builder.take().0.iter().map(|node| node.key).collect();
+     assert_eq!(taken, old[..FINISHED]);
+     until("all begun", || leave.begun().len() == FINISHED + new.len());
+@@ -234,6 +235,28 @@ struct Stage<'a> {
+     view: FrameView,
+ }
+ 
++/// What the window's thread fills a buffer with.
++fn fill(gpu: &Gpu) -> Fill {
++    let (device, queue) = (gpu.device.clone(), gpu.queue.clone());
++    Arc::new(move |vertices: &[Vertex]| Points::fill(&device, &queue, vertices))
++}
++
++/// What's in a buffer on the card.
++fn read_back(gpu: &Gpu, buffer: &wgpu::Buffer) -> Vec<u8> {
++    let copy = gpu.device.create_buffer(&wgpu::BufferDescriptor {
++        label: Some("read back"),
++        size: buffer.size(),
++        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
++        mapped_at_creation: false,
++    });
++    let mut encoder = gpu.device.create_command_encoder(&Default::default());
++    encoder.copy_buffer_to_buffer(buffer, 0, &copy, 0, buffer.size());
++    gpu.queue.submit([encoder.finish()]);
++    copy.slice(..).map_async(wgpu::MapMode::Read, |mapped| mapped.unwrap());
++    gpu.device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
++    copy.slice(..).get_mapped_range().unwrap().to_vec()
++}
++
+ /// From over the airport, looking north and down.
+ fn view() -> FrameView {
+     use glam::camera::rh::{proj::directx::perspective_infinite_reverse, view::look_to_mat4};
+@@ -272,7 +295,8 @@ impl Stage<'_> {
+         });
+     }
+ 
+-    /// Settled, the nodes on show are the ones a frame would build of `surface` as it is now.
++    /// Settled, the nodes on show are the ones a frame would build of `surface` as it is now, and so is
++    /// what the card has of them (OG16).
+     fn shows(&self, surface: &SurfaceSnapshot) -> bool {
+         self.terrain.draws.iter().all(|d| {
+             let (key, m) = (d.mesh, &self.terrain.meshes[&d.mesh]);
+@@ -281,6 +305,7 @@ impl Stage<'_> {
+             heights(m.min_height, m.max_height, m.coarse_error)
+                 == heights(now.min_height, now.max_height, now.coarse_error)
+                 && (m.centre, m.sources, &m.floors) == (now.centre, now.sources, &now.floors)
++                && read_back(self.gpu, &m.buffer) == bytemuck::cast_slice::<_, u8>(&now.vertices)
+         })
+     }
+ }
+@@ -330,7 +355,7 @@ fn ground_that_changes_under_the_thread_ends_as_the_newest() {
+                 notes.lock().unwrap().push((key, surface.revision, floors.revision()));
+                 mesh::build(surface, floors, key)
+             };
+-            stage.terrain.builder = Some(Builder::new(build).unwrap());
++            stage.terrain.builder = Some(Builder::new(build, Some(fill(stage.gpu))).unwrap());
+             // Another airport's runways first, so that every node is wanted again at once.
+             stage.settle();
+             assert!(stage.shows(&before));
+@@ -356,10 +381,11 @@ fn ground_that_changes_under_the_thread_ends_as_the_newest() {
+             }
+             stage.frame();
+             leave.give(1);
+-            until("finished", || stage.terrain.builder.as_ref().unwrap().0.desk().finished.len() == 1);
+-            stage.frame();
++            until("there: it shows all the same", || {
++                stage.frame();
++                stage.terrain.meshes[&held].built_at == count
++            });
+             assert_eq!(*read.lock().unwrap().last().unwrap(), (held, old.0, old.1), "{change:?}");
+-            assert_eq!(stage.terrain.meshes[&held].built_at, count, "{change:?}: it shows all the same");
+             assert!(!stage.shows(&after), "{change:?}: the change can't be seen here");
+             leave.give(usize::MAX);
+             stage.settle();
+@@ -425,13 +451,11 @@ fn a_panic_on_the_thread_leaves_the_building_to_the_frames() {
+     assert_eq!(logged("planted on the thread"), 0);
+     with_terrain(&surface, |stage| {
+         let left = AtomicU64::new(20);
+-        stage.terrain.builder = Some(
+-            Builder::new(move |surface, floors, key| {
+-                assert!(left.fetch_sub(1, Ordering::Relaxed) > 0, "planted on the thread");
+-                mesh::build(surface, floors, key)
+-            })
+-            .unwrap(),
+-        );
++        let build = move |surface: &SurfaceSnapshot, floors: &WaterFloors, key: TileKey| {
++            assert!(left.fetch_sub(1, Ordering::Relaxed) > 0, "planted on the thread");
++            mesh::build(surface, floors, key)
++        };
++        stage.terrain.builder = Some(Builder::new(build, Some(fill(stage.gpu))).unwrap());
+         stage.settle();
+         assert!(stage.terrain.builder_failed && stage.terrain.builder.is_none());
+         assert!(stage.shows(&surface) && stage.terrain.draws.len() > 30);
+@@ -456,6 +480,130 @@ fn closing_does_not_wait_for_the_thread() {
+     assert_eq!(leave.begun().len(), 1, "it goes on with nothing else");
+ }
+ 
++/// OG18: closing waits for a buffer that's being filled, but not for a node that's being built. After
++/// either, the thread has nothing of the device and nothing more goes up.
++#[test]
++fn closing_lets_go_of_the_device_first() {
++    let surface = jackson_hole();
++    with_terrain(&surface, |stage| {
++        for filling in [false, true] {
++            let (leave, fills) = (Leave::default(), Leave::default());
++            let (builds, asks, real) = (leave.clone(), fills.clone(), fill(stage.gpu));
++            let build = move |surface: &SurfaceSnapshot, floors: &WaterFloors, key: TileKey| {
++                builds.ask(key);
++                mesh::build(surface, floors, key)
++            };
++            let hold: Fill = Arc::new(move |vertices: &[Vertex]| {
++                asks.ask(nodes()[0]);
++                real(vertices)
++            });
++            let held = Arc::downgrade(&hold);
++            let builder = Builder::new(build, Some(hold)).unwrap();
++            let shared = Arc::clone(&builder.0);
++            builder.want(ground(&surface, &stage.link.floors), nodes().into_iter());
++            // The first is finished, and the second is being built or filled.
++            leave.give(1 + usize::from(filling));
++            fills.give(1);
++            let second = if filling { &fills } else { &leave };
++            until("at the second", || second.begun().len() == 2);
++            assert!(shared.desk().finished.iter().filter(|node| node.points.is_some()).count() == 1);
++
++            let wait = Duration::from_millis(200);
++            let late = fills.clone();
++            let release = std::thread::spawn(move || {
++                std::thread::sleep(wait);
++                late.give(usize::MAX);
++            });
++            let started = Instant::now();
++            drop(builder);
++            assert_eq!(started.elapsed() >= wait, filling, "{:?}", started.elapsed());
++            assert!(held.upgrade().is_none(), "the thread has the device yet");
++            release.join().unwrap();
++            leave.give(usize::MAX);
++            until("over", || Arc::strong_count(&shared) == 1);
++            assert!(shared.desk().finished.iter().all(|node| node.points.is_none()));
++            assert_eq!(fills.begun().len(), 1 + usize::from(filling), "nothing more goes up");
++        }
++    });
++}
++
++/// OG14: a frame that finds the lock taken doesn't wait, says that something is pending, and loses nothing.
++#[test]
++fn a_frame_never_waits_for_the_lock() {
++    let (surface, floors, leave) = (jackson_hole(), WaterFloors::new(), Leave::to_all());
++    let builder = leave.builder();
++    let (ground, all) = (ground(&surface, &floors), nodes());
++    let (first, then) = (&all[..5], &all[5..15]);
++    builder.want(ground.clone(), first.iter().copied());
++    until("finished", || builder.0.desk().finished.len() == 5);
++
++    let (shared, wait) = (Arc::clone(&builder.0), Duration::from_millis(300));
++    let (say, hear) = std::sync::mpsc::channel();
++    let holder = std::thread::spawn(move || {
++        let _desk = shared.desk();
++        say.send(()).unwrap();
++        std::thread::sleep(wait);
++    });
++    hear.recv().unwrap();
++    let started = Instant::now();
++    assert!(builder.take().0.is_empty());
++    assert_eq!(builder.want(ground.clone(), then.iter().copied()), 10);
++    assert_eq!(builder.want(ground.clone(), [].into_iter()), 1, "it can't tell, so it isn't settled");
++    assert!(started.elapsed() < wait / 3, "{:?}", started.elapsed());
++    holder.join().unwrap();
++
++    let mut came = Vec::new();
++    until("all there", || {
++        came.extend(builder.take().0.into_iter().map(|node| node.key));
++        let left = then.iter().copied().filter(|key| !came.contains(key)).collect::<Vec<_>>();
++        builder.want(ground.clone(), left.into_iter()) == 0
++    });
++    assert_eq!(came, all[..15]);
++}
++
++/// OG15: frames that have nothing for the thread don't wake it, and it's the thread that frees old ground.
++#[test]
++fn the_thread_is_left_asleep_and_frees_the_old_ground() {
++    let surface = jackson_hole();
++    with_terrain(&surface, |stage| {
++        stage.settle();
++        let shared = Arc::clone(&stage.terrain.builder.as_ref().unwrap().0);
++        until("asleep", || shared.desk().waiting);
++        let woken = shared.woken.load(Ordering::Relaxed);
++        for _ in 0..100 {
++            assert_eq!(stage.frame(), 0);
++        }
++        assert_eq!(shared.woken.load(Ordering::Relaxed), woken);
++        let mut bare = surface.clone();
++        bare.set_runways(&[]).unwrap();
++        bare.revision += 1;
++        stage.world.publish(bare.clone());
++        stage.frame();
++        assert_eq!(shared.woken.load(Ordering::Relaxed), woken + 1);
++        stage.settle();
++        assert!(stage.shows(&bare));
++    });
++
++    // While the thread is held at a node of the first ground, the second comes and goes.
++    let (floors, leave) = (WaterFloors::new(), Leave::default());
++    let builder = leave.builder();
++    builder.want(ground(&surface, &floors), nodes().into_iter());
++    until("under way", || leave.begun().len() == 1);
++    let second = ground(&surface, &floors);
++    let old = Arc::downgrade(&second.surface);
++    builder.want(second, nodes().into_iter());
++    builder.want(ground(&surface, &floors), [].into_iter());
++    assert!(old.upgrade().is_some(), "the frame has freed it");
++    leave.give(usize::MAX);
++    until("freed", || old.upgrade().is_none());
++
++    // And with the thread asleep.
++    until("asleep", || builder.0.desk().waiting);
++    let third = Arc::downgrade(&builder.0.desk().ground.as_ref().unwrap().surface);
++    builder.want(ground(&surface, &floors), [].into_iter());
++    until("freed", || third.upgrade().is_none());
++}
++
+ /// OG12: going back to the frames' own building takes what's under way, and nothing old goes over new.
+ #[test]
+ fn an_older_node_never_goes_over_a_newer() {
+@@ -490,6 +638,7 @@ fn an_older_node_never_goes_over_a_newer() {
+             key: held,
+             count: 0,
+             built: mesh::build(&surface, &stage.link.floors, held),
++            points: None,
+             #[cfg(debug_assertions)]
+             runways: String::new(),
+         };
+@@ -511,16 +660,14 @@ fn a_node_that_cannot_be_built_is_left_until_the_ground_changes() {
+     with_terrain(&surface, |stage| {
+         let (begun, refuses) = (Leave::to_all(), Arc::new(AtomicU64::new(1)));
+         let (asks, refused) = (begun.clone(), Arc::clone(&refuses));
+-        stage.terrain.builder = Some(
+-            Builder::new(move |surface, floors, key| {
+-                asks.ask(key);
+-                if key == bad && refused.load(Ordering::Relaxed) > 0 {
+-                    return Err(WorldError::Tile("planted"));
+-                }
+-                mesh::build(surface, floors, key)
+-            })
+-            .unwrap(),
+-        );
++        let build = move |surface: &SurfaceSnapshot, floors: &WaterFloors, key: TileKey| {
++            asks.ask(key);
++            if key == bad && refused.load(Ordering::Relaxed) > 0 {
++                return Err(WorldError::Tile("planted"));
++            }
++            mesh::build(surface, floors, key)
++        };
++        stage.terrain.builder = Some(Builder::new(build, Some(fill(stage.gpu))).unwrap());
+         let tries = |begun: &Leave| begun.begun().iter().filter(|key| **key == bad).count();
+         stage.settle();
+         for _ in 0..20 {
+@@ -544,19 +691,16 @@ fn a_node_that_cannot_be_built_is_left_until_the_ground_changes() {
+ fn what_comes_in_counts_as_used_when_it_is() {
+     let surface = jackson_hole();
+     with_terrain(&surface, |stage| {
+-        let came = |stage: &Stage| {
+-            let meshes = &stage.terrain.meshes;
+-            let desk = stage.terrain.builder.as_ref().unwrap().0.desk();
+-            desk.finished.iter().filter(|node| !meshes.contains_key(&node.key)).count()
+-        };
+         stage.frame();
+-        until("finished", || came(stage) > 0);
+         let before: BTreeSet<TileKey> = stage.terrain.meshes.keys().copied().collect();
+-        stage.terrain.frame += 1;
+-        stage.terrain.take_finished(stage.gpu);
+-        let new: Vec<TileKey> =
+-            stage.terrain.meshes.keys().copied().filter(|key| !before.contains(key)).collect();
+-        assert!(!new.is_empty() && roots().all(|root| before.contains(&root)));
++        let mut new: Vec<TileKey> = Vec::new();
++        until("something new", || {
++            stage.terrain.frame += 1;
++            stage.terrain.take_finished(stage.gpu);
++            new = stage.terrain.meshes.keys().copied().filter(|key| !before.contains(key)).collect();
++            !new.is_empty()
++        });
++        assert!(roots().all(|root| before.contains(&root)));
+         let used = stage.terrain.used.get();
+         for key in &new {
+             assert!(stage.terrain.used_mesh(*key).is_some());
+diff --git a/crates/vfs-terrain/src/lib.rs b/crates/vfs-terrain/src/lib.rs
+index 0b5ccb75..264d26e9 100644
+--- a/crates/vfs-terrain/src/lib.rs
++++ b/crates/vfs-terrain/src/lib.rs
+@@ -31,7 +31,7 @@ use vfs_render::{
+ use vfs_world::tiles::TileKey;
+ use vfs_world::{SurfaceSnapshot, WaterFloors, WorldTerrain};
+ 
+-use builder::{Builder, Finished, Ground};
++use builder::{Builder, Finished, Ground, Points};
+ use room::Room;
+ 
+ pub use imagery::ATTRIBUTION;
+@@ -535,6 +535,7 @@ impl Terrain {
+                 key,
+                 count,
+                 built,
++                points: None,
+                 #[cfg(debug_assertions)]
+                 runways,
+             },
+@@ -544,7 +545,7 @@ impl Terrain {
+ 
+     /// Puts a node in as last used in frame `used`, unless there's one from newer ground.
+     fn put_in(&mut self, gpu: &Gpu, node: Finished, used: u64) {
+-        let Finished { key, count, built, .. } = node;
++        let Finished { key, count, built, points, .. } = node;
+         let built = match built {
+             Ok(built) => built,
+             Err(error) => {
+@@ -558,13 +559,9 @@ impl Terrain {
+         if self.meshes.get(&key).is_some_and(|mesh| mesh.built_at > count) {
+             return;
+         }
+-        let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+-            label: Some("terrain node"),
+-            size: (built.vertices.len() * size_of::<mesh::Vertex>()) as u64,
+-            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+-            mapped_at_creation: false,
+-        });
+-        gpu.queue.write_buffer(&buffer, 0, bytemuck::cast_slice(&built.vertices));
++        let points = points.or_else(|| Points::fill(&gpu.device, &gpu.queue, &built.vertices));
++        let Some(Points { buffer, view }) = points else { return };
++        drop(view);
+         self.meshes.insert(
+             key,
+             Mesh {
+@@ -593,7 +590,9 @@ impl Terrain {
+     fn take_finished(&mut self, gpu: &Gpu) {
+         let in_background = self.link.in_background.load(Ordering::Relaxed);
+         if in_background && self.builder.is_none() && !self.builder_failed {
+-            match Builder::new(mesh::build) {
++            let (device, queue) = (gpu.device.clone(), gpu.queue.clone());
++            let fill = move |vertices: &[mesh::Vertex]| Points::fill(&device, &queue, vertices);
++            match Builder::new(mesh::build, Some(Arc::new(fill))) {
+                 Ok(builder) => self.builder = Some(builder),
+                 Err(error) => {
+                     log::error!("the ground's thread didn't start, so the frames build: {error}");
+diff --git a/crates/vfs-world/src/water_floors.rs b/crates/vfs-world/src/water_floors.rs
+index a2465b9d..16fa3878 100644
+--- a/crates/vfs-world/src/water_floors.rs
++++ b/crates/vfs-world/src/water_floors.rs
+@@ -222,7 +222,7 @@ mod tests {
+         std::thread::scope(|scope| {
+             // Each change raises the revision by one: with water it's odd, without it even.
+             let writer = scope.spawn(|| {
+-                for _ in 0..20_000 {
++                for _ in 0..150_000 {
+                     floors.set(key(), water());
+                     floors.set(key(), Vec::new());
+                 }
+-- 
+2.43.0
+

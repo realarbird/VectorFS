@@ -1,0 +1,30 @@
+plant-og.py on revision 1 (c85bbce4's code), 2 January 2027
+1 put in with the count of the frame that takes it | caught by an_older_node_never_goes_over_a_newer, ground_that_changes_under_the_thread_ends_as_the_newest, ground_that_never_rests_still_shows
+2 dropped when the ground has changed | caught by ground_that_changes_under_the_thread_ends_as_the_newest, ground_that_never_rests_still_shows
+3a what's under way isn't pending | caught by a_frame_never_waits_for_the_lock, a_node_is_built_once_until_it_is_taken
+3b what's finished isn't pending | caught by a_node_is_built_once_until_it_is_taken, the_thread_s_nodes_are_the_frame_s, the_thread_stops_until_its_nodes_are_taken
+4a what's under way is asked for again | caught by a_frame_never_waits_for_the_lock, a_node_is_built_once_until_it_is_taken, the_thread_s_nodes_are_the_frame_s
+4b what's finished is asked for again | caught by a_node_is_built_once_until_it_is_taken, a_node_that_cannot_be_built_is_left_until_the_ground_changes, the_thread_s_nodes_are_the_frame_s
+5 the list is added to | caught by a_frame_never_waits_for_the_lock, a_node_that_cannot_be_built_is_left_until_the_ground_changes, ground_that_changes_under_the_thread_ends_as_the_newest, ground_that_never_rests_still_shows, the_same_ground_shows_whoever_builds_it, the_thread_is_left_asleep_and_frees_the_old_ground, the_thread_s_nodes_are_the_frame_s, the_thread_stops_until_its_nodes_are_taken
+6a the thread reads the floors themselves | caught by ground_that_changes_under_the_thread_ends_as_the_newest
+6b the revision is read after the copy's lock | caught by a_copy_and_its_revision_belong_together (3 runs of 4 with the 20,000 rounds it had, so it has 150,000 now: 40 of 40)
+7 nothing is built after a panic | caught by a_panic_on_the_thread_leaves_the_building_to_the_frames
+8 last used in this frame | caught by what_comes_in_counts_as_used_when_it_is
+9 the thread doesn't stop | caught by the_thread_stops_until_its_nodes_are_taken
+10 an older goes over a newer | caught by an_older_node_never_goes_over_a_newer
+11 a refused one is asked for again | caught by a_node_that_cannot_be_built_is_left_until_the_ground_changes
+12 a quit waits for the thread | caught by closing_does_not_wait_for_the_thread, closing_lets_go_of_the_device_first
+13 going back doesn't wait | caught by an_older_node_never_goes_over_a_newer
+14 the frame waits at the lock | caught by a_frame_never_waits_for_the_lock
+15 a taken lock counts as nothing pending | caught by a_frame_never_waits_for_the_lock
+15b as what's in the list | caught by a_frame_never_waits_for_the_lock
+16 woken in every frame | caught by the_thread_is_left_asleep_and_frees_the_old_ground
+17a never woken when there's room again | caught by the_thread_stops_until_its_nodes_are_taken
+17b nor by the new list | caught by a_frame_never_waits_for_the_lock, a_node_that_cannot_be_built_is_left_until_the_ground_changes, a_panic_on_the_thread_leaves_the_building_to_the_frames, an_older_node_never_goes_over_a_newer, ground_that_changes_under_the_thread_ends_as_the_newest, the_same_ground_shows_whoever_builds_it, what_comes_in_counts_as_used_when_it_is
+18 the frame frees the old ground | caught by the_thread_is_left_asleep_and_frees_the_old_ground
+18b nobody is woken to free it | caught by the_thread_is_left_asleep_and_frees_the_old_ground
+19 filled with other points | caught by a_node_that_cannot_be_built_is_left_until_the_ground_changes, a_panic_on_the_thread_leaves_the_building_to_the_frames, ground_that_changes_under_the_thread_ends_as_the_newest, ground_that_never_rests_still_shows, the_same_ground_shows_whoever_builds_it, the_thread_is_left_asleep_and_frees_the_old_ground
+20 handed over by the thread | caught by a_node_that_cannot_be_built_is_left_until_the_ground_changes, closing_lets_go_of_the_device_first, ground_that_changes_under_the_thread_ends_as_the_newest, ground_that_never_rests_still_shows, the_same_ground_shows_whoever_builds_it, the_thread_is_left_asleep_and_frees_the_old_ground, what_comes_in_counts_as_used_when_it_is
+21 closing doesn't wait for a buffer | caught by closing_lets_go_of_the_device_first
+22 the finished ones are kept after closing | caught by closing_lets_go_of_the_device_first
+23 the device is kept after closing | caught by closing_lets_go_of_the_device_first
