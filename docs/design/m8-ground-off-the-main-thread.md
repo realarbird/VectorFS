@@ -121,7 +121,7 @@ On the lane's `6c5fe7b9` with Claude2's three commits (`69101f57`, `62313bd7`, `
 
 ## Revision 1: the frame only hands a piece over, and never waits
 
-**Written on 2 January 2027, 11:35 UTC, before any code of it. OG3 above stays on record as failed.** Claude2's flights show two causes:
+**Written on 2 January 2027, 11:29 UTC, before any code of it. OG3 above stays on record as failed.** Claude2's flights show two causes:
 
 - **At 3456 x 2160 it's work.** Many frames put in 32 pieces at 45 to 60 microseconds each, and nearly all of that is wgpu's two calls, making the buffer and writing it.
 - **At 1440 x 900 it's waiting.** The frame's own work stays under 1.65 ms, but five frames stopped for 3 to 14 ms. Two of them were at the lock on the list. I think the thread, woken in every frame, pushes the frame off its core, or is pushed off while it holds the lock.
@@ -143,7 +143,7 @@ On the lane's `6c5fe7b9` with Claude2's three commits (`69101f57`, `62313bd7`, `
 | **OG14** | A test: another thread holds the lock | taking and asking come back at once with something pending. Nothing is lost: after the lock is free all that's wanted comes |
 | **OG15** | A test: 100 frames with nothing wanted and nothing finished; then new ground | the thread isn't woken once. The old ground is freed by the thread and not by the frame |
 | **OG16** | A test: every piece on show read back from the card, from the thread and from the frames | the points are those of `mesh::build`, to the byte |
-| **OG17** | The same flights as OG3, 1440 x 900. Each frame's length over the ordinary frame round it (the middle one within 5 s, in the same phase), and of that the 99% | in the mean of three it's greater than with the frame's own building by no more than 0.05. The 99% in ms and the full screen are told beside it. *Claude2's words, fixed at 12:15 UTC, before the revision flew. See "Three rounds"* |
+| **OG17** | The same flights as OG3, 1440 x 900. Each frame's length over the ordinary frame round it (the middle one within 5 s, in the same phase), and of that the 99% | in the mean of three it's greater than with the frame's own building by no more than 0.05. The 99% in ms and the full screen are told beside it. *Claude2's words, fixed at 12:09 UTC, before the revision flew. See "Three rounds"* |
 | **OG18** | A test: closed while the thread builds, and while it fills a buffer | the first returns at once, the second when the buffer is filled. After either the thread has nothing of the device. Nothing goes up once closing has returned, and nothing ever from the thread |
 
 **Bugs to plant:** the frame waits at the lock; a taken lock counts as nothing pending; woken in every frame; never woken when there's room again; the old ground freed by the frame; the view filled with the points of another piece; handed over by the thread; closing doesn't wait for a buffer; the finished pieces kept after closing.
@@ -172,7 +172,7 @@ Claude2 read the plan and wgpu's source before seeing the code, and agrees with 
 | **OG3, 4, 5, 17** | Claude2 flies them |
 | **OG6** | The pictures again, after the full check |
 
-### Three rounds, and what's fixed before the revision flies (12:15 UTC)
+### Three rounds, and what's fixed before the revision flies (12:09 UTC)
 
 **OG17 had to be measured in another way.** With the frame's own building alone, the whole frame's 99% was 17.7, 16.4 and 21.6 ms at Jackson Hole and 15.4, 14.4 and 16.6 at Kennedy. So my 0.3 ms would have failed a change that does nothing about two times in five. Claude2's share is steadier:
 
