@@ -177,7 +177,15 @@ const NO_LIFT: f64 = -3.46 * DEG;
 const NO_LIFT_FLAPS: f64 = 8.25 * DEG;
 /// With its throttle at this SPD has nothing more to give.
 const FULL_THROTTLE: f64 = 1.0;
-/// Then the pitch comes down by as much as the wing is past its limit, and by as much again over this
+/// For each radian that the wing is past its limit it adds this much of the throttle's travel, 0.2 a degree, so
+/// that it has nothing more to give soon. Stronger, gusts alone open the throttle to its stop
+/// (docs/design/m8-autopilot-earlier-guard.md).
+const ADDED: f64 = 0.2 / DEG;
+/// How long the angle past the limit is smoothed over for that, seconds.
+const PAST_FOLLOWS_S: f64 = 1.0;
+/// The most of it that's taken back a second.
+const TAKEN_BACK: f64 = 0.1;
+/// With none to give, the pitch comes down by as much as the wing is past its limit, and by as much again over this
 /// long, seconds.
 const CEILING_FOLLOWS_S: f64 = 4.0;
 /// With power in hand again it may go up by this much a second or more, radians.
@@ -244,8 +252,39 @@ impl Ceiling {
         clamp(most, LOWEST_PITCH, HIGHEST_PITCH)
     }
 }
+/// The throttle that [`Law::SlowestSpeed`] adds to what holds the airspeed, while the wing is past its limit: all
+/// there is while the [`Ceiling`] holds the nose down, or the two would take turns.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Added {
+    /// How far the wing is past its limit, smoothed, radians.
+    past: f64,
+    throttle: f64,
+}
+impl Added {
+    /// The throttle for this tick of `dt` seconds, where holding the airspeed takes `throttle` and there's `full`
+    /// of it. `holds` says that the ceiling does.
+    pub(crate) fn onto(&mut self, throttle: f64, full: f64, past: f64, holds: bool, dt: f64) -> f64 {
+        #[cfg(not(test))]
+        let strength = ADDED;
+        #[cfg(test)]
+        let strength = ADDED_OVER.get().unwrap_or(ADDED);
+        #[cfg(test)]
+        if strength == 0.0 {
+            return throttle;
+        }
+        self.past = max(0.0, self.past + (past - self.past) * min(1.0, dt / PAST_FOLLOWS_S));
+        let room = full - throttle;
+        let asked = if holds { room } else { self.past * strength };
+        let added = max(asked, self.throttle - TAKEN_BACK * dt);
+        self.throttle = clamp(added, 0.0, room);
+        // All of it to the last bit, as the ceiling goes by the stop.
+        if added >= room { full } else { throttle + self.throttle }
+    }
+}
 #[cfg(test)]
 thread_local! {
+    /// Test-only: how much a radian adds in place of [`ADDED`]. With 0 it's the law without [`Added`].
+    pub(crate) static ADDED_OVER: std::cell::Cell<Option<f64>> = const { std::cell::Cell::new(None) };
     /// Test-only: the most throttle there is in place of all of it, to fly with no power left.
     pub(crate) static MOST_THROTTLE: std::cell::Cell<Option<f64>> = const { std::cell::Cell::new(None) };
     /// Test-only: the pitch that the last tick asked for, how far the wing was past the third law's limit in
@@ -265,6 +304,7 @@ pub struct Autopilot {
     alpha: f64,
     /// While [`Law::SlowestSpeed`] holds the airspeed.
     slowest: Slowest,
+    added: Added,
     /// While it holds an altitude, a climb or a slope.
     ceiling: Ceiling,
     /// How far the heading's gain has gone to [`CALM_HEADING_GAIN`], from 0 to 1.
@@ -281,6 +321,7 @@ impl Default for Autopilot {
             reference: None,
             alpha: 0.0,
             slowest: Slowest::default(),
+            added: Added::default(),
             ceiling: Ceiling::default(),
             calm: 0.0,
         }
@@ -294,6 +335,11 @@ impl Autopilot {
     #[cfg(test)]
     pub(crate) fn calm(&self) -> f64 {
         self.calm
+    }
+    /// Test-only: the throttle added for the wing past its limit, and whether the ceiling holds the nose down.
+    #[cfg(test)]
+    pub(crate) fn guard(&self) -> (f64, bool) {
+        (self.added.throttle, self.ceiling.0.is_some())
     }
     /// The law it flies by, which a reset leaves as it is.
     pub fn law(&self) -> Law {
@@ -309,6 +355,7 @@ impl Autopilot {
         self.active = false;
         self.reference = None;
         self.slowest = Slowest::default();
+        self.added = Added::default();
         self.ceiling = Ceiling::default();
         self.calm = 0.0;
     }
@@ -363,6 +410,7 @@ impl Autopilot {
             self.pitch.reset();
             self.speed.reset();
             self.slowest = Slowest::default();
+            self.added = Added::default();
             self.ceiling = Ceiling::default();
             self.calm = 0.0;
             self.active = true;
@@ -409,6 +457,7 @@ impl Autopilot {
             self.slowest.aimed(command.airspeed, s, dt)
         } else {
             self.slowest = Slowest::default();
+            self.added = Added::default();
             command.airspeed
         };
         let full = FULL_THROTTLE;
@@ -417,6 +466,10 @@ impl Autopilot {
         if command.throttle_hold {
             let throttle = self.speed.update_with_feed_forward(airspeed - s.ias, dt, reference.throttle);
             output.throttle = min(throttle, full);
+            if newest {
+                let holds = self.ceiling.0.is_some();
+                output.throttle = self.added.onto(output.throttle, full, past(s), holds, dt);
+            }
         }
         let slope = followed.and_then(|followed| followed.climb);
         let vertical = command.vertical_mode != VerticalMode::Off || slope.is_some();
@@ -679,8 +732,20 @@ mod tests {
         let mut off = third.clone();
         fly(&mut off, &AutopilotCommand { enabled: false, ..command }, &slow, DT);
         assert!(third.calm == 1.0 && off.calm == 0.0);
-        let held = AutopilotCommand { throttle_hold: true, ..command };
-        assert_eq!(fly(&mut start(Law::SlowestSpeed), &held, &slow, 3.0).1, 0.0);
+        let held = AutopilotCommand { throttle_hold: true, airspeed: slow.ias, ..command };
+        let fly_from = |throttle: f64| {
+            let mut ap = start(Law::SlowestSpeed);
+            let input = Controls { throttle, ..Default::default() };
+            let ticks = (3.0 / DT).round() as usize;
+            let most = (0..ticks)
+                .map(|_| ap.update(&mut { held }, &input, &slow, DT).unwrap().throttle)
+                .fold(0.0, f64::max);
+            (most, ap.calm)
+        };
+        let (most, calm) = fly_from(0.3);
+        assert!(most > 0.5 && most < 1.0 && calm == 0.0, "{most} {calm}");
+        let (most, calm) = fly_from(0.9);
+        assert!(most == 1.0 && calm > 0.5, "{most} {calm}");
     }
 
     /// Straight and level at 36 m/s and 5° of angle of attack, by a snapshot of a flight.
@@ -744,6 +809,33 @@ mod tests {
             out_of_power(&SensorFrame { ias: ias * KNOT, alpha: 3.0 * DEG, flaps: 1.0, ..s }, throttle)
         };
         assert!(out(57.0, 1.0) && out(60.5, 1.0) && !out(65.0, 1.0) && !out(57.0, 0.99));
+    }
+
+    #[test]
+    fn throttle_is_added_for_the_wing_past_its_limit_and_all_of_it_while_the_ceiling_holds() {
+        let fly = |added: &mut Added, throttle: f64, past: f64, holds: bool, seconds: f64| {
+            let ticks = (seconds / DT).round() as usize;
+            (0..ticks).map(|_| added.onto(throttle, 1.0, past * DEG, holds, DT)).last().unwrap()
+        };
+        // Inside its limit it's SPD's own to the bit, with none left too.
+        for throttle in [0.0, 0.123_456_789, 1.0] {
+            assert_eq!(fly(&mut Added::default(), throttle, -1.0, false, 3.0).to_bits(), throttle.to_bits());
+        }
+        // 2 degrees past it's 0.4 more, over a second.
+        let mut added = Added::default();
+        assert!((fly(&mut added, 0.3, 2.0, false, 1.0) - (0.3 + 0.4 * 0.632)).abs() < 0.002);
+        assert!((fly(&mut added, 0.3, 2.0, false, 9.0) - 0.7).abs() < 0.001);
+        // Back inside it's taken back by a tenth a second, and none of it stays.
+        assert!((fly(&mut added, 0.3, -5.0, false, 1.0) - 0.6).abs() < 0.002);
+        assert!((fly(&mut added, 0.3, -5.0, false, 2.0) - 0.4).abs() < 0.002);
+        assert_eq!(fly(&mut added, 0.3, -5.0, false, 2.0), 0.3);
+        // While the ceiling holds it's all there is, to the last bit, and afterwards it goes as slowly.
+        assert_eq!(fly(&mut added, 0.3, 0.0, true, DT), 1.0);
+        assert_eq!(fly(&mut added, 0.123_456_789, 0.0, true, 3.0), 1.0);
+        assert!((fly(&mut added, 0.3, -5.0, false, 1.0) - 0.9).abs() < 0.002);
+        // What's added is never more than there's room for, so it starts back from the stop.
+        fly(&mut added, 0.9, 9.0, false, 5.0);
+        assert!((fly(&mut added, 0.9, -20.0, false, DT) - 1.0).abs() < 0.002);
     }
 
     #[test]
@@ -837,6 +929,46 @@ mod tests {
             let inside = SensorFrame { ias: 33.0, alpha: 8.5 * DEG, ..slow };
             assert!(!fly(Law::SlowestSpeed, &inside, throttle).1);
         }
+    }
+
+    /// The throttle added is the third law's with the airspeed held, and starts over with it.
+    #[test]
+    fn the_throttle_added_is_forgotten_with_the_airspeed_let_go() {
+        let slow = SensorFrame { ias: 57.0 * KNOT, alpha: 3.0 * DEG, flaps: 1.0, ..reading() };
+        let held =
+            AutopilotCommand { enabled: true, throttle_hold: true, airspeed: slow.ias, ..Default::default() };
+        let input = Controls { throttle: 0.3, ..Default::default() };
+        let fly = |ap: &mut Autopilot, command: AutopilotCommand, s: &SensorFrame, seconds: f64| {
+            let ticks = (seconds / DT).round() as usize;
+            let fly = |_| ap.update(&mut { command }, &input, s, DT).unwrap().throttle;
+            (0..ticks).map(fly).last().unwrap()
+        };
+        let mut ap = Autopilot::new();
+        ap.set_law(Law::SlowestSpeed);
+        fly(&mut ap, held, &slow, 3.0);
+        assert!(ap.added.past > DEG && ap.added.throttle > 0.2);
+        for off in
+            [AutopilotCommand { throttle_hold: false, ..held }, AutopilotCommand { enabled: false, ..held }]
+        {
+            let mut ap = ap.clone();
+            fly(&mut ap, off, &slow, DT);
+            assert!(ap.added.past == 0.0 && ap.added.throttle == 0.0);
+            // And held again it adds as from the start, to the bit.
+            let mut fresh = Autopilot::new();
+            fresh.set_law(Law::SlowestSpeed);
+            let [again, first] = [&mut ap, &mut fresh].map(|ap| {
+                fly(ap, held, &slow, 1.0);
+                [ap.added.past, ap.added.throttle].map(f64::to_bits)
+            });
+            assert_eq!(again, first);
+        }
+        // With the airspeed not held the throttle is the pilot's, however far past its limit the wing is.
+        let by_hand = AutopilotCommand { throttle_hold: false, ..held };
+        assert_eq!(fly(&mut ap, by_hand, &slow, 3.0), 0.3);
+        // The second law adds none.
+        ap.set_law(Law::FollowedAngle);
+        fly(&mut ap, held, &slow, 3.0);
+        assert!(ap.added.past == 0.0 && ap.added.throttle == 0.0);
     }
 
     /// Switched off and on, or with SPD off for a moment, it starts over from what it reads then.

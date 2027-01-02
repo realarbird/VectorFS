@@ -1,7 +1,9 @@
 //! SPD at slow speed on the autopilot's third law, by the gates of
 //! docs/design/m8-autopilot-slow-speed-hold.md. The sign's gate is the app's.
 use super::*;
-use crate::autopilot::{MOST_THROTTLE, Slowest, past};
+use crate::autopilot::{ADDED_OVER, MOST_THROTTLE, Slowest, past};
+
+mod earlier_guard;
 
 const LIGHT: f64 = 1.0 / 3.0;
 const SEEDS: [u32; 4] = [172, 114_650, 3_123_124_719, 3_190_065_193];
@@ -260,6 +262,13 @@ fn gate_1_it_holds_60_kt_in_light_turbulence_for_ten_minutes() {
     all(&from_trim(Trainer), not_low);
 }
 
+/// Full flaps going out at 65 kt take the airplane under 60 kt for a moment, where the third law adds throttle. So
+/// these are judged from where they've settled, and until then it adds none. What that minute is like with it is
+/// `eg9b` (docs/design/m8-autopilot-earlier-guard.md, "EG9 as first written").
+fn as_it_settles(settling: bool) {
+    ADDED_OVER.set(settling.then_some(0.0));
+}
+
 /// How a flight's states on the second law and the third go together.
 struct Together {
     /// The first tick after which they differ, and after which the second's airplane is under 60 kt or its
@@ -275,6 +284,7 @@ fn together(case: &Case) -> Together {
     let below = |s: &SensorFrame| s.ias < 60.0 * KNOT || s.alpha > 10.0 * DEG;
     for tick in 0..case.ticks() {
         let second = f64::from(tick) * TICK - case.settles();
+        as_it_settles(second < 0.0);
         e.iter_mut().for_each(|e| case.ask(e, second));
         // What the laws read on the first tick of the flight itself. What it was while settling is over.
         if second.abs() < TICK / 2.0 {
@@ -292,6 +302,7 @@ fn together(case: &Case) -> Together {
             out.leaves = Some(second);
         }
     }
+    as_it_settles(false);
     if out.parts.is_none() {
         assert_eq!(text(&e[0]), text(&e[1]));
     }
@@ -366,25 +377,30 @@ fn gate_2_it_flies_as_the_second_law_did_until_under_60_kt_or_over_10_degrees() 
     both(&near_the_floor(), true);
 }
 
-/// An approach at `kt` with full flaps on both laws, from 5 NM out on the course and under the slope, to
-/// where it lets go: whether they're the same, and the slowest it is. The minute before that it settles
-/// with the flaps out in still air, as every flight here with flaps does.
-fn approach(load: f64, kt: f64, seed: u32) -> (Option<f64>, f64, f64) {
+/// An approach at `kt` with full flaps on `law`, from 5 NM out on the course and under the slope, a minute before
+/// it gets there.
+fn approaching(load: f64, kt: f64, seed: u32, law: Law) -> SimulationEngine {
     let ils = &TWENTY[0];
     let height = 5.0 * NM * (ils.angle * DEG).tan() - 60.0;
     let out = 5.0 * NM + 60.0 * kt * KNOT;
-    let mut e = [Law::FollowedAngle, Law::SlowestSpeed].map(|law| {
-        let start = (ils.slope.1 + height, ils.course, kt);
-        let air = (Weather::default(), seed);
-        let mut e = flying_loaded(Trainer, load, (ils.place(out, 0.0), ils.slope.1), start, air);
-        e.set_autopilot_law(law).unwrap();
-        e.controls.flaps = 1.0;
-        follow(&mut e, ils.guide(false));
-        e
-    });
+    let start = (ils.slope.1 + height, ils.course, kt);
+    let air = (Weather::default(), seed);
+    let mut e = flying_loaded(Trainer, load, (ils.place(out, 0.0), ils.slope.1), start, air);
+    e.set_autopilot_law(law).unwrap();
+    e.controls.flaps = 1.0;
+    follow(&mut e, ils.guide(false));
+    e
+}
+
+/// That approach on both laws to where it lets go: whether they're the same, and the slowest it is. The minute
+/// before it's judged it settles with the flaps out in still air, as every flight here with flaps does.
+fn approach(load: f64, kt: f64, seed: u32) -> (Option<f64>, f64, f64) {
+    let ils = &TWENTY[0];
+    let mut e = [Law::FollowedAngle, Law::SlowestSpeed].map(|law| approaching(load, kt, seed, law));
     let mut slowest = f64::MAX;
     for tick in 0..(LONGEST_WAIT_S / TICK) as u32 {
         let settled = f64::from(tick) * TICK >= 60.0;
+        as_it_settles(!settled);
         if settled {
             e.iter_mut().for_each(|e| e.environment.weather.turbulence = LIGHT);
         }

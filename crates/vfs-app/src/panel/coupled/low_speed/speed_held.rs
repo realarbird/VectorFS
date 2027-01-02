@@ -300,3 +300,80 @@ fn an_approach_with_too_little_power_says_that_it_s_below_the_slope() {
     assert_eq!(said, ["on the course and the slope", "on the course, below the slope", "off"]);
     assert!(f.e.ap.enabled);
 }
+
+/// Of the earlier guard's EG6 (docs/design/m8-autopilot-earlier-guard.md): slowed to 60 kt with the flaps out and
+/// all its power, it's hardly ever lit, and goes out again.
+fn slowed_to_60(from: f64, payload: f64, flaps: f64) -> impl Iterator<Item = Case> {
+    [0.0, LIGHT]
+        .into_iter()
+        .flat_map(move |air| each_seed(Case { payload, flaps, from, to: 60.0, air, seconds: 180.0, ..CASE }))
+}
+
+#[test]
+fn eg6_with_all_its_power_60_kt_doesn_t_light_it() {
+    let light = slowed_to_60(65.0, FULL, STOPS[1]).last().unwrap();
+    all(&[Case { seconds: 60.0, ..light }], |signs| signs.changes == 0);
+}
+
+#[test]
+#[ignore = "slow, 60 flights; must pass before a change to the third law lands"]
+fn eg6_with_all_its_power_60_kt_lights_it_in_at_most_three_of_sixty() {
+    let mut cases = vec![];
+    for from in [75.0, 65.0] {
+        for payload in [FULL, LIGHTER] {
+            cases.extend(STOPS[1..].iter().flat_map(|flaps| slowed_to_60(from, payload, *flaps)));
+        }
+    }
+    assert_eq!(cases.len(), 60);
+    let signs = in_order(cases.len(), |i| fly(&cases[i]));
+    for (case, signs) in cases.iter().zip(&signs) {
+        println!("{case:?}: {signs:?}");
+    }
+    let lit = signs.iter().filter(|signs| signs.lit.is_some()).count();
+    println!("lit in {lit} of 60");
+    assert!(lit <= 3 && signs.iter().all(|signs| !signs.ends));
+}
+
+/// No gate: eight approaches on APR at 65 kt with full flaps, where the engine keeps too little of its power from
+/// 1,000 ft over the runway.
+#[test]
+#[ignore = "a measurement, 8 flights"]
+fn told_an_approach_whose_engine_weakens_at_1_000_ft() {
+    let aid = twenty()[0];
+    let ground = aid.slope.as_ref().unwrap().0.elevation;
+    let flown = in_order(8, |i| {
+        let air = Weather { turbulence: LIGHT, ..Weather::default() };
+        let mut f = to_land(Model::Systems, aid, (5.0 * NM, 0.0), (1_500.0 * FOOT, 0.0, 65.0), air);
+        f.panel.law = Law::NEWEST;
+        f.e.environment.turbulence_seed = SEEDS[i % 4];
+        f.e.aircraft.payload_mass = if i < 4 { FULL } else { LIGHTER };
+        f.e.controls.flaps = 1.0;
+        f.press(Mode::Approach);
+        let whole = f.e.aircraft.power;
+        let height = |f: &Flown| (f.shown.sensors.msl - ground) / FOOT;
+        let (mut weak, mut signs, mut said) = (None, vec![], String::new());
+        let mut slowest = f64::MAX;
+        for frame in 0..frames(8.0) {
+            f.frame();
+            let second = frame as f64 * 2.0 * PHYSICS_DT;
+            if weak.is_none() && height(&f) < 1_000.0 {
+                weak = Some(second);
+                f.e.aircraft.power = whole * TOO_LITTLE[3];
+            }
+            let Some(weak) = weak else { continue };
+            if !f.e.ap.enabled || height(&f) < 50.0 {
+                let how = if f.e.ap.enabled { "still on near the ground" } else { "it let go" };
+                signs.push(format!("{how} {:.0} s after, at {:.0} ft", second - weak, height(&f)));
+                break;
+            }
+            slowest = slowest.min(f.shown.sensors.ias / KNOT);
+            let now = format!("{}, LOW SPD {}", f.panel.courses.says(Mode::Approach, &f.e.ap), lit(&f));
+            if now != said {
+                signs.push(format!("{now} {:.1} s after, at {:.0} ft", second - weak, height(&f)));
+                said = now;
+            }
+        }
+        format!("{i}: {slowest:.1} kt at the slowest; {}", signs.join("; "))
+    });
+    flown.iter().for_each(|row| println!("{row}"));
+}
