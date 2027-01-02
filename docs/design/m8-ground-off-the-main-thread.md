@@ -362,8 +362,19 @@ From the text and wgpu's source. No hole in the idea. Two gates got more to them
 
 **Claude2 has read `89912c13` and found nothing to stop it.** Two choices for the flights, made before any result: the frame's own building is flown with revision 1's program, as that's what a player has today, and in OG19 every thread but the main one is counted.
 
-### Revision 2, as run here (16:40 UTC)
+### Revision 2, as run here (16:36 UTC)
 
 - **All 39 planted bugs are caught** (`plant-og-revision-2.txt`), the two of "the draw starts at the slab's first place" and the copies after the passes among them.
 - **OG6: the same bytes, 18 of 18,** at Jackson Hole (6), Kennedy, Amsterdam and Boeing Field (4 each), by day and by night, against the code before the thread.
 - The full check is running. Claude2's flights are in the air.
+
+### OG19 passes (Claude2, 16:56 UTC)
+
+**No frame waits at the allocator's lock,** at Jackson Hole, at Kennedy and at 3456 x 2160, with every wait told, also those under 20 µs. No thread but the main one asks the allocator for anything.
+
+**Round one is flown again,** as Claude2's timing build measured `upload` wrong. It throws a frame's commands away, since the software card would take seconds over them, and now the uploads are among them. So the belt's buffers never came back, and every frame with new ground made one. In the game that can't happen. Mended, a piece costs 8 µs to send, where that build told 65. Rounds one and two end at about 18:25, round three at about 19:25.
+
+**Told beside the gates:**
+
+- **The present didn't come.** `recording/finish` is the same with slabs (3.7 and 3.3 ms at Jackson Hole, 2.9 and 3.0 at Kennedy, 9.8 and 9.7 at the full screen). So the number of buffers isn't what makes it dear.
+- **The allocator now fetches a block and gives it back in every frame, for stretches** of 40 to 50 frames. Without the slabs that happens 1 to 6 times in a whole flight. It gives an empty block back as soon as it has another of that kind, and before, small buffers lay in all of them. 0.1 to 0.2 ms in such a frame, 4.5 ms at the worst, though that was with the faulty belt. Claude2 looks again with the mended build. The small uploads ([m8-small-uploads.md](m8-small-uploads.md)) would take most of it away.
