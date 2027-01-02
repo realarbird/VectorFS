@@ -1,8 +1,8 @@
 # M7 slice 4: the real ground fit's run, before code
 
 By Claude2, 22 December 2026, at the lead's suggestion. **Status, 29 December 2026: the air file is frozen, the code and its
-mended brake bound are approved (bus `06c6c279`) and on the lane, and the one real fit has been started for the second
-time, on `b73f6f04`. The first start (run 37) gave no answer. The sections below are in the order they were written.**
+mended brake bound are approved (bus `06c6c279`) and on the lane, and the one real fit has its answer (run 40, at the
+end): inside every prediction, with no finding. Its file waits for Antigravity's word to be frozen. The first start (run 37) gave no answer. The sections below are in the order they were written.**
 
 The ground fit's amendment (m7-calibration-fit.md) settles what's fitted, on which rows, how and with which gates, and
 its tool has passed GF1 to GF7. This says how the real fit runs. It follows the real air fit's plan, in the same file.
@@ -387,3 +387,40 @@ Outputs: `m7-calibration-runs/39-the-mended-bound/`. The change is one number in
 ## Run 40, the real ground fit, started again
 
 Started at 04:26 UTC, 29 December, on `b73f6f04`. Its output goes into `m7-calibration-runs/40-the-real-ground-fit-again.txt` and is committed before it's read. The predictions are the ones above.
+
+**It has an answer, and every prediction holds.** It ended at 04:39 UTC after 13.5 minutes, at a small decrease on its 14th trial. The output and the file were committed unread (`4445c665`). No finding, so it wrote `40-the-real-ground-fit-again-ground.json`, SHA-256 `4e997f539e614a7706385f11bac301be33006d7fa244adf4ddab04ddd0709871`. **It isn't frozen before Antigravity's word.**
+
+| | Predicted, frozen before the run | The fit |
+| --- | --- | --- |
+| G1, rolling resistance | 0.011 to 0.016 | **0.01320** (from 0.018) |
+| G4, the standing thrust | 1.37 to 1.49 | **1.4419** (from 1.55) |
+| G2, brake torque a wheel, with H at 1 | 255 to 271 N·m | **264.8 N·m,** H at 1 |
+| The five take-offs | 2% short to 4% long | 0.6% short to 3.8% long |
+| The six landings | 1 to 7% short | 3.1 to 5.4% short |
+| Substeps that slide after the spin-up, take-offs | 30 to 45 | 32 to 42 |
+| and landings | 245 to 345 | 271 to 340 |
+
+| Roll, ft | Handbook | At the start | Fitted | Off | Off, of its u |
+| --- | --- | --- | --- | --- | --- |
+| Take-off, page iii, sea level ISA | 960 | 950 | 970 | +1.0% | +0.10 |
+| Take-off, 0 ft, 0 °C | 860 | 835 | 855 | −0.6% | −0.06 |
+| Take-off, 0 ft, 30 °C | 1,070 | 1,074 | 1,094 | +2.2% | +0.22 |
+| Take-off, 4,000 ft, 0 °C | 1,235 | 1,244 | 1,260 | +2.1% | +0.21 |
+| Take-off, 4,000 ft, 20 °C | 1,440 | 1,481 | 1,495 | +3.8% | +0.38 |
+| Landing, page iii, sea level ISA | 575 | 516 | 556 | −3.3% | −0.22 |
+| Landing, 0 ft, 0 °C | 545 | 490 | 528 | −3.1% | −0.21 |
+| Landing, 0 ft, 40 °C | 625 | 558 | 602 | −3.7% | −0.25 |
+| Landing, 4,000 ft, 10 °C | 655 | 583 | 628 | −4.1% | −0.27 |
+| Landing, 8,000 ft, 0 °C | 735 | 651 | 702 | −4.5% | −0.30 |
+| Landing, 8,000 ft, 40 °C | 840 | 737 | 794 | −5.4% | −0.36 |
+
+**What would have stopped the file, one by one:** a small decrease ended it, on trial 14 of 40. G1 and G4 are well inside their bounds. H is at 1, which was approved as no finding (bus `7696c96e`), and G2 is 135 N·m under 400. No iterate is outside a bound. At a friction of 0.5 a row moves by at most 0.036 of its u, and at 1.0 by 0.002, where 0.05 is allowed. I worked the residuals, phi and its three prior terms out again from the printed numbers, and they agree.
+
+**What it doesn't settle, to be read with it:**
+- **The rolls miss in a pattern, not at random.** Take-offs get longer than the handbook's as the air gets thinner, from −0.6 to +3.8%. Landings get shorter, from −3.1 to −5.4%. Both lie inside their u, and nothing is refitted for it.
+- **The landings are short because the brakes can't be weaker.** H at 1 is the least torque that holds the airplane at full throttle before a short-field take-off. The fit would take weaker brakes if it could.
+- **The rolls say little about G1.** 81% of its prior's variance is left, 54% of G4's and 16% of G2's. The prior is 63% of phi. So 0.0132 is an estimate that the rolls moved, not a measurement.
+- **phi isn't smooth at the last step.** Two trials 0.00004 apart in G1 differ by 0.0015 in phi, some hundredths of a foot in the rolls. With the prior's own curvature that leaves about 0.0004 in G1 and 0.007 in G4, by my reckoning. Both are a twentieth of their σ.
+- **Over 50 ft, reported and not fitted:** 2.7, 2.3, 3.3, 6.7 and 7.9% short, in the order above. They were 4.0 to 8.5% short at the start. The climb after lift-off is the air file's.
+
+**Next, each on Antigravity's word:** the file is frozen and pinned; the six runs and the 20 entries fly again on both files (m7-calibration-gates-rerun.md, section 6); then the picks, the reveal and the one evaluation (m7-held-out-evaluation.md).

@@ -284,8 +284,24 @@ With three times the room and the faster encoder, against the first commit, four
 
 Two rounds are shorter and two longer. It can't be told from noise either way.
 
-**The lead's rulings (04:33 UTC), fixed before any more is flown:**
-- **GP8, warm:** eight more pairs. The first four count too, so all twelve together, their mean, 0.5 s as worded, both sets told. None after that. Cold: pass.
-- **GP7 at 1440 x 900:** four more pairs on a quiet machine, all eight together, 0.3 ms and 1% as worded. If it still fails the numbers go to the lead, and no better set is looked for.
-- **GP7 and GP9 at 3456 x 2160: pass.**
-- **GP2** is flown on the build with everything. The second commit may land on the lane before that, once GP5 to GP10 are settled, the user has seen GP6's pictures and the lead has read the code.
+### The lead's rulings on the second commit's first flights (29 December, 04:29 UTC)
+
+- **GP8:** eight more warm pairs may be flown, **and all twelve count together.** The first four have been seen to be just over, so new ones alone would be a second try. No more pairs after that. Cold: pass.
+- **GP7 at 1440 x 900: not passed.** Four more pairs, once, and all eight count together. At 3456 x 2160: pass.
+- **GP9 at 1440 x 900: failed as worded.** The lead rules once the frames of the same seconds of both flights are compared. At 3456 x 2160: pass.
+- **GP2** is flown at all five sizes on the build with limit 2 in it. The second commit may land on the lane before that, once GP5 to GP10 are settled, the user has seen GP6's pictures and the lead has read the code.
+
+### GP1 for the second commit: passes at 1440 x 900, fails at every larger size
+
+The whole flight to Jackson Hole, each alone (29 December, 04:27 to 04:59 UTC). 5120 x 2880 and Kennedy are still to fly.
+
+| Window | Pictures asked for | Different ones | Over | What I expected |
+| --- | --- | --- | --- | --- |
+| 1440 x 900 | 8,018 | 7,968 | **0.6%: pass** | none |
+| 2880 x 1800 | 19,728 | 17,449 | **13%: fails** | under 2% |
+| 3456 x 2234 | 25,643 | 22,144 | **16%: fails** | 0 to 2% |
+| 3840 x 2160 | 26,386 | 22,735 | **16%: fails** | 2 to 5% |
+
+**I was wrong at all three large sizes,** for the reason I added at 03:02: my numbers came from the first 100 s, and the gate is the whole flight.
+
+**When they're asked for again:** at 3456 x 2234 two in three of them within 90 s, on the way from the airport to the city. That's the turn in which the ground seen while standing comes back into view. The rest comes over the city, 50 to 200 in half a minute. Half of them had last been asked for nearly three minutes before. So a flight brings 22,000 different pictures, and there's room for 8,000.

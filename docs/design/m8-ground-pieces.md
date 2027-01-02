@@ -118,12 +118,11 @@ Flown with the stand-in for the pictures, on top of limit 1 and the pictures' tw
 
 **Gates for it:** the count without a card is the same to the piece at 1440 x 900 (GN5's words). Tests: each row of the table above. Bugs to plant: never compared again; compared only once after it's built; the runways' number forgotten; the water's floors forgotten; compared, but the answer not kept.
 
-**The lead's ruling, 04:33 UTC: yes, as the last part of this commit,** with three conditions:
-- The count without a card never lets heights arrive, so it says nothing about this change. It stays, and a test is added in which tiles, floors and runways come, go and come back between frames, with pieces in and out of view.
-- In every debug build, a piece that's said to be current is compared again from the start.
-- One frame uses one snapshot for all its questions, the shadows' too. A planted bug: the snapshot taken again in the middle of a frame.
+### The lead's rulings (29 December, 04:29 UTC)
 
-**How limit 2 lands (the same ruling):** GN6 at 3456 x 2160 is recorded as failed as worded for limit 2 alone. It lands together with the kept bounds, in two commits, and GN6 is then flown as worded for the two together, with limit 2's own cost told beside it. GN2 is timed again on the final code. If a frame is over 2 ms again, how many and by how much goes to the lead.
+1. **The mend for out-of-date pieces: yes,** as the last part of this commit. The count without a card never lets heights arrive, so it can't prove it. Three things are added: a test where tiles, floors and runways change between frames; a debug check that a piece said to be current is so by a fresh comparison; and one snapshot for all of a frame's questions, with a planted bug for it.
+2. **GN6 at 3456 x 2160 is failed as worded for this limit alone.** So it doesn't land alone. It lands with the kept bounds (`m8-kept-bounds.md`), two commits, and GN6 is flown as worded for the two together, with this limit's own cost told beside it.
+3. **GN2 failed as worded in one flight of four,** by one frame of some 1,300. It's timed again on the final code, and both are told.
 
 ### The mend as built
 

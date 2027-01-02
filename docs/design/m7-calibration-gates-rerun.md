@@ -348,6 +348,8 @@ On `dc5d0738` (the lane's code with the pin and a test helper), one test program
 
 **If a gate fails that passed on the frozen air,** it goes to review and nothing is refitted for it.
 
+**The fit's G4 is 1.4419** (run 40, 29 December), inside the range these predictions are for, so they stand as written. The code is `4131517a`, and the file is pinned for review in `ce2f6398`, both on `claude/wizardly-heisenberg-lvugku`. Nothing has flown on it.
+
 ## 7. The stall and spin assessment (calibration gate 5)
 
 The plan asks for "stall and spin entry and recovery in both directions with a declared mass, CG and
