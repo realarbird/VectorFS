@@ -105,8 +105,10 @@ impl Gpu {
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("vectorfs"),
-                // Timestamp queries only time passes for the bench, and only while asked to.
-                required_features: adapter.features() & wgpu::Features::TIMESTAMP_QUERY,
+                // Timestamp queries only time passes for the bench, and only while asked to. The ground's
+                // pictures are compressed where the adapter can read them.
+                required_features: adapter.features()
+                    & (wgpu::Features::TIMESTAMP_QUERY | wgpu::Features::TEXTURE_COMPRESSION_BC),
                 required_limits: adapter.limits(),
                 ..Default::default()
             })

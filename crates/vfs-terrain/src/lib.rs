@@ -6,9 +6,11 @@
 //! the ground never shows holes while tiles stream in. Nodes in use are kept, so it never falls back
 //! to a coarser node either.
 
+mod bc7;
 mod imagery;
 mod landcover;
 mod mesh;
+mod room;
 pub mod season;
 
 use std::cell::Cell;
@@ -1602,7 +1604,7 @@ mod tests {
         use vfs_render::Capture;
         use vfs_world::geoid::Geoid;
         /// Fewer than the view wants.
-        const BUDGET: usize = 6;
+        const ROOM: usize = 6;
         let Some(mut capture) = Capture::for_test(8, 8) else { return };
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm");
         let surface =
@@ -1628,7 +1630,7 @@ mod tests {
         };
         let asked = Arc::new(Mutex::new(Vec::new()));
         capture.add_pass_with(|gpu, layout| {
-            let imagery = imagery::Imagery::made_up(gpu, BUDGET, asked.clone());
+            let imagery = imagery::Imagery::made_up(gpu, ROOM, asked.clone());
             let mut terrain =
                 Terrain::with(gpu, layout, link.clone(), imagery, landcover::LandCover::offline(gpu));
             let (mut quiet, mut waited) = (0, 0);
@@ -1649,7 +1651,7 @@ mod tests {
         });
         let asked = asked.lock().unwrap();
         let different: HashSet<TileKey> = asked.iter().copied().collect();
-        assert!(different.len() > 3 * BUDGET, "{} wanted", different.len());
+        assert!(different.len() > 3 * ROOM, "{} wanted", different.len());
         assert_eq!(asked.len(), different.len(), "some were asked for again");
     }
 
