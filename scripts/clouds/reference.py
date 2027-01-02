@@ -46,7 +46,8 @@ def layers(raw,elev,model=(None,None,None)):
     row=keep+cirrus; done=[]
     for i,(b,c,who,deep) in enumerate(row):
         k=0 if b<3660 else 1 if b<8117 else 2
-        if who=='r': deep=model[k][2]-model[k][1] if model[k] else 1500.
+        middle=i<len(keep) and b-elev>=2000         # altocumulus and its like is shallow (docs/design/m8-cloud-drawing.md)
+        if who=='r': deep=model[k][2]-model[k][1] if model[k] else 500. if middle else 1500.
         t=b+deep
         if i+1<len(row): t=min(t,row[i+1][0]-100)
         done.append((b,max(t,b+150),c,who))

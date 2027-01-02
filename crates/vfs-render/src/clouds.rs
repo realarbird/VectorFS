@@ -58,7 +58,11 @@ const SHORTEST_STEP_M: f32 = 60.0;
 const SHAPE_SCALE: f64 = 5200.0;
 const DETAIL_SCALE: f64 = 610.0;
 const COVERAGE_SCALE: f64 = 46_000.0;
-const SCALES: [f64; 3] = [SHAPE_SCALE, DETAIL_SCALE, COVERAGE_SCALE];
+/// How many times smaller a middle layer's cells are ([`CloudAbove::finer`]).
+const FINER: f64 = 2.5;
+/// The last is the shape noise's again, for the finer cells: they'd jump each time a tile of the others'
+/// is crossed, as that's no whole number of theirs.
+const SCALES: [f64; 4] = [SHAPE_SCALE, DETAIL_SCALE, COVERAGE_SCALE, SHAPE_SCALE / FINER];
 /// High thin cloud, cirrus, a sheet of ice streaks above the cumulus (`CloudLayer::cirrus`): the
 /// noise volume spans `CIRRUS_SCALE` metres of it across the streaks and `CIRRUS_STRETCH` times
 /// that along them. Its streaks lie along the winds aloft, not the ones at the ground, and those
@@ -71,7 +75,7 @@ const CIRRUS_WIND_MPS: f64 = 30.0;
 const CIRRUS_ANCHOR_REACH_M: f64 = 2_000_000.0;
 
 /// Carries each noise scale's drift `dt` seconds further along `wind`, wrapped at its scale.
-fn advance(drift: &mut [DVec3; 3], wind: Vec3, dt: f32) {
+fn advance(drift: &mut [DVec3; 4], wind: Vec3, dt: f32) {
     let step = wind.as_dvec3() * f64::from(dt.clamp(0.0, 1.0));
     for (drift, scale) in drift.iter_mut().zip(SCALES) {
         *drift = (*drift + step).map(|c| c.rem_euclid(scale));
@@ -82,8 +86,15 @@ fn advance(drift: &mut [DVec3; 3], wind: Vec3, dt: f32) {
 /// reads the field at the world point `eye + p` carried back by the wind's drift, so the layer
 /// stays put as the eye flies and its features move downwind. Formed and wrapped in f64: the eye
 /// is thousands of kilometres from the ECEF origin, more than f32 holds to a metre.
-fn noise_offsets(eye_ecef: DVec3, drift: &[DVec3; 3]) -> [Vec3; 3] {
+fn noise_offsets(eye_ecef: DVec3, drift: &[DVec3; 4]) -> [Vec3; 4] {
     std::array::from_fn(|i| (eye_ecef - drift[i]).map(|c| c.rem_euclid(SCALES[i])).as_vec3())
+}
+
+/// The same for one layer, the shape's by the size of its cells, and how many of the shape noise's tiles
+/// lie in `SHAPE_SCALE`.
+fn layer_offsets(eye_ecef: DVec3, drift: &[DVec3; 4], finer: bool) -> ([Vec3; 3], f32) {
+    let [shape, detail, cover, fine] = noise_offsets(eye_ecef, drift);
+    if finer { ([fine, detail, cover], FINER as f32) } else { ([shape, detail, cover], 1.0) }
 }
 
 /// A cloud layer, in metres above the ellipsoid.
@@ -113,13 +124,15 @@ pub struct CloudAbove {
     pub top_m: f32,
     /// Its own cover, 0 clear to 1 overcast, whatever lies under it.
     pub coverage: f32,
+    /// Whether its cells are a middle cloud's, small.
+    pub finer: bool,
 }
 
 /// Whether `layer` with `above` goes through several layers' pipelines. One layer handed over alone
 /// doesn't, whatever its depth.
-fn several(layer: &CloudLayer, above: Option<&[CloudAbove]>) -> bool {
+fn several(layer: &CloudLayer, finer: bool, above: Option<&[CloudAbove]>) -> bool {
     let depth = layer.top_m - layer.base_m;
-    above.is_some_and(|above| !above.is_empty() || (depth - FULL_DEPTH_M).abs() > 1.0)
+    above.is_some_and(|above| !above.is_empty() || finer || (depth - FULL_DEPTH_M).abs() > 1.0)
 }
 
 /// How many times the shader's own density a layer `depth_m` deep has.
@@ -289,6 +302,8 @@ pub(crate) struct Clouds {
     /// The layers above it, lowest first; `None` draws the one with its own pipelines, however
     /// deep it is.
     above: Option<Vec<CloudAbove>>,
+    /// Whether the lowest of several has a middle cloud's small cells.
+    pub lowest_finer: bool,
     /// The shortest step of several layers' march, metres (`SHORTEST_STEP_M`).
     pub(crate) shortest_step_m: f32,
     /// Sends one layer through several layers' pipelines, for the tests that compare them.
@@ -299,7 +314,7 @@ pub(crate) struct Clouds {
     glow: Glow,
     /// How far the wind has carried the layer so far, metres in ECEF axes, wrapped at each
     /// noise scale.
-    drift: [DVec3; 3],
+    drift: [DVec3; 4],
     cirrus: Option<CirrusAnchor>,
     frame: u32,
     uniform: wgpu::Buffer,
@@ -572,12 +587,13 @@ impl Clouds {
         Self {
             layer: None,
             above: None,
+            lowest_finer: false,
             shortest_step_m: SHORTEST_STEP_M,
             #[cfg(test)]
             always_several: false,
             shadow_plane: None,
             glow: Glow::default(),
-            drift: [DVec3::ZERO; 3],
+            drift: [DVec3::ZERO; 4],
             cirrus: None,
             frame: 0,
             uniform,
@@ -665,7 +681,7 @@ impl Clouds {
         if self.always_several {
             return true;
         }
-        self.layer.is_some_and(|l| l.coverage > 0.0 && several(&l, self.above.as_deref()))
+        self.layer.is_some_and(|l| l.coverage > 0.0 && several(&l, self.lowest_finer, self.above.as_deref()))
     }
 
     /// Makes what several layers need, when there are some and it isn't there. Comes before
@@ -797,7 +813,10 @@ impl Clouds {
         };
         gpu.queue.write_buffer(&shadow.uniform, 0, bytemuck::bytes_of(&frame));
         advance(&mut self.drift, layer.wind_ecef, dt);
-        let [shape, detail, cover] = noise_offsets(eye_ecef, &self.drift);
+        let ([shape, detail, cover], finer) =
+            layer_offsets(eye_ecef, &self.drift, self.lowest_finer && self.several());
+        let above_finer: [bool; MOST_ABOVE] =
+            std::array::from_fn(|i| self.above.iter().flatten().nth(i).is_some_and(|l| l.finer));
         if self.cirrus.is_none_or(|a| a.origin.distance(eye_ecef) > CIRRUS_ANCHOR_REACH_M) {
             self.cirrus = Some(CirrusAnchor::at(eye_ecef));
         }
@@ -816,13 +835,14 @@ impl Clouds {
             shape_offset: shape.extend(layer.visibility_m.max(1.0)).to_array(),
             detail_offset: detail.extend(self.frame as f32).to_array(),
             cover_offset: cover.extend(STEPS).to_array(),
-            march: [MARCH_SCALE as f32, density_for(top - layer.base_m), self.shortest_step_m, 0.0],
+            march: [MARCH_SCALE as f32, density_for(top - layer.base_m), self.shortest_step_m, finer],
             cirrus_offset: anchor.offset(eye_ecef).extend(layer.cirrus.clamp(0.0, 1.0)).to_array(),
             cirrus_x: rows.x_axis.as_vec3().extend(layer.cirrus_m).to_array(),
             cirrus_y: rows.y_axis.as_vec3().extend(0.0).to_array(),
             cirrus_z: rows.z_axis.as_vec3().extend(0.0).to_array(),
-            above: SHIFTS.map(|shift| {
-                noise_offsets(eye_ecef + shift, &self.drift).map(|offset| offset.extend(0.0).to_array())
+            above: std::array::from_fn(|i| {
+                let (offsets, finer) = layer_offsets(eye_ecef + SHIFTS[i], &self.drift, above_finer[i]);
+                offsets.map(|offset| offset.extend(finer).to_array())
             }),
         };
         self.frame = (self.frame + 1) % 1024;
@@ -1029,7 +1049,7 @@ mod tests {
     }
 
     /// The noise coordinate the march reads for the world point `world`.
-    fn coordinate(eye: DVec3, drift: &[DVec3; 3], world: DVec3, i: usize) -> Vec3 {
+    fn coordinate(eye: DVec3, drift: &[DVec3; 4], world: DVec3, i: usize) -> Vec3 {
         (world - eye).as_vec3() + noise_offsets(eye, drift)[i]
     }
 
@@ -1059,7 +1079,7 @@ mod tests {
     #[test]
     fn the_layer_stays_put_as_the_eye_flies() {
         let eye = DVec3::new(-1_450_000.0, -4_270_000.0, 4_390_000.0);
-        let drift = [DVec3::new(130.0, -40.0, 9.0); 3];
+        let drift = [DVec3::new(130.0, -40.0, 9.0); 4];
         let world = eye + DVec3::new(2_300.0, -800.0, 3_100.0);
         for d in [DVec3::new(1_000.0, 0.0, 0.0), DVec3::new(-37.5, 610.0, 5_200.25), DVec3::splat(46_001.0)] {
             for (i, scale) in SCALES.into_iter().enumerate() {
@@ -1075,7 +1095,7 @@ mod tests {
         let eye = DVec3::new(-1_450_000.0, -4_270_000.0, 4_390_000.0);
         // Towards the east-north-east at 12 m/s, for 40 one-second frames.
         let wind = Vec3::new(9.0, -6.0, 4.0);
-        let mut drift = [DVec3::ZERO; 3];
+        let mut drift = [DVec3::ZERO; 4];
         let start = drift;
         for _ in 0..40 {
             advance(&mut drift, wind, 1.0);
@@ -1091,9 +1111,34 @@ mod tests {
         }
     }
 
+    /// The same, for either size of cells, in the noise the shader reads: as the eye flies and the wind blows
+    /// across the edges of every tile, no lookup jumps.
+    #[test]
+    fn neither_size_of_cells_jumps_at_an_edge_of_the_noise() {
+        let start = DVec3::new(-1_450_000.0, -4_270_000.0, 4_390_000.0);
+        let (step, wind) = (DVec3::new(97.0, 61.0, -83.0), Vec3::new(-23.0, 41.0, 17.0));
+        let feature = DVec3::new(1_200.0, 300.0, 2_900.0);
+        for finer in [false, true] {
+            let mut drift = [DVec3::ZERO; 4];
+            let looked = |eye: DVec3, drift: &[DVec3; 4], world: DVec3| {
+                let ([shape, _, _], times) = layer_offsets(eye, drift, finer);
+                ((world - eye).as_vec3() + shape) / SHAPE_SCALE as f32 * times
+            };
+            let first = looked(start, &drift, start + feature);
+            // Some 14 km each way, past several of either tile's edges.
+            for n in 1..=150 {
+                advance(&mut drift, wind, 1.0);
+                let n = f64::from(n);
+                let world = start + feature + wind.as_dvec3() * n;
+                let now = looked(start + step * n, &drift, world);
+                assert!(wrapped(first, now, 1.0) < 1e-3, "finer {finer}, second {n}: {first} and {now}");
+            }
+        }
+    }
+
     #[test]
     fn offsets_stay_precise_far_from_the_ecef_origin() {
-        let drift = [DVec3::ZERO; 3];
+        let drift = [DVec3::ZERO; 4];
         let eye = DVec3::new(6_378_137.0, 0.0, 0.0);
         let nudged = eye + DVec3::new(0.01, 0.0, 0.0);
         for i in 0..3 {

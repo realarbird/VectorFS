@@ -60,7 +60,7 @@ fn listed(text: &str) -> Vec<Layer> {
         let [base, top, cover, from] = layer.split(',').collect::<Vec<_>>()[..] else { panic!("{layer}") };
         let number = |text: &str| text.parse::<f64>().unwrap();
         let from = if from == "r" { Source::Report } else { Source::Model };
-        Layer { base_m: number(base), top_m: number(top), cover: number(cover), from }
+        Layer { base_m: number(base), top_m: number(top), cover: number(cover), from, middle: false }
     });
     read.collect()
 }
@@ -92,6 +92,10 @@ fn gate_3_real_reports_give_the_layers_listed() {
                     "{raw}: {found:?}, not {wanted:?}"
                 );
             }
+            // Middle cloud is what's based 2,000 m over the station, and never the cirrus.
+            let high = |l: &Layer| l.base_m - station >= 2_000.0;
+            assert!(sky.layers.iter().all(|l| l.middle == high(l)), "{raw}: {found:?}");
+            assert!(sky.cirrus.is_none_or(|l| !l.middle), "{raw}");
             // In order, apart, and none too thin.
             assert!(found.iter().all(|l| l.top_m - l.base_m >= 150.0 - 1e-9), "{raw}");
             assert!(found.windows(2).all(|w| w[0].top_m <= w[1].base_m), "{raw}: {found:?}");

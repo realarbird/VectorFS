@@ -32,6 +32,8 @@ pub struct Layer {
     /// How much of the sky it covers by itself, 0 to 1.
     pub cover: f64,
     pub from: Source,
+    /// Whether it's middle cloud, altocumulus and its like: small cells in a shallow layer.
+    pub middle: bool,
 }
 
 /// The layers over a place, the lowest first, and the cirrus over them.
@@ -49,6 +51,10 @@ const LEAST_M: f64 = 150.0;
 const GAP_M: f64 = 100.0;
 /// How deep a layer is where the model has none of its class.
 const DEPTH_M: f64 = 1_500.0;
+/// Cloud based this high over the station is middle cloud, as the cloud atlas has it, and this deep where
+/// the model has none of its class.
+const MIDDLE_M: f64 = 2_000.0;
+const MIDDLE_DEPTH_M: f64 = 500.0;
 /// Less cover than this is no layer.
 const LEAST_COVER: f64 = 0.02;
 /// Cloud based this high over the station is drawn as cirrus.
@@ -82,7 +88,7 @@ fn reported(clouds: &[CloudLayer], station_m: f64) -> Vec<Layer> {
         under = under.max(stated);
         if cover >= LEAST_COVER {
             let base_m = station_m + base;
-            layers.push(Layer { base_m, top_m: base_m, cover, from: Source::Report });
+            layers.push(Layer { base_m, top_m: base_m, cover, from: Source::Report, middle: false });
         }
     }
     layers
@@ -114,7 +120,7 @@ pub fn over_station(report: &MetarObservation, station_m: f64, model: Option<&Cl
     for layer in model[1..].iter().flatten().filter(|l| l.cover >= LEAST_COVER && l.base_m >= sees) {
         if layers.last().is_none_or(|last| layer.base_m - last.base_m >= LEAST_M) {
             let ModelLayer { cover, base_m, top_m } = *layer;
-            layers.push(Layer { base_m, top_m, cover, from: Source::Model });
+            layers.push(Layer { base_m, top_m, cover, from: Source::Model, middle: false });
         }
     }
 
@@ -134,12 +140,14 @@ pub fn over_station(report: &MetarObservation, station_m: f64, model: Option<&Cl
             .expect("there are some");
         layers.remove(least);
     }
+    layers.iter_mut().for_each(|l| l.middle = l.base_m - station_m >= MIDDLE_M);
 
     let depth = |layer: &Layer| {
         let class = CLASSES_M.iter().take_while(|over| layer.base_m >= **over).count();
         match (layer.from, model[class]) {
             (Source::Model, _) => layer.top_m - layer.base_m,
             (Source::Report, Some(known)) => known.top_m - known.base_m,
+            (Source::Report, None) if layer.middle => MIDDLE_DEPTH_M,
             (Source::Report, None) => DEPTH_M,
         }
     };

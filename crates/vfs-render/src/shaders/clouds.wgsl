@@ -10,6 +10,7 @@
 
 /// What one layer above the lowest adds to an eye-relative point in the noise's lookups.
 struct Offsets {
+    // w: how many of the shape noise's tiles lie in SHAPE_SCALE, 1 or a middle layer's.
     shape: vec4f,
     detail: vec4f,
     coverage: vec4f,
@@ -27,7 +28,8 @@ struct Clouds {
     // xyz: drift of the coverage noise; w: march steps.
     cover_offset: vec4f,
     // x: full-size pixels across one march pixel; for the entry points of several layers, y: how
-    // many times a 1 500 m layer's density the lowest has, z: the shortest step, metres.
+    // many times a 1 500 m layer's density the lowest has, z: the shortest step, metres, w: how many
+    // of the shape noise's tiles lie in SHAPE_SCALE for the lowest.
     march: vec4f,
     // xyz: where the eye's point falls in the cirrus noise; w: the cirrus cover, 0 to 1.
     cirrus_offset: vec4f,
@@ -67,6 +69,9 @@ const SHAPE_SCALE: f32 = 5200.0;
 const DETAIL_SCALE: f32 = 610.0;
 const COVERAGE_SCALE: f32 = 46000.0;
 const LONGEST_MARCH: f32 = 42000.0;
+// How far the coverage noise moves a middle layer's lookup in the shape noise where it's 1, in tiles
+// along each axis. Without it finer cells come back every 2 km, and from above that's wallpaper.
+const FINER_MOVED: vec3f = vec3f(3.0, 2.1, -2.4);
 // Extinction per metre at full density, for light crossing the layer.
 const EXTINCTION: f32 = 0.012;
 // Steps through the layer towards the sun for each texel of the shadow map.
@@ -115,6 +120,9 @@ struct Layer {
     cover: f32,
     // Times a 1 500 m layer's density: a thinner one at the same density would be see-through.
     dense: f32,
+    // How many of the shape noise's tiles lie in SHAPE_SCALE: 1, or more in a middle layer, whose cells
+    // are that much smaller.
+    finer: f32,
     // What its lookups in the shape, detail and coverage noise add to the eye-relative point. Each
     // layer's are its own, or two layers' gaps would line up.
     shape: vec3f,
@@ -123,19 +131,19 @@ struct Layer {
 }
 
 /// The one layer, or the lowest of several.
-fn lowest(dense: f32) -> Layer {
+fn lowest(dense: f32, finer: f32) -> Layer {
     let c = clouds.layer;
-    return Layer(0, c.x, c.y, c.w, dense, clouds.shape_offset.xyz, clouds.detail_offset.xyz, clouds.cover_offset.xyz);
+    return Layer(0, c.x, c.y, c.w, dense, finer, clouds.shape_offset.xyz, clouds.detail_offset.xyz, clouds.cover_offset.xyz);
 }
 
 /// Layer `i` of several.
 fn layer_at(i: i32) -> Layer {
     if (i == 0) {
-        return lowest(clouds.march.y);
+        return lowest(clouds.march.y, clouds.march.w);
     }
     let c = cloud_layer(i);
     let offsets = clouds.above[i - 1];
-    return Layer(i, c.x, c.y, c.w, c.z, offsets.shape.xyz, offsets.detail.xyz, offsets.coverage.xyz);
+    return Layer(i, c.x, c.y, c.w, c.z, offsets.shape.w, offsets.shape.xyz, offsets.detail.xyz, offsets.coverage.xyz);
 }
 
 fn density(layer: Layer, p: vec3f, detailed: bool) -> f32 {
@@ -145,7 +153,11 @@ fn density(layer: Layer, p: vec3f, detailed: bool) -> f32 {
     let profile = smoothstep(0.0, 0.1, fraction) * (1.0 - smoothstep(0.45, 1.0, fraction));
     let cover = textureSampleLevel(noise, noise_sampler, (p + layer.coverage) / COVERAGE_SCALE, 0.0).r;
     let amount = clamp(layer.cover * 1.3 + (cover - 0.5) * 0.8, 0.0, 1.0);
-    let shape = textureSampleLevel(noise, noise_sampler, (p + layer.shape) / SHAPE_SCALE, 0.0).rg;
+    var at = (p + layer.shape) / SHAPE_SCALE;
+    if (layer.finer > 1.0) {
+        at = at * layer.finer + cover * FINER_MOVED;
+    }
+    let shape = textureSampleLevel(noise, noise_sampler, at, 0.0).rg;
     let body = clamp(remap(shape.r * 0.72 + shape.g * 0.28, 1.0 - amount, 1.0, 0.0, 1.0), 0.0, 1.0) * profile;
     if (body <= 0.0 || !detailed) {
         return body;
@@ -347,7 +359,7 @@ fn fs_march(in: Varyings) -> @location(0) vec4f {
     let near = view.inv_view_proj * vec4f(in.clip, 1.0, 1.0);
     let ray = normalize(near.xyz / near.w);
     let mu = dot(ray, clouds.up.xyz);
-    let layer = lowest(1.0);
+    let layer = lowest(1.0, 1.0);
     let along = crossing(layer, mu);
     let finish = min(min(along.y, march_limit(in, mu)), along.x + LONGEST_MARCH);
     if (finish <= along.x) {
@@ -379,7 +391,8 @@ const MOST_STEPS: f32 = 1.25;
 /// by length alone a far layer, mostly hidden, took half the steps of the one in front of it. Of its
 /// share a farther one takes less as the nearer hide it along this ray, and none once they hide it
 /// all; so more than the ray's steps are taken only where the nearer is mostly gap, and cheap, and
-/// never more than MOST_STEPS lets it.
+/// never more than MOST_STEPS lets it. A middle layer's step is as much shorter as its cells are, where
+/// the shortest step lets it be: near the horizon, where half as many a cell showed as grain.
 @fragment
 fn fs_march_above(in: Varyings) -> Marched {
     let near = view.inv_view_proj * vec4f(in.clip, 1.0, 1.0);
@@ -430,8 +443,8 @@ fn fs_march_above(in: Varyings) -> Marched {
         let part = budget * lengths[i] / (before + beyond * (1.0 - min(layer.cover, 1.0)));
         let share = clamp(part, min(FEWEST_STEPS, one), one);
         let useful = lengths[i] / max(clouds.march.z, 1e-3);
-        let steps = max(min(min(share, useful) * max(shows, 1.0 / 3.0), left), 1.0);
-        left -= steps;
+        let steps = max(min(min(share * layer.finer, useful) * max(shows, 1.0 / 3.0), left * layer.finer), 1.0);
+        left -= steps / layer.finer;
         let sky = sky_onto(i, sky_irradiance.rgb);
         let sun = sun_onto(i, dot(normalize(view.sun_ecef.xyz), clouds.up.xyz));
         out[i] = march(layer, ray, starts[i], starts[i] + lengths[i], steps, march_dither(in.position.xy), sky, sun);
@@ -562,7 +575,7 @@ fn fs_composite(in: Varyings) -> @location(0) vec4f {
     let depth = textureLoad(depth_tex, coord, 0);
     let near = view.inv_view_proj * vec4f(in.clip, 1.0, 1.0);
     let mu = dot(normalize(near.xyz / near.w), clouds.up.xyz);
-    let starts = entry(lowest(1.0), mu);
+    let starts = entry(lowest(1.0, 1.0), mu);
     if (depth > 0.0) {
         let surface = view.inv_view_proj * vec4f(in.clip, depth, 1.0);
         if (starts < 0.0 || length(surface.xyz / surface.w) < starts) {
@@ -691,7 +704,7 @@ fn shadow_through(layer: Layer, clip: vec2f) -> f32 {
 /// through the layer above.
 @fragment
 fn fs_shadow(in: Varyings) -> @location(0) vec4f {
-    return vec4f(shadow_through(lowest(1.0), in.clip), 0.0, 0.0, 1.0);
+    return vec4f(shadow_through(lowest(1.0, 1.0), in.clip), 0.0, 0.0, 1.0);
 }
 
 /// The same for several layers, a channel each, on each one's own base.

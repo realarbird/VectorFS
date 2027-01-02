@@ -32,7 +32,8 @@ pub fn show(
         None => (cloud_layer(look, elevation, at, cirrus), None),
     };
     renderer.set_clouds(lowest);
-    renderer.set_clouds_above(above.as_deref());
+    let middle = sky.and_then(|sky| sky.layers.first()).is_some_and(|l| l.middle);
+    renderer.set_clouds_above(above.as_deref(), middle);
     lowest
 }
 
@@ -62,6 +63,7 @@ fn stack(
         base_m: l.base_m as f32,
         top_m: l.top_m as f32,
         coverage: l.cover as f32,
+        finer: l.middle,
     });
     (lowest, Some(above.collect()))
 }
@@ -106,7 +108,9 @@ mod tests {
         );
         // Each stops short of the next.
         assert!(lowest.top_m < above[0].base_m && above[0].top_m < above[1].base_m, "{lowest:?} {above:?}");
-        assert!(above[1].top_m - above[1].base_m > 1_499.0);
+        // The third is middle cloud, based 2,438 m up: small cells and shallow. The others aren't.
+        assert!((above[1].top_m - above[1].base_m - 500.0).abs() < 0.5, "{above:?}");
+        assert_eq!([sky.layers[0].middle, above[0].finer, above[1].finer], [false, false, true]);
     }
 
     /// The drawing note's gate 8: the same flight, its frames drawn with a report's layers and

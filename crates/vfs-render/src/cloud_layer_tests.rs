@@ -7,6 +7,9 @@ use super::tests::forward_and_clear;
 use super::{CloudAbove, CloudLayer, Exposure, FrameInputs};
 use crate::Capture;
 
+#[path = "finer_cloud_tests.rs"]
+mod finer;
+
 const WIDTH: u32 = 160;
 const HEIGHT: u32 = 90;
 const AT: [f64; 2] = [0.761, -1.932];
@@ -27,12 +30,16 @@ fn layer(base_m: f32, top_m: f32, coverage: f32) -> CloudLayer {
 }
 
 fn above(base_m: f32, top_m: f32, coverage: f32) -> CloudAbove {
-    CloudAbove { base_m, top_m, coverage }
+    CloudAbove { base_m, top_m, coverage, finer: false }
 }
 
 /// North, east and up at the place the views are from.
 fn axes() -> [DVec3; 3] {
-    let [north, east, down] = ned_basis(AT[0], AT[1]).map(DVec3::from_array);
+    axes_at(AT)
+}
+
+fn axes_at([lat, lon]: [f64; 2]) -> [DVec3; 3] {
+    let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
     [north, east, -down]
 }
 
@@ -42,10 +49,14 @@ const EXPOSURE: f32 = 10.0;
 /// From `height` metres, looking north and `pitch` degrees up, `fov` degrees high, with the sun in
 /// the east and `sun` degrees up.
 fn view(height: f64, pitch: f64, fov: f32, sun: f64) -> FrameInputs {
-    let [north, east, up] = axes();
+    view_from(AT, height, pitch, fov, sun)
+}
+
+fn view_from(at: [f64; 2], height: f64, pitch: f64, fov: f32, sun: f64) -> FrameInputs {
+    let [north, east, up] = axes_at(at);
     let (pitch, sun) = (pitch.to_radians(), sun.to_radians());
     FrameInputs {
-        eye_ecef: DVec3::from(to_ecef(AT[0], AT[1], height)),
+        eye_ecef: DVec3::from(to_ecef(at[0], at[1], height)),
         forward: (north * pitch.cos() + up * pitch.sin()).as_vec3(),
         up: (up * pitch.cos() - north * pitch.sin()).as_vec3(),
         fov_y: fov.to_radians(),
@@ -71,7 +82,7 @@ fn shot(
 ) -> Vec<u8> {
     let renderer = capture.renderer_mut();
     renderer.set_clouds(lowest);
-    renderer.set_clouds_above(Some(above));
+    renderer.set_clouds_above(Some(above), false);
     renderer.restart();
     capture.frame(inputs).expect("frame")
 }
@@ -148,7 +159,7 @@ fn one_layer_as_deep_as_todays_keeps_its_own_pipelines() {
     let mut several = |lowest: Option<CloudLayer>, above: Option<&[CloudAbove]>| {
         let renderer = capture.renderer_mut();
         renderer.set_clouds(lowest);
-        renderer.set_clouds_above(above);
+        renderer.set_clouds_above(above, false);
         renderer.clouds.several()
     };
     let today = Some(layer(2_900.3, 4_400.3, 0.5));

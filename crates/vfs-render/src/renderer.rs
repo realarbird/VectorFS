@@ -483,9 +483,11 @@ impl Renderer {
 
     /// Up to two layers above [`Renderer::set_clouds`]' one, lowest first, from the next frame on.
     /// With `Some`, even an empty one, a layer thinner than 1,500 m is as much denser; with `None`,
-    /// the default, there's the one layer, at the same density whatever its depth.
-    pub fn set_clouds_above(&mut self, above: Option<&[CloudAbove]>) {
+    /// the default, there's the one layer, at the same density whatever its depth. `lowest_finer` is
+    /// [`CloudAbove::finer`] for `set_clouds`' own layer, and nothing with `None`.
+    pub fn set_clouds_above(&mut self, above: Option<&[CloudAbove]>, lowest_finer: bool) {
         self.clouds.set_above(above);
+        self.clouds.lowest_finer = lowest_finer;
     }
 
     /// Temporal anti-aliasing: each frame jittered by a sub-pixel offset and blended into the
