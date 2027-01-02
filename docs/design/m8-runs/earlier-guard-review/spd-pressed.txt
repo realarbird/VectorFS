@@ -1,0 +1,192 @@
+Trainer, 1157 kg, flaps 0.00, 65 to 65 kt, still, SPD 0 after 60 s
+    planned : guard true, 62.4 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 8.9 s; 58.9 to 69.1 kt, 278 ft low, -5 high
+    as built: guard true, 62.4 kt; throttle 0.53 at once, biggest step 0.23, 0.96 at most, at its stop 0.0 s; 58.8 to 65.7 kt, 282 ft low, -5 high
+Trainer, 1157 kg, flaps 0.00, 65 to 65 kt, still, SPD 65 after 60 s
+    planned : guard true, 62.4 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 8.9 s; 61.6 to 69.1 kt, 278 ft low, -4 high
+    as built: guard true, 62.4 kt; throttle 0.62 at once, biggest step 0.32, 0.93 at most, at its stop 0.0 s; 61.7 to 68.0 kt, 280 ft low, -4 high
+Trainer, 1157 kg, flaps 0.00, 65 to 65 kt, still, SPD 75 after 60 s
+    planned : guard true, 62.4 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 8.7 s; 62.4 to 78.3 kt, 278 ft low, -3 high
+    as built: guard true, 62.4 kt; throttle 0.98 at once, biggest step 0.68, 1.00 at most, at its stop 4.7 s; 62.4 to 78.3 kt, 277 ft low, -3 high
+Trainer, 1157 kg, flaps 0.00, 65 to 65 kt, still, SPD 0 after 20 s
+    planned : guard true, 61.6 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 4.7 s; 60.1 to 68.3 kt, 81 ft low, -2 high
+    as built: guard true, 61.6 kt; throttle 0.56 at once, biggest step 0.26, 0.64 at most, at its stop 0.0 s; 61.3 to 63.1 kt, 85 ft low, -1 high
+Trainer, 1157 kg, flaps 0.00, 65 to 65 kt, seed 172, SPD 0 after 60 s
+    planned : guard true, 64.7 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 8.1 s; 58.5 to 71.2 kt, 274 ft low, -12 high
+    as built: guard true, 64.7 kt; throttle 0.53 at once, biggest step 0.23, 0.99 at most, at its stop 0.0 s; 59.6 to 69.4 kt, 279 ft low, -11 high
+Trainer, 1157 kg, flaps 0.00, 65 to 65 kt, seed 172, SPD 65 after 60 s
+    planned : guard true, 64.7 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 8.1 s; 59.0 to 71.2 kt, 274 ft low, -12 high
+    as built: guard true, 64.7 kt; throttle 0.54 at once, biggest step 0.24, 0.98 at most, at its stop 0.0 s; 60.0 to 69.7 kt, 278 ft low, -11 high
+Trainer, 1157 kg, flaps 0.00, 65 to 65 kt, seed 172, SPD 75 after 60 s
+    planned : guard true, 64.7 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 7.6 s; 64.6 to 79.8 kt, 274 ft low, -11 high
+    as built: guard true, 64.7 kt; throttle 0.90 at once, biggest step 0.60, 1.00 at most, at its stop 6.0 s; 64.6 to 79.8 kt, 274 ft low, -11 high
+Trainer, 1157 kg, flaps 0.00, 65 to 65 kt, seed 172, SPD 0 after 20 s
+    planned : guard true, 59.3 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 4.6 s; 57.3 to 70.1 kt, 83 ft low, -4 high
+    as built: guard true, 59.3 kt; throttle 0.62 at once, biggest step 0.32, 0.68 at most, at its stop 0.0 s; 59.1 to 65.2 kt, 86 ft low, -4 high
+Trainer, 1157 kg, flaps 0.33, 65 to 65 kt, still, SPD 0 after 60 s
+    planned : guard true, 60.0 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 8.8 s; 56.9 to 65.4 kt, 288 ft low, -4 high
+    as built: guard true, 60.0 kt; throttle 0.54 at once, biggest step 0.24, 1.00 at most, at its stop 1.9 s; 56.1 to 63.6 kt, 292 ft low, -5 high
+Trainer, 1157 kg, flaps 0.33, 65 to 65 kt, still, SPD 65 after 60 s
+    planned : guard true, 60.0 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 8.6 s; 60.0 to 67.1 kt, 288 ft low, -3 high
+    as built: guard true, 60.0 kt; throttle 0.72 at once, biggest step 0.42, 0.98 at most, at its stop 0.0 s; 60.0 to 68.2 kt, 289 ft low, -4 high
+Trainer, 1157 kg, flaps 0.33, 65 to 65 kt, still, SPD 75 after 60 s
+    planned : guard true, 60.0 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 8.5 s; 60.0 to 78.1 kt, 289 ft low, -3 high
+    as built: guard true, 60.0 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 8.5 s; 60.0 to 78.1 kt, 289 ft low, -3 high
+Trainer, 1157 kg, flaps 0.33, 65 to 65 kt, still, SPD 0 after 20 s
+    planned : guard true, 59.3 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 3.2 s; 58.4 to 64.4 kt, 83 ft low, -2 high
+    as built: guard true, 59.3 kt; throttle 0.56 at once, biggest step 0.26, 0.69 at most, at its stop 0.0 s; 58.8 to 61.1 kt, 86 ft low, -1 high
+Trainer, 1157 kg, flaps 0.33, 65 to 65 kt, seed 172, SPD 0 after 60 s
+    planned : guard true, 62.6 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 9.7 s; 57.1 to 67.4 kt, 283 ft low, -12 high
+    as built: guard true, 62.6 kt; throttle 0.53 at once, biggest step 0.23, 1.00 at most, at its stop 1.8 s; 57.5 to 67.1 kt, 288 ft low, -11 high
+Trainer, 1157 kg, flaps 0.33, 65 to 65 kt, seed 172, SPD 65 after 60 s
+    planned : guard true, 62.6 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 6.6 s; 60.5 to 69.0 kt, 283 ft low, -11 high
+    as built: guard true, 62.6 kt; throttle 0.62 at once, biggest step 0.32, 1.00 at most, at its stop 1.5 s; 59.6 to 69.6 kt, 284 ft low, -11 high
+Trainer, 1157 kg, flaps 0.33, 65 to 65 kt, seed 172, SPD 75 after 60 s
+    planned : guard true, 62.6 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 9.8 s; 62.5 to 79.3 kt, 285 ft low, -11 high
+    as built: guard true, 62.6 kt; throttle 0.98 at once, biggest step 0.68, 1.00 at most, at its stop 9.8 s; 62.5 to 79.3 kt, 285 ft low, -11 high
+Trainer, 1157 kg, flaps 0.33, 65 to 65 kt, seed 172, SPD 0 after 20 s
+    planned : guard true, 57.1 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 3.2 s; 55.7 to 66.8 kt, 85 ft low, -11 high
+    as built: guard true, 57.1 kt; throttle 0.65 at once, biggest step 0.35, 0.75 at most, at its stop 0.0 s; 56.5 to 62.9 kt, 88 ft low, -10 high
+Trainer, 1157 kg, flaps 0.67, 65 to 65 kt, still, SPD 0 after 60 s
+    planned : guard true, 60.0 kt; throttle 1.00 at once, biggest step 0.67, 1.00 at most, at its stop 10.0 s; 56.8 to 65.4 kt, 308 ft low, -4 high
+    as built: guard true, 60.0 kt; throttle 0.57 at once, biggest step 0.24, 1.00 at most, at its stop 8.3 s; 55.8 to 63.1 kt, 313 ft low, -6 high
+Trainer, 1157 kg, flaps 0.67, 65 to 65 kt, still, SPD 65 after 60 s
+    planned : guard true, 60.0 kt; throttle 1.00 at once, biggest step 0.67, 1.00 at most, at its stop 9.5 s; 60.0 to 67.4 kt, 308 ft low, -3 high
+    as built: guard true, 60.0 kt; throttle 0.75 at once, biggest step 0.42, 1.00 at most, at its stop 4.1 s; 60.0 to 67.9 kt, 309 ft low, -3 high
+Trainer, 1157 kg, flaps 0.67, 65 to 65 kt, still, SPD 75 after 60 s
+    planned : guard true, 60.0 kt; throttle 1.00 at once, biggest step 0.67, 1.00 at most, at its stop 13.9 s; 60.0 to 77.5 kt, 309 ft low, -3 high
+    as built: guard true, 60.0 kt; throttle 1.00 at once, biggest step 0.67, 1.00 at most, at its stop 13.9 s; 60.0 to 77.5 kt, 309 ft low, -3 high
+Trainer, 1157 kg, flaps 0.67, 65 to 65 kt, still, SPD 0 after 20 s
+    planned : guard true, 59.4 kt; throttle 1.00 at once, biggest step 0.67, 1.00 at most, at its stop 3.6 s; 58.4 to 64.6 kt, 96 ft low, -2 high
+    as built: guard true, 59.4 kt; throttle 0.59 at once, biggest step 0.26, 0.75 at most, at its stop 0.0 s; 58.5 to 61.2 kt, 99 ft low, -1 high
+Trainer, 1157 kg, flaps 0.67, 65 to 65 kt, seed 172, SPD 0 after 60 s
+    planned : guard true, 62.6 kt; throttle 1.00 at once, biggest step 0.67, 1.00 at most, at its stop 11.3 s; 56.9 to 67.4 kt, 302 ft low, -12 high
+    as built: guard true, 62.6 kt; throttle 0.56 at once, biggest step 0.23, 1.00 at most, at its stop 5.0 s; 57.0 to 66.9 kt, 309 ft low, -11 high
+Trainer, 1157 kg, flaps 0.67, 65 to 65 kt, seed 172, SPD 65 after 60 s
+    planned : guard true, 62.6 kt; throttle 1.00 at once, biggest step 0.67, 1.00 at most, at its stop 7.8 s; 60.0 to 69.1 kt, 302 ft low, -11 high
+    as built: guard true, 62.6 kt; throttle 0.65 at once, biggest step 0.32, 1.00 at most, at its stop 5.6 s; 59.4 to 69.1 kt, 306 ft low, -11 high
+Trainer, 1157 kg, flaps 0.67, 65 to 65 kt, seed 172, SPD 75 after 60 s
+    planned : guard true, 62.6 kt; throttle 1.00 at once, biggest step 0.67, 1.00 at most, at its stop 15.2 s; 62.5 to 78.9 kt, 306 ft low, -11 high
+    as built: guard true, 62.6 kt; throttle 1.00 at once, biggest step 0.67, 1.00 at most, at its stop 15.2 s; 62.5 to 78.9 kt, 306 ft low, -11 high
+Trainer, 1157 kg, flaps 0.67, 65 to 65 kt, seed 172, SPD 0 after 20 s
+    planned : guard true, 57.1 kt; throttle 1.00 at once, biggest step 0.67, 1.00 at most, at its stop 3.0 s; 55.9 to 66.6 kt, 98 ft low, -11 high
+    as built: guard true, 57.1 kt; throttle 0.68 at once, biggest step 0.35, 0.81 at most, at its stop 0.0 s; 56.2 to 63.1 kt, 100 ft low, -10 high
+Trainer, 1157 kg, flaps 1.00, 65 to 65 kt, still, SPD 0 after 60 s
+    planned : guard true, 60.0 kt; throttle 1.00 at once, biggest step 0.65, 1.00 at most, at its stop 35.7 s; 56.1 to 65.4 kt, 370 ft low, -5 high
+    as built: guard true, 60.0 kt; throttle 0.62 at once, biggest step 0.27, 1.00 at most, at its stop 26.8 s; 55.2 to 62.5 kt, 375 ft low, -15 high
+Trainer, 1157 kg, flaps 1.00, 65 to 65 kt, still, SPD 65 after 60 s
+    planned : guard true, 60.0 kt; throttle 1.00 at once, biggest step 0.65, 1.00 at most, at its stop 24.1 s; 60.0 to 67.2 kt, 370 ft low, -4 high
+    as built: guard true, 60.0 kt; throttle 0.80 at once, biggest step 0.45, 1.00 at most, at its stop 24.0 s; 60.0 to 67.2 kt, 371 ft low, -5 high
+Trainer, 1157 kg, flaps 1.00, 65 to 65 kt, still, SPD 75 after 60 s
+    planned : guard true, 60.0 kt; throttle 1.00 at once, biggest step 0.65, 1.00 at most, at its stop 35.5 s; 60.0 to 76.6 kt, 370 ft low, -5 high
+    as built: guard true, 60.0 kt; throttle 1.00 at once, biggest step 0.65, 1.00 at most, at its stop 35.6 s; 60.0 to 76.6 kt, 371 ft low, -5 high
+Trainer, 1157 kg, flaps 1.00, 65 to 65 kt, still, SPD 0 after 20 s
+    planned : guard true, 59.4 kt; throttle 1.00 at once, biggest step 0.65, 1.00 at most, at its stop 4.3 s; 58.2 to 64.8 kt, 119 ft low, -2 high
+    as built: guard true, 59.4 kt; throttle 0.65 at once, biggest step 0.30, 0.86 at most, at its stop 0.0 s; 58.0 to 61.5 kt, 123 ft low, -2 high
+Trainer, 1157 kg, flaps 1.00, 65 to 65 kt, seed 172, SPD 0 after 60 s
+    planned : guard true, 62.7 kt; throttle 1.00 at once, biggest step 0.65, 1.00 at most, at its stop 25.8 s; 55.8 to 67.5 kt, 365 ft low, -13 high
+    as built: guard true, 62.7 kt; throttle 0.62 at once, biggest step 0.27, 1.00 at most, at its stop 18.0 s; 55.8 to 66.4 kt, 374 ft low, -14 high
+Trainer, 1157 kg, flaps 1.00, 65 to 65 kt, seed 172, SPD 65 after 60 s
+    planned : guard true, 62.7 kt; throttle 1.00 at once, biggest step 0.65, 1.00 at most, at its stop 22.9 s; 58.6 to 68.7 kt, 365 ft low, -13 high
+    as built: guard true, 62.7 kt; throttle 0.70 at once, biggest step 0.35, 1.00 at most, at its stop 21.6 s; 58.4 to 68.7 kt, 371 ft low, -13 high
+Trainer, 1157 kg, flaps 1.00, 65 to 65 kt, seed 172, SPD 75 after 60 s
+    planned : guard true, 62.7 kt; throttle 1.00 at once, biggest step 0.65, 1.00 at most, at its stop 36.3 s; 62.6 to 78.2 kt, 371 ft low, -13 high
+    as built: guard true, 62.7 kt; throttle 1.00 at once, biggest step 0.65, 1.00 at most, at its stop 36.4 s; 62.6 to 78.2 kt, 372 ft low, -13 high
+Trainer, 1157 kg, flaps 1.00, 65 to 65 kt, seed 172, SPD 0 after 20 s
+    planned : guard true, 57.0 kt; throttle 1.00 at once, biggest step 0.65, 1.00 at most, at its stop 7.2 s; 55.9 to 66.6 kt, 121 ft low, -11 high
+    as built: guard true, 57.0 kt; throttle 0.74 at once, biggest step 0.39, 0.92 at most, at its stop 0.0 s; 55.8 to 63.3 kt, 123 ft low, -10 high
+Trainer, 1027 kg, flaps 0.00, 65 to 65 kt, still, SPD 0 after 60 s
+    planned : guard true, 60.0 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 5.7 s; 56.9 to 66.7 kt, 206 ft low, -3 high
+    as built: guard true, 60.0 kt; throttle 0.47 at once, biggest step 0.17, 0.77 at most, at its stop 0.0 s; 57.3 to 62.3 kt, 210 ft low, -3 high
+Trainer, 1027 kg, flaps 0.00, 65 to 65 kt, still, SPD 65 after 60 s
+    planned : guard true, 60.0 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 5.7 s; 60.0 to 66.7 kt, 206 ft low, -2 high
+    as built: guard true, 60.0 kt; throttle 0.65 at once, biggest step 0.35, 0.77 at most, at its stop 0.0 s; 60.0 to 67.1 kt, 208 ft low, -2 high
+Trainer, 1027 kg, flaps 0.00, 65 to 65 kt, still, SPD 75 after 60 s
+    planned : guard true, 60.0 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 0.7 s; 60.0 to 79.0 kt, 212 ft low, -2 high
+    as built: guard true, 60.0 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 0.7 s; 60.0 to 79.0 kt, 212 ft low, -2 high
+Trainer, 1027 kg, flaps 0.00, 65 to 65 kt, still, SPD 0 after 20 s
+    planned : guard true, 59.2 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 2.7 s; 58.4 to 65.1 kt, 46 ft low, -1 high
+    as built: guard true, 59.2 kt; throttle 0.50 at once, biggest step 0.20, 0.54 at most, at its stop 0.0 s; 59.2 to 60.5 kt, 49 ft low, -1 high
+Trainer, 1027 kg, flaps 0.00, 65 to 65 kt, seed 172, SPD 0 after 60 s
+    planned : guard true, 62.3 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 5.4 s; 57.1 to 68.3 kt, 202 ft low, -11 high
+    as built: guard true, 62.3 kt; throttle 0.47 at once, biggest step 0.17, 0.81 at most, at its stop 0.0 s; 58.0 to 66.1 kt, 204 ft low, -11 high
+Trainer, 1027 kg, flaps 0.00, 65 to 65 kt, seed 172, SPD 65 after 60 s
+    planned : guard true, 62.3 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 5.4 s; 61.3 to 68.4 kt, 202 ft low, -11 high
+    as built: guard true, 62.3 kt; throttle 0.56 at once, biggest step 0.26, 0.84 at most, at its stop 0.0 s; 60.0 to 69.0 kt, 202 ft low, -11 high
+Trainer, 1027 kg, flaps 0.00, 65 to 65 kt, seed 172, SPD 75 after 60 s
+    planned : guard true, 62.3 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 1.1 s; 62.2 to 80.3 kt, 208 ft low, -11 high
+    as built: guard true, 62.3 kt; throttle 0.92 at once, biggest step 0.62, 1.00 at most, at its stop 1.1 s; 62.2 to 80.3 kt, 208 ft low, -11 high
+Trainer, 1027 kg, flaps 0.00, 65 to 65 kt, seed 172, SPD 0 after 20 s
+    planned : guard true, 57.5 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 2.9 s; 55.6 to 67.8 kt, 52 ft low, -10 high
+    as built: guard true, 57.5 kt; throttle 0.56 at once, biggest step 0.26, 0.60 at most, at its stop 0.0 s; 57.5 to 62.7 kt, 53 ft low, -9 high
+Trainer, 1027 kg, flaps 0.33, 65 to 65 kt, still, SPD 0 after 60 s
+    planned : guard true, 60.0 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 6.0 s; 56.9 to 66.8 kt, 229 ft low, -3 high
+    as built: guard true, 60.0 kt; throttle 0.49 at once, biggest step 0.19, 0.81 at most, at its stop 0.0 s; 57.1 to 62.5 kt, 232 ft low, -3 high
+Trainer, 1027 kg, flaps 0.33, 65 to 65 kt, still, SPD 65 after 60 s
+    planned : guard true, 60.0 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 6.0 s; 60.0 to 66.8 kt, 229 ft low, -2 high
+    as built: guard true, 60.0 kt; throttle 0.67 at once, biggest step 0.37, 0.80 at most, at its stop 0.0 s; 60.0 to 67.2 kt, 230 ft low, -2 high
+Trainer, 1027 kg, flaps 0.33, 65 to 65 kt, still, SPD 75 after 60 s
+    planned : guard true, 60.0 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 1.6 s; 60.0 to 78.6 kt, 234 ft low, -2 high
+    as built: guard true, 60.0 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 1.6 s; 60.0 to 78.6 kt, 234 ft low, -2 high
+Trainer, 1027 kg, flaps 0.33, 65 to 65 kt, still, SPD 0 after 20 s
+    planned : guard true, 59.3 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 2.5 s; 58.5 to 65.2 kt, 59 ft low, -1 high
+    as built: guard true, 59.3 kt; throttle 0.51 at once, biggest step 0.21, 0.57 at most, at its stop 0.0 s; 59.3 to 60.6 kt, 62 ft low, -1 high
+Trainer, 1027 kg, flaps 0.33, 65 to 65 kt, seed 172, SPD 0 after 60 s
+    planned : guard true, 62.3 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 5.6 s; 57.0 to 68.5 kt, 223 ft low, -11 high
+    as built: guard true, 62.3 kt; throttle 0.48 at once, biggest step 0.18, 0.85 at most, at its stop 0.0 s; 57.8 to 66.3 kt, 226 ft low, -11 high
+Trainer, 1027 kg, flaps 0.33, 65 to 65 kt, seed 172, SPD 65 after 60 s
+    planned : guard true, 62.3 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 5.6 s; 61.0 to 68.6 kt, 223 ft low, -11 high
+    as built: guard true, 62.3 kt; throttle 0.58 at once, biggest step 0.28, 0.86 at most, at its stop 0.0 s; 60.2 to 69.0 kt, 223 ft low, -11 high
+Trainer, 1027 kg, flaps 0.33, 65 to 65 kt, seed 172, SPD 75 after 60 s
+    planned : guard true, 62.3 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 2.1 s; 62.2 to 79.9 kt, 229 ft low, -11 high
+    as built: guard true, 62.3 kt; throttle 0.94 at once, biggest step 0.64, 1.00 at most, at its stop 2.2 s; 62.2 to 79.9 kt, 229 ft low, -11 high
+Trainer, 1027 kg, flaps 0.33, 65 to 65 kt, seed 172, SPD 0 after 20 s
+    planned : guard true, 57.3 kt; throttle 1.00 at once, biggest step 0.70, 1.00 at most, at its stop 2.5 s; 55.8 to 67.3 kt, 62 ft low, -11 high
+    as built: guard true, 57.3 kt; throttle 0.59 at once, biggest step 0.29, 0.63 at most, at its stop 0.0 s; 57.0 to 62.6 kt, 64 ft low, -10 high
+Trainer, 1027 kg, flaps 0.67, 65 to 65 kt, still, SPD 0 after 60 s
+    planned : guard true, 60.0 kt; throttle 1.00 at once, biggest step 0.67, 1.00 at most, at its stop 6.6 s; 56.8 to 66.7 kt, 249 ft low, -3 high
+    as built: guard true, 60.0 kt; throttle 0.53 at once, biggest step 0.20, 0.87 at most, at its stop 0.0 s; 56.9 to 62.6 kt, 252 ft low, -3 high
+Trainer, 1027 kg, flaps 0.67, 65 to 65 kt, still, SPD 65 after 60 s
+    planned : guard true, 60.0 kt; throttle 1.00 at once, biggest step 0.67, 1.00 at most, at its stop 6.6 s; 60.0 to 66.7 kt, 249 ft low, -2 high
+    as built: guard true, 60.0 kt; throttle 0.71 at once, biggest step 0.38, 0.86 at most, at its stop 0.0 s; 60.0 to 67.2 kt, 250 ft low, -2 high
+Trainer, 1027 kg, flaps 0.67, 65 to 65 kt, still, SPD 75 after 60 s
+    planned : guard true, 60.0 kt; throttle 1.00 at once, biggest step 0.67, 1.00 at most, at its stop 4.1 s; 60.0 to 77.8 kt, 253 ft low, -2 high
+    as built: guard true, 60.0 kt; throttle 1.00 at once, biggest step 0.67, 1.00 at most, at its stop 4.1 s; 60.0 to 77.8 kt, 253 ft low, -2 high
+Trainer, 1027 kg, flaps 0.67, 65 to 65 kt, still, SPD 0 after 20 s
+    planned : guard true, 59.3 kt; throttle 1.00 at once, biggest step 0.67, 1.00 at most, at its stop 2.8 s; 58.5 to 65.3 kt, 70 ft low, -1 high
+    as built: guard true, 59.3 kt; throttle 0.55 at once, biggest step 0.22, 0.62 at most, at its stop 0.0 s; 59.2 to 60.7 kt, 72 ft low, -1 high
+Trainer, 1027 kg, flaps 0.67, 65 to 65 kt, seed 172, SPD 0 after 60 s
+    planned : guard true, 62.3 kt; throttle 1.00 at once, biggest step 0.67, 1.00 at most, at its stop 5.9 s; 57.0 to 68.5 kt, 243 ft low, -11 high
+    as built: guard true, 62.3 kt; throttle 0.52 at once, biggest step 0.19, 0.91 at most, at its stop 0.0 s; 57.8 to 66.4 kt, 248 ft low, -11 high
+Trainer, 1027 kg, flaps 0.67, 65 to 65 kt, seed 172, SPD 65 after 60 s
+    planned : guard true, 62.3 kt; throttle 1.00 at once, biggest step 0.67, 1.00 at most, at its stop 5.9 s; 60.7 to 68.6 kt, 243 ft low, -11 high
+    as built: guard true, 62.3 kt; throttle 0.62 at once, biggest step 0.29, 0.92 at most, at its stop 0.0 s; 60.5 to 68.9 kt, 244 ft low, -11 high
+Trainer, 1027 kg, flaps 0.67, 65 to 65 kt, seed 172, SPD 75 after 60 s
+    planned : guard true, 62.3 kt; throttle 1.00 at once, biggest step 0.67, 1.00 at most, at its stop 5.2 s; 62.2 to 79.2 kt, 250 ft low, -11 high
+    as built: guard true, 62.3 kt; throttle 0.98 at once, biggest step 0.65, 1.00 at most, at its stop 5.1 s; 62.2 to 79.2 kt, 250 ft low, -11 high
+Trainer, 1027 kg, flaps 0.67, 65 to 65 kt, seed 172, SPD 0 after 20 s
+    planned : guard true, 57.3 kt; throttle 1.00 at once, biggest step 0.67, 1.00 at most, at its stop 2.7 s; 56.0 to 67.3 kt, 72 ft low, -11 high
+    as built: guard true, 57.3 kt; throttle 0.63 at once, biggest step 0.30, 0.68 at most, at its stop 0.0 s; 56.9 to 62.7 kt, 74 ft low, -10 high
+Trainer, 1027 kg, flaps 1.00, 65 to 65 kt, still, SPD 0 after 60 s
+    planned : guard true, 60.0 kt; throttle 1.00 at once, biggest step 0.65, 1.00 at most, at its stop 9.2 s; 56.2 to 66.7 kt, 317 ft low, -4 high
+    as built: guard true, 60.0 kt; throttle 0.60 at once, biggest step 0.25, 1.00 at most, at its stop 3.2 s; 56.1 to 62.8 kt, 322 ft low, -4 high
+Trainer, 1027 kg, flaps 1.00, 65 to 65 kt, still, SPD 65 after 60 s
+    planned : guard true, 60.0 kt; throttle 1.00 at once, biggest step 0.65, 1.00 at most, at its stop 9.2 s; 60.0 to 66.9 kt, 317 ft low, -3 high
+    as built: guard true, 60.0 kt; throttle 0.78 at once, biggest step 0.43, 1.00 at most, at its stop 1.2 s; 60.0 to 67.4 kt, 319 ft low, -3 high
+Trainer, 1027 kg, flaps 1.00, 65 to 65 kt, still, SPD 75 after 60 s
+    planned : guard true, 60.0 kt; throttle 1.00 at once, biggest step 0.65, 1.00 at most, at its stop 15.5 s; 60.0 to 76.8 kt, 318 ft low, -3 high
+    as built: guard true, 60.0 kt; throttle 1.00 at once, biggest step 0.65, 1.00 at most, at its stop 15.5 s; 60.0 to 76.8 kt, 319 ft low, -3 high
+Trainer, 1027 kg, flaps 1.00, 65 to 65 kt, still, SPD 0 after 20 s
+    planned : guard true, 59.3 kt; throttle 1.00 at once, biggest step 0.65, 1.00 at most, at its stop 3.4 s; 58.4 to 65.6 kt, 93 ft low, -1 high
+    as built: guard true, 59.3 kt; throttle 0.63 at once, biggest step 0.28, 0.72 at most, at its stop 0.0 s; 58.8 to 61.0 kt, 97 ft low, -1 high
+Trainer, 1027 kg, flaps 1.00, 65 to 65 kt, seed 172, SPD 0 after 60 s
+    planned : guard true, 62.5 kt; throttle 1.00 at once, biggest step 0.65, 1.00 at most, at its stop 11.3 s; 56.7 to 68.7 kt, 312 ft low, -11 high
+    as built: guard true, 62.5 kt; throttle 0.59 at once, biggest step 0.24, 1.00 at most, at its stop 3.8 s; 57.2 to 66.5 kt, 320 ft low, -11 high
+Trainer, 1027 kg, flaps 1.00, 65 to 65 kt, seed 172, SPD 65 after 60 s
+    planned : guard true, 62.5 kt; throttle 1.00 at once, biggest step 0.65, 1.00 at most, at its stop 7.3 s; 59.9 to 68.8 kt, 312 ft low, -11 high
+    as built: guard true, 62.5 kt; throttle 0.68 at once, biggest step 0.33, 1.00 at most, at its stop 4.3 s; 60.0 to 68.8 kt, 317 ft low, -11 high
+Trainer, 1027 kg, flaps 1.00, 65 to 65 kt, seed 172, SPD 75 after 60 s
+    planned : guard true, 62.5 kt; throttle 1.00 at once, biggest step 0.65, 1.00 at most, at its stop 17.3 s; 62.4 to 78.3 kt, 316 ft low, -11 high
+    as built: guard true, 62.5 kt; throttle 1.00 at once, biggest step 0.65, 1.00 at most, at its stop 17.3 s; 62.4 to 78.3 kt, 317 ft low, -11 high
+Trainer, 1027 kg, flaps 1.00, 65 to 65 kt, seed 172, SPD 0 after 20 s
+    planned : guard true, 57.0 kt; throttle 1.00 at once, biggest step 0.65, 1.00 at most, at its stop 3.0 s; 56.1 to 67.4 kt, 95 ft low, -10 high
+    as built: guard true, 57.0 kt; throttle 0.71 at once, biggest step 0.36, 0.78 at most, at its stop 0.0 s; 56.7 to 63.0 kt, 97 ft low, -10 high
