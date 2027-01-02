@@ -352,7 +352,7 @@ The seven by night are the same, but for a few dots off by 1.
 | Standing | -0.06 ± 0.47 | -0.4% | 0.29 ± 0.20 | -0.20 ± 0.24 |
 | Taking off | 0.23 ± 0.53 | **1.2%**, where 1% is allowed | 0.23 ± 0.25 | -0.01 ± 0.34 |
 
-- **Both are inside the 0.3 ms.** The percentage is over while taking off. No further pairs are flown.
+- **Both are inside the 0.3 ms.** The percentage is over while taking off. **The lead: accepted.** It can't be told from nothing, and no further pairs are flown.
 - **The pairs of the ground's part:** 0.12, 0.90, 0.12, 0.11, 1.11, -0.53, 0.77, -0.26 standing, and 0.13, 1.18, 0.31, 0.11, 0.84, -0.73, 0.77, -0.78 taking off.
 - **The machine was less steady in the last four.** The same old build took 17.4 ms a frame standing, where it had taken 14.4 in December. The agreement on 0.12 ms that I saw in three of the first four pairs isn't in the new ones.
 
@@ -375,5 +375,5 @@ The lead: nothing tested the line that asks the device whether it can read compr
 
 - **Four times it is:** 5.4% is under half of 13.1%. At 1440 x 900 nothing changes, since the floor of 5,600 holds it. Above 2880 x 1800 three times was at the ceiling already.
 - **GP1 still fails as worded at 2880 x 1800,** where 2% is allowed. From 3456 x 2234 up it stays at 16%, which the lead accepted, for main too. Which picture goes first when the view will come back is open, and not for now.
-- **GP4 fails as worded at the ceiling, by 0.5 MB.** This card takes 87,552 bytes for a picture of 87,408, and the plain ground colour is one more. So 8,000 pictures are 700.5 MB, where 700 are allowed. That's so at every size that reaches the ceiling. It's with the lead.
+- **GP4 fails as worded at the ceiling, by 0.5 MB.** This card takes 87,552 bytes for a picture of 87,408, and the plain ground colour is one more. So 8,000 pictures are 700.5 MB, where 700 are allowed. That's so at every size that reaches the ceiling, and with four times 2880 x 1800 is one of them. **The lead: accepted, and 8,000 stays.** The gate is there to bound the memory, and it does. 7,990 would only fit the number to this card.
 - **The planted bug** is now three times in place of four.
