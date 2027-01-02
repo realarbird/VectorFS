@@ -173,7 +173,7 @@ Ten looks of 60 degrees in the game, left and right in turn, 500 ft over the val
 
 **GN7: pass.** The eleven pictures are the same to the byte with limit 2 and the kept bounds, and without them.
 
-**GN5's flights: pass,** read as "old and new differ by less than two old flights do" (`gn5.py`). Pieces built, at 1440 x 900:
+**GN5's flights fail as worded, accepted by the lead** (09:54 UTC). The gate asks for the spread of two old flights, and two flights with everything in are below it: Jackson Hole's 3,032 by 21, Kennedy's 7,040 by 31. I had read the words too kindly and called it a pass. Pieces built, at 1440 x 900 (`gn5.py`):
 
 | | Without limit 2 | With it | With the kept bounds too |
 | --- | --- | --- | --- |
@@ -181,4 +181,4 @@ Ten looks of 60 degrees in the game, left and right in turn, 500 ft over the val
 | Jackson Hole, whole flight | 8,043 | 8,039; 8,048 | 8,058 |
 | Kennedy, whole flight | 7,071; 7,115 | | 7,040 |
 
-The pieces let go follow from these: the same 4,000 are kept at the end. One flight in four, 3,032, is 21 under the lowest old one.
+The pieces let go follow from these: the same 4,000 are kept at the end. **Why it's accepted:** the gate is there to catch pieces built again for nothing, and these are fewer, not more. The count without a card is the same to the piece, and that's the part that can be exact.
