@@ -47,7 +47,9 @@ pub(crate) enum Step {
     /// Draw nothing: there's no airport, or no surface to lay it on.
     Clear,
     /// Upload this mesh, the current generation's, in place of what's drawn.
-    Upload(Geometry),
+    /// When `immediate` is `false`, `AirportPass` uploads it in parts and calls
+    /// `AirportController::mark_shown(generation)` once the final chunk lands.
+    Upload { generation: u64, mesh: Box<Geometry>, immediate: bool },
 }
 
 /// The pass's side of the rebuilds: what it last asked for, and the worker, started the first
@@ -62,6 +64,11 @@ pub(crate) struct Rebuilds {
 }
 
 impl Rebuilds {
+    /// The generation last asked for (built inline, sent to the worker, or cleared).
+    pub(crate) fn requested(&self) -> Option<u64> {
+        self.requested
+    }
+
     /// Once a frame: the controller's generation, asked for once, and the mesh to draw.
     pub(crate) fn step(&mut self, controller: &AirportController) -> Step {
         let (generation, wait, inputs) = {
@@ -73,12 +80,12 @@ impl Rebuilds {
             self.requested = Some(generation);
             match inputs {
                 None => {
-                    controller.lock().shown = Some(generation);
+                    controller.mark_shown(generation);
                     return Step::Clear;
                 }
                 Some(inputs) if wait => {
-                    controller.lock().shown = Some(generation);
-                    return Step::Upload(inputs.build());
+                    controller.mark_shown(generation);
+                    return Step::Upload { generation, mesh: Box::new(inputs.build()), immediate: true };
                 }
                 Some(inputs) => self.builder.get_or_insert_with(Builder::new).request(generation, inputs),
             }
@@ -90,10 +97,7 @@ impl Rebuilds {
             return Step::Keep;
         }
         match mesh {
-            Built::Mesh(mesh) => {
-                controller.lock().shown = Some(generation);
-                Step::Upload(mesh)
-            }
+            Built::Mesh(mesh) => Step::Upload { generation, mesh: Box::new(mesh), immediate: false },
             Built::Failed(reason) => {
                 if !std::mem::replace(&mut self.logged, true) {
                     log::warn!("the airport's mesh couldn't be built: {reason}; the last one stays");
@@ -325,7 +329,12 @@ mod tests {
         let started = Instant::now();
         loop {
             match rebuilds.step(controller) {
-                Step::Upload(mesh) => return mesh,
+                Step::Upload { generation, mesh, immediate } => {
+                    if !immediate {
+                        controller.mark_shown(generation);
+                    }
+                    return *mesh;
+                }
                 Step::Clear => panic!("cleared while waiting for a mesh"),
                 Step::Keep => {}
             }
@@ -427,7 +436,10 @@ mod tests {
         let started = Instant::now();
         while rebuilds.builder().unwrap().started().len() < 2 || shown(&controller) != Some(third) {
             match rebuilds.step(&controller) {
-                Step::Upload(_) => uploads += 1,
+                Step::Upload { generation, .. } => {
+                    controller.mark_shown(generation);
+                    uploads += 1;
+                }
                 Step::Clear => panic!("cleared"),
                 Step::Keep => {}
             }
@@ -436,7 +448,7 @@ mod tests {
         }
         // Anything still to come back is looked at too.
         std::thread::sleep(Duration::from_millis(200));
-        if matches!(rebuilds.step(&controller), Step::Upload(_)) {
+        if matches!(rebuilds.step(&controller), Step::Upload { .. }) {
             uploads += 1;
         }
         let built = rebuilds.builder().unwrap().started();
@@ -536,7 +548,10 @@ mod tests {
         let surface = ground(&hold);
         controller.set_surface(surface.clone());
         let mut rebuilds = Rebuilds::default();
-        let Step::Upload(mesh) = rebuilds.step(&controller) else { panic!("not built at once") };
+        let Step::Upload { mesh, immediate, .. } = rebuilds.step(&controller) else {
+            panic!("not built at once")
+        };
+        assert!(immediate, "sync build was marked deferred");
         assert!(!mesh.indices.is_empty());
         let calls = surface.calls.load(Ordering::SeqCst);
         assert!(calls > 0);

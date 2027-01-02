@@ -47,6 +47,10 @@ impl TurfMesh {
             all: indices.len() as u32,
         })
     }
+
+    pub(crate) fn from_buffers(vertices: wgpu::Buffer, indices: wgpu::Buffer, grass: u32, all: u32) -> Self {
+        Self { vertices, indices, grass, all }
+    }
 }
 
 struct Pipelines {

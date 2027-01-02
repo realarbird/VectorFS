@@ -10,6 +10,7 @@ mod geometry;
 pub mod kit;
 mod kit_procedural;
 mod turf;
+mod upload;
 
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -335,6 +336,14 @@ impl AirportController {
         let state = self.lock();
         state.shown == Some(state.generation)
     }
+
+    pub(crate) fn mark_shown(&self, generation: u64) {
+        self.lock().shown = Some(generation);
+    }
+
+    pub(crate) fn build_in_background(&self) -> bool {
+        self.lock().build_in_background
+    }
 }
 
 struct Mesh {
@@ -360,6 +369,7 @@ pub struct AirportPass {
     controller: AirportController,
     rebuilds: builder::Rebuilds,
     mesh: Option<Mesh>,
+    staged: Option<upload::StagedUpload>,
     uniform: wgpu::Buffer,
     group: wgpu::BindGroup,
     pipelines: Hot<Pipelines>,
@@ -420,6 +430,7 @@ impl AirportPass {
             controller: AirportController::default(),
             rebuilds: builder::Rebuilds::default(),
             mesh: None,
+            staged: None,
             uniform,
             group,
             pipelines,
@@ -435,51 +446,50 @@ impl AirportPass {
         self.controller.clone()
     }
 
-    /// A built mesh, uploaded in place of the one drawn.
+    /// A built mesh, uploaded immediately in place of the one drawn.
     fn upload(&mut self, gpu: &Gpu, built: Geometry) {
-        if built.indices.is_empty() && built.turf.is_empty() {
-            self.mesh = None;
-            return;
+        self.mesh = upload::upload_immediate(gpu, built);
+        if self.mesh.is_some() {
+            self.built += 1;
         }
-        let buffer = |label, bytes: &[u8], usage| {
-            let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some(label),
-                size: bytes.len().max(4) as u64,
-                usage: usage | wgpu::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
-            });
-            gpu.queue.write_buffer(&buffer, 0, bytes);
-            buffer
-        };
-        let instances = gpu.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("airport lights"),
-            size: (built.lights.len().max(1) * size_of::<LightInstance>()) as u64,
-            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        let floods = flood_lamps(built.anchor, &built.floods);
-        self.mesh = Some(Mesh {
-            anchor: built.anchor,
-            vertices: buffer(
-                "airport vertices",
-                bytemuck::cast_slice(&built.vertices),
-                wgpu::BufferUsages::VERTEX,
-            ),
-            indices: buffer(
-                "airport indices",
-                bytemuck::cast_slice(&built.indices),
-                wgpu::BufferUsages::INDEX,
-            ),
-            index_count: built.indices.len() as u32,
-            light_ups: built.lights.iter().map(|light| geometry::geodetic_up(light.ecef)).collect(),
-            lights: built.lights,
-            instances,
-            turf: TurfMesh::new(gpu, &built.turf),
-            floods: flood_buffer(gpu, &floods),
-            uplight: floods.iter().map(|lamp| lamp.uplight(built.anchor)).collect(),
-            up: zenith(built.anchor),
-        });
-        self.built += 1;
+    }
+
+    /// Applies one `builder::Step` and advances any in-flight staged upload by at most `budget`
+    /// bytes.
+    fn apply_step(&mut self, gpu: &Gpu, step: builder::Step, budget: usize) {
+        match step {
+            builder::Step::Keep => {
+                if let Some(staged) = &self.staged
+                    && self.rebuilds.requested() != Some(staged.generation())
+                {
+                    self.staged = None;
+                }
+            }
+            builder::Step::Clear => {
+                self.staged = None;
+                self.mesh = None;
+            }
+            builder::Step::Upload { mesh, immediate: true, .. } => {
+                self.staged = None;
+                self.upload(gpu, *mesh);
+            }
+            builder::Step::Upload { generation, mesh, immediate: false } => {
+                self.staged = Some(upload::StagedUpload::new(generation, *mesh));
+            }
+        }
+        if let Some(mut staged) = self.staged.take() {
+            let step_budget = if self.controller.build_in_background() { budget } else { usize::MAX };
+            match staged.step(gpu, step_budget) {
+                Some(done) => {
+                    self.mesh = done.mesh;
+                    if self.mesh.is_some() {
+                        self.built += 1;
+                    }
+                    self.controller.mark_shown(done.generation);
+                }
+                None => self.staged = Some(staged),
+            }
+        }
     }
 }
 
@@ -490,11 +500,8 @@ impl GeometryPass for AirportPass {
     }
 
     fn prepare(&mut self, gpu: &Gpu, view: &FrameView) {
-        match self.rebuilds.step(&self.controller) {
-            builder::Step::Keep => {}
-            builder::Step::Clear => self.mesh = None,
-            builder::Step::Upload(built) => self.upload(gpu, built),
-        }
+        let step = self.rebuilds.step(&self.controller);
+        self.apply_step(gpu, step, upload::UPLOAD_CHUNK_BYTES);
         let Some(mesh) = &self.mesh else { return };
         let offset = (mesh.anchor - view.eye_ecef).as_vec3();
         let per_pixel = view.fov_y / view.viewport.1.max(1) as f32;
@@ -1018,5 +1025,192 @@ mod tests {
         let (shown, peak) = sprite(size, intensity, 1.5, per_pixel);
         assert_eq!(shown, 34.0);
         assert!((peak - lens).abs() < 1e-6 * lens);
+    }
+
+    fn kjac_fixture() -> (vfs_world::airports::Airport, Arc<dyn TerrainSampler>, Geometry) {
+        let airport = vfs_world::airports::find_airport("KJAC").unwrap();
+        let surface: Arc<dyn TerrainSampler> = Arc::new(Flat);
+        let plan = TaxiwayPlan::for_airport(&airport);
+        let geom = Geometry::build_with(&airport, Some("19"), surface.as_ref(), &plan);
+        (airport, surface, geom)
+    }
+
+    fn kjac_view(airport: &vfs_world::airports::Airport) -> vfs_render::FrameInputs {
+        let r = airport.runways.iter().find(|r| r.id == "19").unwrap();
+        let [_, _, down] = vfs_core::geodesy::ned_basis(r.lat, r.lon).map(DVec3::from_array);
+        let threshold = DVec3::from(vfs_core::geodesy::to_ecef(r.lat, r.lon, 10.0));
+        let along =
+            (DVec3::from(vfs_core::geodesy::to_ecef(r.end_lat, r.end_lon, 10.0)) - threshold).normalize();
+        let eye = threshold - along * 2_000.0 - down * 2_000.0 * 3f64.to_radians().tan();
+        let forward = (threshold + along * (0.5 * r.length) - eye).normalize();
+        let up = (-down - forward * forward.dot(-down)).normalize();
+        vfs_render::FrameInputs {
+            eye_ecef: eye,
+            forward: forward.as_vec3(),
+            up: up.as_vec3(),
+            fov_y: 30f32.to_radians(),
+            sun: (down * 0.5 + along).normalize().as_vec3(),
+            exposure: vfs_render::Exposure::Manual(0.18 * 8192.0),
+            dt: 1.0 / 60.0,
+        }
+    }
+
+    /// Gates RU2 & RU3: staging leaves the previous mesh drawn, keeps `built()` false and
+    /// `self.built` unchanged until the final chunk lands; `Clear`, superseding `Upload`, and
+    /// empty background meshes behave cleanly.
+    #[test]
+    fn ru2_ru3_staged_upload_lifecycle_and_cancellation() {
+        let Some(mut capture) = vfs_render::Capture::for_test(64, 64) else { return };
+        let (gpu, renderer) = capture.parts();
+        let mut pass = AirportPass::new(gpu, renderer.view_layout());
+        let controller = pass.controller();
+        let (airport, surface, geom) = kjac_fixture();
+        let build = || {
+            let plan = TaxiwayPlan::for_airport(&airport);
+            Geometry::build_with(&airport, Some("19"), surface.as_ref(), &plan)
+        };
+        controller.set_build_in_background(true);
+        controller.set_surface(surface.clone());
+        controller.set_airport(Some(airport.clone()), Some("19".into()));
+
+        // Seed an initial mesh immediately so we can confirm staging keeps it drawn.
+        let initial_gen = controller.lock().generation;
+        pass.apply_step(
+            gpu,
+            builder::Step::Upload { generation: initial_gen, mesh: Box::new(geom), immediate: true },
+            16 * 1024,
+        );
+        controller.mark_shown(initial_gen);
+        assert!(pass.mesh.is_some() && pass.built == 1 && controller.built());
+        let first_anchor = pass.mesh.as_ref().unwrap().anchor;
+
+        // Start a staged upload for generation + 1 with a tiny budget (many chunks).
+        let next_gen = initial_gen + 1;
+        controller.lock().generation = next_gen;
+        let mut shifted = build();
+        shifted.anchor += DVec3::new(1.0, 0.0, 0.0);
+        pass.apply_step(
+            gpu,
+            builder::Step::Upload { generation: next_gen, mesh: Box::new(shifted), immediate: false },
+            16 * 1024,
+        );
+        assert!(pass.staged.is_some(), "expected multi-step upload");
+        assert!(!controller.built(), "RU2: built() became true before final chunk");
+        assert_eq!(pass.built, 1, "RU2: built counter incremented early");
+        assert_eq!(pass.mesh.as_ref().unwrap().anchor, first_anchor, "RU2: previous mesh replaced early");
+
+        // Because rebuilds.requested() hasn't been driven, test cancellation directly first:
+        pass.apply_step(gpu, builder::Step::Keep, 16 * 1024);
+        assert!(pass.staged.is_none(), "RU3: stale staged upload should drop when requested != gen");
+        assert_eq!(pass.mesh.as_ref().unwrap().anchor, first_anchor);
+
+        // Now drive with a matching rebuilds.requested() through completion.
+        let _ = pass.rebuilds.step(&controller);
+        controller.set_build_in_background(true);
+        let gen2 = controller.lock().generation;
+        let started = std::time::Instant::now();
+        let step = loop {
+            match pass.rebuilds.step(&controller) {
+                builder::Step::Upload { generation, mesh, immediate: false } if generation == gen2 => {
+                    break builder::Step::Upload { generation, mesh, immediate: false };
+                }
+                builder::Step::Keep => {
+                    assert!(started.elapsed() < std::time::Duration::from_secs(30));
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                }
+                _ => panic!("unexpected step"),
+            }
+        };
+        let mut steps = 1usize;
+        pass.apply_step(gpu, step, 16 * 1024);
+        while pass.staged.is_some() {
+            assert!(!controller.built(), "RU2: marked shown mid-upload");
+            assert_eq!(pass.built, 1, "RU2: built incremented mid-upload");
+            assert!(pass.mesh.is_some(), "RU2: previous mesh lost mid-upload");
+            pass.apply_step(gpu, builder::Step::Keep, 16 * 1024);
+            steps += 1;
+        }
+        assert!(steps > 1, "expected multiple upload frames, got {steps}");
+        assert!(controller.built() && pass.built == 2 && pass.mesh.is_some());
+
+        // Superseding Upload drops the older staged upload without incrementing `built`.
+        let gen3 = gen2 + 1;
+        pass.apply_step(
+            gpu,
+            builder::Step::Upload { generation: gen2, mesh: Box::new(build()), immediate: false },
+            16 * 1024,
+        );
+        assert!(pass.staged.is_some());
+        pass.apply_step(
+            gpu,
+            builder::Step::Upload { generation: gen3, mesh: Box::new(build()), immediate: false },
+            16 * 1024,
+        );
+        assert_eq!(pass.staged.as_ref().unwrap().generation(), gen3);
+        assert_eq!(pass.built, 2);
+
+        // Clear drops staged and clears mesh.
+        pass.apply_step(gpu, builder::Step::Clear, 16 * 1024);
+        assert!(pass.staged.is_none() && pass.mesh.is_none());
+
+        // Empty background mesh clears mesh and marks shown.
+        let empty = Geometry {
+            anchor: DVec3::ZERO,
+            vertices: Vec::new(),
+            indices: Vec::new(),
+            lights: Vec::new(),
+            floods: Vec::new(),
+            turf: Default::default(),
+        };
+        let gen4 = gen3 + 1;
+        controller.lock().generation = gen4;
+        pass.apply_step(
+            gpu,
+            builder::Step::Upload { generation: gen4, mesh: Box::new(empty), immediate: false },
+            16 * 1024,
+        );
+        assert!(pass.staged.is_none() && pass.mesh.is_none() && controller.built());
+    }
+
+    /// Gates RU4 & RU5: rendering KJAC with synchronous immediate upload (1 frame) vs multi-frame
+    /// background staged upload produces bit-identical pixels.
+    #[test]
+    fn ru4_ru5_staged_upload_matches_immediate_pixels() {
+        let Some(mut sync_cap) = vfs_render::Capture::for_test(320, 240) else { return };
+        let Some(mut bg_cap) = vfs_render::Capture::for_test(320, 240) else { return };
+        let airport = vfs_world::airports::find_airport("KJAC").unwrap();
+        let still = vfs_render::FrameInputs { dt: 0.0, ..kjac_view(&airport) };
+
+        // Synchronous upload (RU5): completes inside a single frame().
+        let mut sync_ctrl = None;
+        sync_cap.add_pass_with(|gpu, layout| {
+            let pass = AirportPass::new(gpu, layout);
+            sync_ctrl = Some(pass.controller());
+            Box::new(pass)
+        });
+        let sync_ctrl = sync_ctrl.unwrap();
+        sync_ctrl.set_surface(Arc::new(Flat));
+        sync_ctrl.set_airport(Some(airport.clone()), Some("19".into()));
+        let sync_pixels = sync_cap.frame(&still).unwrap();
+        assert!(sync_ctrl.built(), "RU5: sync upload did not complete in one frame");
+
+        // Background staged upload (RU4): stays hidden until complete, then matches bit-for-bit.
+        let mut bg_ctrl = None;
+        bg_cap.add_pass_with(|gpu, layout| {
+            let pass = AirportPass::new(gpu, layout);
+            bg_ctrl = Some(pass.controller());
+            Box::new(pass)
+        });
+        let bg_ctrl = bg_ctrl.unwrap();
+        bg_ctrl.set_build_in_background(true);
+        bg_ctrl.set_surface(Arc::new(Flat));
+        bg_ctrl.set_airport(Some(airport), Some("19".into()));
+        let started = std::time::Instant::now();
+        let mut bg_pixels = Vec::new();
+        while !bg_ctrl.built() {
+            assert!(started.elapsed() < std::time::Duration::from_secs(30), "mesh never finished");
+            bg_pixels = bg_cap.frame(&still).unwrap();
+        }
+        assert_eq!(sync_pixels, bg_pixels, "RU4: staged pixels differ from immediate pixels");
     }
 }

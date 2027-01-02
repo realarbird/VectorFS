@@ -82,3 +82,21 @@ staged upload.
 - Changing `UPLOAD_CHUNK_BYTES` to be frame-time adaptive (512 KiB is a simple deterministic cap;
   the user/lead can adjust if the M4 bench suggests another value).
 - Touching any M7, `vfs-terrain`, `vfs-scenery`, or autopilot code.
+
+## As run (2 January 2027)
+
+Branch: `antigravity/runways-staged-upload` (from lane code `655a1455c0703db896ad30d5b175f288df71dbc`).
+Files changed: `crates/vfs-airport/src/upload.rs` (new), `crates/vfs-airport/src/builder.rs`,
+`crates/vfs-airport/src/turf.rs`, `crates/vfs-airport/src/lib.rs`.
+`Step::Upload` boxes `Geometry` to satisfy `clippy::large_enum_variant`.
+
+| Gate | Result |
+| --- | --- |
+| **RU1** | **Passes.** `ru1_chunks_are_bounded_aligned_and_exact`, `ru1_turf_bare_without_grass_starts_at_zero`, `ru1_turf_bare_follows_grass_at_exact_offset`, and `ru1_kjfk_scale_budget_report` pass. On a 9,048,000-byte KJFK-scale synthetic mesh: 18 frames, peak 524,288 bytes/frame (512 KiB) |
+| **RU2** | **Passes.** `ru2_ru3_staged_upload_lifecycle_and_cancellation` confirms `built()` stays `false`, `self.built` stays `1`, and `self.mesh` keeps the previous anchor until the final chunk lands (16 KiB test budget, multi-step) |
+| **RU3** | **Passes.** Confirmed stale `rebuilds.requested()` drop, superseding `Upload` drop without incrementing `built`, `Clear` drop + clear, and empty background mesh clear + `mark_shown` |
+| **RU4** | **Passes.** `ru4_ru5_staged_upload_matches_immediate_pixels` confirms 0 differing bytes between synchronous and background staged upload at KJAC (320x240, `dt = 0.0`). Note: uses default 512 KiB budget at KJAC; multi-chunk offset stitching is tested directly by RU1 |
+| **RU5** | **Passes.** Synchronous mode completes in a single `frame()` with `controller.built() == true`; all 8 `builder::tests::*` pass |
+| **RU6** | **5/5 caught** (all files restored with matching SHA-256): P1 `mark_shown` before final chunk (`rc=101`), P2 exceed `UPLOAD_CHUNK_BYTES` (`rc=101`), P3 wrong `dst_offset` for `TurfBare` (`rc=101`), P4 keep `staged` on `Clear` (`rc=101`), P5 clear `self.mesh` when starting staged upload (`rc=101`) |
+| **RU7** | `cargo fmt --check -p vfs-airport` clean; `cargo clippy -p vfs-airport --locked --all-targets -- -D warnings` clean; full `cargo test -p vfs-airport --locked` passed (all lib + integration test binaries, including `background_build`: 23 frames during 1.86 s build, slowest 73.5 ms, 0 lit before / 441 after). After boxing `Geometry` in `Step::Upload`, re-ran `fmt --check`, `clippy`, `ru*` (25/25 filtered), and `builder::tests::` (8/8). No real KJFK streamed tiles were available in this container to benchmark wall-clock upload ms on GPU; full `cargo xtask verify` and `cross-check.sh` noted in review request |
+
