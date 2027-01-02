@@ -355,13 +355,13 @@ shadow map with today's cells (F6).
 
 | Gate | Result |
 | --- | --- |
-| **F1** | Pass, 2 January 2027: 1,925 pictures, the bench suite's twelve among them, and each one is the same to the byte as before the change (`a1a200df` against `ce4ab382`). See "A rule I broke" below for the suite's twelve |
+| **F1** | Pass, 2 January 2027: 1,925 pictures, the bench suite's twelve among them, and each one is the same to the byte as before the change (`a1a200df` against `ce4ab382`). See "A rule I broke" below for the suite's twelve. **Again on the code that's to land,** with the stand-in's pictures of the ground (`9a457885` against `fe955eaf`): 1,925 pictures, and none differs |
 | **F2** | Pass: 0.93 edges a kilometre became 2.06, 2.2 times as many, and 0.381 of the sky hidden became 0.386. 36 places, 8 frames each |
 | **F3** | Pass: at most 0.34 like itself at 1 km or more, over the equator. 0.26 at Jackson Hole and 0.25 at 69° N. Today's cells: 0.50, 0.35 and 0.35 |
 | **F4** | **Failed at first,** at 2.35 times today's grain near the horizon where 1.5 is allowed. Passes with more steps, see below: 1.17 times at 3.5°, and 0.24 and 0.00 times at 15° and 60°. **That's one sky, and in nine it isn't a pass as worded: 5 of 27 views are over 1.5.** See "F4 in nine skies" below |
 | **F5** | Pass. The climb: a pixel changes by 56, 107 and 133 levels at most in a metre with each layer alone, and by 95 with all three. Flying 6 km level across 28 edges of the finer tile: 102 levels at most at an edge, 114 in the metres beside them |
 | **F6** | Pass: each channel is its own layer's shadow, 0 off. The shadow map has 29,219 edges where today's cells give 13,552. The sun through both layers is their product to 0.0000. A deck under a middle overcast is 0.400 as bright as in the open |
-| **F7** | *Still to come, on the commit that's to land* |
+| **F7** | Pass, 2 January 2027, on `fe955eaf`: the full verify ends with exit 0, 1,811 passed, none failed and 330 ignored. Windows and macOS are clean. `9dd9a4e7` on the branch is the same code, as only notes came between |
 
 **What changed from the plan:**
 
