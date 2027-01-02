@@ -1,0 +1,17 @@
+loading        the two choosings  8.20 ->  1.04 (-7.16); whole frame 15.77 ->  8.19; pairs -7.93 -6.39; frames [1, 1, 1, 1]
+      longer: handing in                               middle +0.07, mean +0.07  (mean before 0.17)
+      longer: prepare cockpit/rest                     middle +0.08, mean +0.08  (mean before 0.12)
+      longer: product ui                               middle +0.05, mean +0.05  (mean before 0.10)
+      longer: recording/finish                         middle +0.80, mean +0.80  (mean before 2.44)
+      longer: recording/geometry                       middle +0.20, mean +0.20  (mean before 0.42)
+      longer: recording/shadows                        middle +0.14, mean +0.14  (mean before 0.27)
+      longer: recording/view                           middle +0.10, mean +0.10  (mean before 0.17)
+      longer: the panel/rest                           middle +0.06, mean +0.06  (mean before 0.24)
+standing       the two choosings  7.54 ->  0.78 (-6.76); whole frame 14.55 ->  8.07; pairs -6.91 -6.61; frames [2285, 2563, 2698, 2683]
+      longer: recording/finish                         middle +0.08, mean +0.12  (mean before 2.78)
+      longer: the panel/its commands                   middle +0.17, mean +0.11  (mean before 0.53)
+taking off     the two choosings  7.99 ->  0.87 (-7.12); whole frame 15.98 ->  9.64; pairs -7.27 -6.96; frames [1306, 1578, 1757, 1707]
+      longer: recording/finish                         middle +0.24, mean +0.30  (mean before 3.01)
+      longer: the panel/its commands                   middle +0.17, mean +0.15  (mean before 1.07)
+to the city    the two choosings  8.38 ->  0.85 (-7.53); whole frame 14.66 ->  6.83; pairs -7.60 -7.46; frames [12060, 12846, 14560, 14458]
+over the city  the two choosings  8.70 ->  0.87 (-7.83); whole frame 16.42 ->  7.21; pairs -7.91 -7.76; frames [2668, 2707, 3578, 3594]

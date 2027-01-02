@@ -90,7 +90,7 @@ The two choosings go from 7.9 ms to about 1.5 at Jackson Hole, standing. A looku
 | 3456 x 2160, taking off | 47.39 | **31.18** | -16.22 ± 1.43 | 29.58 to 12.65 | 1.47 ± 0.61 |
 
 - **Limit 2's own cost, without the kept bounds:** the ground's part is 0.26 ± 0.05 ms longer at 1440 x 900 standing and -0.30 ± 0.36 taking off. At 3456 x 2160 it's -0.11 ± 1.27 and 0.20 ± 0.38. In December, before the mend for out-of-date pieces, the last one was 1.40 ± 0.52.
-- **One part is longer:** at 3456 x 2160, taking off, all that isn't the ground takes 1.47 ± 0.61 ms more. I haven't looked for the cause.
+- **One part is longer:** at 3456 x 2160, taking off, all that isn't the ground takes 1.47 ± 0.61 ms more. 1.30 of it is finishing the recorded commands for the card, which takes 8.2 ms there. Part of the cause: frames come faster, so the finer ground is there sooner. In those seconds 7% more is drawn, 1,971 draws for 1,847 (`draws6.py`). That accounts for some 0.6 ms. The rest I can't explain.
 - **This machine draws without a graphics card,** and its processor is slower than a Mac's. So the milliseconds are this machine's. What's saved is arithmetic on the main thread, and that's saved on any machine.
 
 **GN2: fails as worded,** timed again on this code. Flights at 3456 x 2160 with some 8,900 pieces kept, 9,284 at the most:
@@ -106,3 +106,17 @@ The two choosings go from 7.9 ms to about 1.5 at Jackson Hole, standing. A looku
 - **The same code without the kept bounds** had 0.61 to 0.64 in the middle and 1.53 at the worst, in the same four rounds.
 - **A frame that lets pieces go is still shorter than before,** since the choosing takes some 20 ms less at this size.
 - **The lead: accepted as failed as worded** (07:18 UTC). Looking only every few frames can follow as a measurement of its own, after Jackson Hole's buildings.
+
+### KB6, 2 January 2027 (07:07 to 07:34 UTC)
+
+Whole warm flights to Jackson Hole at 1440 x 900, two without the kept bounds and two with, in turn (`kb6.py`):
+
+| Phase | The two choosings, ms | Less by | 4 ms asked | The whole frame, ms |
+| --- | --- | --- | --- | --- |
+| Standing | 7.54 to 0.78 | 6.76 | **pass** | 14.55 to 8.07 |
+| Taking off | 7.99 to 0.87 | 7.12 | | 15.98 to 9.64 |
+| To the city | 8.38 to 0.85 | 7.53 | | 14.66 to 6.83 |
+| Over the city | 8.70 to 0.87 | 7.83 | **pass** | 16.42 to 7.21 |
+
+- **I expected 1.5 ms standing,** and it's 0.8.
+- **"No other part over 0.2 ms more" fails as worded, by 0.04 ms,** in one part and one phase. Taking off, finishing the recorded commands takes 0.24 ms more in the middle. It's the same part as above, and in all the other phases it's under the 0.2.
