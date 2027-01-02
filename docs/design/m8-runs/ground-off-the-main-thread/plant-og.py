@@ -20,6 +20,7 @@ plants=[
 ("16 woken in every frame",B,"let wake = *waiting && (build || !left.is_empty());","let wake = true;"),
 ("17a never woken when there's room again",B,"let wake = desk.waiting && !taken.0.is_empty() && !desk.wanted.is_empty();","let wake = false;"),
 ("17b nor by the new list",B,"let wake = *waiting && (build || !left.is_empty());","let wake = *waiting && !left.is_empty();"),
+("17c nor by it while something is finished",B,"let build = !list.is_empty() && finished.len() < FINISHED;","let build = !list.is_empty() && finished.is_empty();"),
 ("18 the frame frees the old ground",B,"left.extend(from.take_if(|old| !same(old)));","drop(from.take_if(|old| !same(old)));"),
 ("18b nobody is woken to free it",B,"(build || !left.is_empty())","build"),
 ("19 filled with other points",B,"let points = fill(&built.vertices);","let mut other = built.vertices.clone();\n                    other.rotate_left(1);\n                    let points = fill(&other);"),

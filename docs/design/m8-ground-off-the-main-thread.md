@@ -195,3 +195,12 @@ The right column was known when the 0.05 was chosen: the code before the revisio
 At Jackson Hole most of them are in the recording, the pictures and the tiles' arrivals. Part of it has nothing to do with the thread: the worst full-screen frame with the frame's own building waited 9.62 ms in its building. **Written in advance:** the revision makes its buffers on the thread, so it can add to these. If its mean at 1440 x 900 is over 10 at Jackson Hole or over 6 at Kennedy (7 and 3 now), it doesn't land until that's explained, with the allocator's lock looked at first. This is no gate for the code as it's checked.
 
 **What's first now** among the hitches that are a job of ours is the sending of the draw list (`prepare terrain/sending`): 410 ms over the ordinary frame at Jackson Hole, 205 at Kennedy, 1,058 at 3456 x 2160. Claude2 looks at it after these flights. Each draw takes a slot of 256 bytes, and wgpu makes a new buffer for the whole list in every frame.
+
+### Claude2's review of the code (12:13 UTC)
+
+**Nothing found that should stop it.** It read the waking, what counts as pending, the loop after a build, the closing and the freeing of the old ground. It also wrote a stress test of its own: nodes that cost next to nothing, so that the frame and the thread meet at every step, with changing grounds and lists. In some 2.9 million frames every piece came, each once, and the thread never slept beside work it could do. With "asleep" set after the lock is let go, it failed after 1,870 rounds.
+
+- **A gap in my tests, from its list of plants:** a new list that arrives while finished pieces aren't taken yet has to wake the thread. The frame takes them just before, so it would cost a frame and no more. A test holds it now, with a plant of its own (17c). It's test code only, on top of `c85bbce4`.
+- **Left as it is:** if the card is lost for good, a piece that can't get a buffer is built again and again. The window ends by then ("window surface lost"). Nobody has tried it.
+
+The revision's 18 flights are in the air until about 14:30 UTC.
