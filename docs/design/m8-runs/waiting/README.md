@@ -1,13 +1,13 @@
 # Code that waits for its gates
 
-**Four commits are on Claude2's branch to be read, and don't land yet** (2 January 2027, 07:20 UTC). Who merges the branch before then gets them too.
+**Four commits are on Claude2's branch to be read, and don't land yet** (2 January 2027, 09:55 UTC). Who merges the branch before then gets them too. **All their gates are through.** They wait for the user's look at the before and after page (`m8-ground-pictures.md`), and land together.
 
-| Commit | What | What it waits for |
+| Commit | What | Its gates |
 | --- | --- | --- |
-| `69101f57` | the ground's pictures compressed, four times those in use kept | the user's look at the before and after page (`m8-ground-pictures.md`) |
-| `62313bd7` | the limit on kept pieces follows the window | GP2 as worded at all five sizes (`m8-ground-pieces.md`) |
-| `055359a3` | the ground's bounds kept from frame to frame | KB4 (`m8-kept-bounds.md`) |
-| `f7fb6e4b` | a test for the kept bounds, no other code | goes with them |
+| `69101f57` | the ground's pictures compressed, four times those in use kept | `m8-ground-pictures.md` |
+| `62313bd7` | the limit on kept pieces follows the window | `m8-ground-pieces.md` |
+| `055359a3` | the ground's bounds kept from frame to frame | `m8-kept-bounds.md` |
+| `f7fb6e4b` | a test for the kept bounds, no other code | `m8-kept-bounds.md` |
 
 One more is here as a patch, so that a lost machine doesn't lose it:
 

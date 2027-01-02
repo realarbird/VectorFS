@@ -168,3 +168,17 @@ Ten looks of 60 degrees in the game, left and right in turn, 500 ft over the val
 - **GN1: pass.** Without limit 2, nearly every frame that waits does so for a piece it had a few seconds before.
 - **GN3: pass.** The limit's largest fall within ten seconds, in the whole flight with the looks and the climb, is 6.7% at 3456 x 2234 and 7.2% at 3840 x 2160. Over the climb it goes from 9,880 to 7,860, and from 10,208 to 8,116.
 - **In the climb some frames still wait for a piece there was before:** 378 of 3,013 at 3456 x 2234, where it was 418 of 2,181. The ground below was let go on the way there. No gate asks about it.
+
+### GN5's flights and GN7, 2 January 2027
+
+**GN7: pass.** The eleven pictures are the same to the byte with limit 2 and the kept bounds, and without them.
+
+**GN5's flights: pass,** read as "old and new differ by less than two old flights do" (`gn5.py`). Pieces built, at 1440 x 900:
+
+| | Without limit 2 | With it | With the kept bounds too |
+| --- | --- | --- | --- |
+| Jackson Hole, the first 100 s | 3,053; 3,058; 3,067; 3,143 | 3,047; 3,059; 3,060; 3,077 | 3,032; 3,058; 3,082; 3,112 |
+| Jackson Hole, whole flight | 8,043 | 8,039; 8,048 | 8,058 |
+| Kennedy, whole flight | 7,071; 7,115 | | 7,040 |
+
+The pieces let go follow from these: the same 4,000 are kept at the end. One flight in four, 3,032, is 21 under the lowest old one.

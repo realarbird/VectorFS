@@ -142,3 +142,5 @@ Whole warm flights to Jackson Hole at 1440 x 900, two without the kept bounds an
 | 5120 x 2880 | 7 | 5,717 | 252; 7,799 | 0; 1,368 |
 
 So 7,168 places are enough. The most asked for in a frame, 7,799, counts a node each time it's asked for, and not each node once.
+
+**KB4: pass,** 2 January 2027, 09:51 UTC. The five pictures of the ground and the six of the airport are the same to the byte, before and after.

@@ -409,3 +409,17 @@ Whole flights to Jackson Hole with both commits of the pictures, limit 2 and the
 - **GP2: pass, at all five sizes and at Kennedy.** At Jackson Hole, once all is loaded, no picture, no heights and no cover is asked for, and not one piece is built, until the view changes. At 5120 x 2880 loading takes until the 52nd second here, at 13 frames a second, and the count starts after it. At Kennedy four pieces are built in one frame, 70 s after the start, and the same four without limit 2. I don't know why.
 - **GP1** passes at 1440 x 900 and fails as worded at the other four, as accepted before. At 3456 x 2234 and 3840 x 2160 it was 16% with the second commit alone.
 - **Where four times differs from three:** of these sizes at 2880 x 1800 only, 8,000 pictures for 6,522. At 1440 x 900 the floor of 5,600 holds both. From 3456 x 2234 up the ceiling of 8,000 does. The two differ where some 1,400 to 2,670 pictures are in use.
+
+### GP10 and the same bytes, 2 January 2027 (09:21 to 09:51 UTC)
+
+- **GP10: pass.** With the second commit told that the card can't read compressed pictures, the five pictures of the ground and the six of the airport are the same to the byte as the first commit's. The log says it once. The pictures came from the stand-in.
+- **Both commits with limit 2 and the kept bounds on top:** the same eleven, to the byte, as with the second commit alone.
+
+### The list, 2 January 2027 (09:55 UTC)
+
+| | |
+| --- | --- |
+| **Pass** | GP2, GP5 (45.79 dB on a real picture, and one color within 1 of 255 in the test), GP6, GP8, GP10 |
+| **Fail as worded, accepted by the lead** | GP1 above 1440 x 900, GP4 by 0.5 MB at the ceiling, GP7 and GP9 at 1440 x 900, the seams by 0.04 of 255 |
+| **Told, no limit** | GP3. The minute's turn beside GP1 is still to fly |
+| **Open** | the user's look at the before and after page |
