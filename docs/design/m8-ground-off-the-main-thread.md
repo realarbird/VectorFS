@@ -103,11 +103,11 @@ With pavement under it the building takes more: 0.72 at Kennedy in the mean at z
 
 ## As run, 2 January 2027 (not finished)
 
-On the lane's `6c5fe7b9` with Claude2's three commits (`69101f57`, `62313bd7`, `055359a3`) and the thread's code. Claude2 has read the code and approves it as it stands (07:35 UTC). Its flights are still to come.
+On the lane's `6c5fe7b9` with Claude2's three commits (`69101f57`, `62313bd7`, `055359a3`) and the thread's code. *(A fourth, `f7fb6e4b`, came after: 15 lines of a test.)* Claude2 has read the code and approves it as it stands (07:35 UTC). Its flights are still to come.
 
 | Gate | Result |
 | --- | --- |
-| **OG1** | In the repository: pass. By hand, every piece that came from the thread was built again in the frame, from the same ground (`compare.py`, `og1.txt`): **Kennedy 2,600 pieces and Amsterdam 3,000, zoom 2 to 18, all with the runways' ground and some 670 and 920 of them with water. None differs in any bit.** Jackson Hole is next |
+| **OG1** | In the repository: pass. By hand, every piece that came from the thread was built again in the frame, from the same ground (`compare.py`, `og1.txt`): **Kennedy 2,600 pieces, Amsterdam 3,000 and Jackson Hole 3,400, zoom 2 to 18, all with the runways' ground and some 670, 920 and 480 of them with water. None differs in any bit.** |
 | **OG2, OG7, OG8, OG9, OG11, OG12, OG13** | Pass, as 11 tests. All 16 planted bugs are caught (`plant-og.txt`), the plan's 11 and five more |
 | **The crates' own tests** | vfs-terrain 74, vfs-world 242, the app 246: all pass. Lints clean |
 | **OG3, OG4, OG5** | Still to come, with Claude2's count in the timing build, on a quiet machine |
