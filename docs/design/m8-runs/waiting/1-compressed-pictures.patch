@@ -1,0 +1,898 @@
+From baf745eb9a2e8fd0bb746d2419a369dc0606a8bd Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 03:12:13 +0000
+Subject: [PATCH] WIP: compressed pictures, three times the room: not yet gated
+
+---
+ crates/vfs-render/src/gpu.rs      |   6 +-
+ crates/vfs-terrain/src/bc7.rs     | 310 ++++++++++++++++++++++++++++++
+ crates/vfs-terrain/src/imagery.rs | 250 ++++++++++++++++++++----
+ crates/vfs-terrain/src/lib.rs     |   8 +-
+ crates/vfs-terrain/src/room.rs    |  80 ++++++++
+ 5 files changed, 610 insertions(+), 44 deletions(-)
+ create mode 100644 crates/vfs-terrain/src/bc7.rs
+ create mode 100644 crates/vfs-terrain/src/room.rs
+
+diff --git a/crates/vfs-render/src/gpu.rs b/crates/vfs-render/src/gpu.rs
+index 6f40429d..7483e3ac 100644
+--- a/crates/vfs-render/src/gpu.rs
++++ b/crates/vfs-render/src/gpu.rs
+@@ -105,8 +105,10 @@ impl Gpu {
+         let (device, queue) = adapter
+             .request_device(&wgpu::DeviceDescriptor {
+                 label: Some("vectorfs"),
+-                // Timestamp queries only time passes for the bench, and only while asked to.
+-                required_features: adapter.features() & wgpu::Features::TIMESTAMP_QUERY,
++                // Timestamp queries only time passes for the bench, and only while asked to. The ground's
++                // pictures are compressed where the adapter can read them.
++                required_features: adapter.features()
++                    & (wgpu::Features::TIMESTAMP_QUERY | wgpu::Features::TEXTURE_COMPRESSION_BC),
+                 required_limits: adapter.limits(),
+                 ..Default::default()
+             })
+diff --git a/crates/vfs-terrain/src/bc7.rs b/crates/vfs-terrain/src/bc7.rs
+new file mode 100644
+index 00000000..66bbcfc2
+--- /dev/null
++++ b/crates/vfs-terrain/src/bc7.rs
+@@ -0,0 +1,310 @@
++//! Compresses the ground's pictures to BC7, a quarter of their size (docs/design/m8-ground-pictures.md).
++//!
++//! Only mode 6 is written: a block of 4 by 4 dots gets one line of 16 colors between two ends. That
++//! suits photographs. All of it is counted in whole numbers, so a picture compresses to the same bytes
++//! on every machine.
++
++/// Bytes in a block of 4 by 4 dots.
++pub(crate) const BLOCK: usize = 16;
++
++/// Red, green and blue of a block's 16 dots, row by row. In 16 bits the compiler does eight dots at once.
++type Dots = [[i16; 16]; 3];
++/// A block's two ends in 7 bits. The eighth and lowest is always 1, so opaque stays 255.
++type Ends = [[i32; 3]; 2];
++
++/// Compresses a square opaque RGBA picture, `side` dots across, into rows of blocks. A picture under 4
++/// dots across fills one block with its last row and column repeated.
++pub(crate) fn compress(rgba: &[u8], side: usize) -> Vec<u8> {
++    let blocks = side.div_ceil(4);
++    let mut out = Vec::with_capacity(blocks * blocks * BLOCK);
++    for top in 0..blocks {
++        for left in 0..blocks {
++            let mut dots = [[0; 16]; 3];
++            for (color, dots) in dots.iter_mut().enumerate() {
++                for (i, dot) in dots.iter_mut().enumerate() {
++                    let x = (left * 4 + i % 4).min(side - 1);
++                    let y = (top * 4 + i / 4).min(side - 1);
++                    *dot = rgba[(y * side + x) * 4 + color].into();
++                }
++            }
++            out.extend_from_slice(&block(&dots));
++        }
++    }
++    out
++}
++
++fn block(dots: &Dots) -> [u8; BLOCK] {
++    if dots.iter().all(|color| color.iter().all(|v| *v == color[0])) {
++        // An even value is halfway between two odd ones.
++        let first = dots.map(|color| i32::from(color[0]));
++        return pack(&[first.map(|v| (v - 1).max(0) / 2), first.map(|v| v / 2)], [7; 16]);
++    }
++    let mut ends = along_the_spread(dots);
++    let (mut order, error) = choose(dots, &ends);
++    if let Some(better) = fitted(dots, &order) {
++        let (new_order, new_error) = choose(dots, &better);
++        if new_error < error {
++            (ends, order) = (better, new_order);
++        }
++    }
++    pack(&ends, order)
++}
++
++/// The products of two rows of numbers, added up.
++fn dot(a: &[i16; 16], b: &[i16; 16]) -> i32 {
++    (0..16).map(|i| i32::from(a[i]) * i32::from(b[i])).sum()
++}
++
++/// For each of the 16, its three colors times `by`, added up.
++fn along(colors: &Dots, by: [i16; 3]) -> [i32; 16] {
++    let [by0, by1, by2] = by.map(i32::from);
++    std::array::from_fn(|i| {
++        i32::from(colors[0][i]) * by0 + i32::from(colors[1][i]) * by1 + i32::from(colors[2][i]) * by2
++    })
++}
++
++/// Divides by the same number again and again, to an end's 7 bits: one division, and then products.
++fn share(by: i64) -> impl Fn(i64) -> i32 {
++    let part = i128::from((1_i64 << 62) / by + 1);
++    move |v| (((i128::from(v) * part) >> 62) as i64).clamp(0, 127) as i32
++}
++
++/// The ends of the line through the middle of the dots, along which they spread the most.
++fn along_the_spread(dots: &Dots) -> Ends {
++    let mut sum = [0_i16; 3];
++    // Sixteen times each dot's distance from the middle.
++    let mut away = *dots;
++    for (sum, away) in sum.iter_mut().zip(&mut away) {
++        *sum = away.iter().sum();
++        for v in away {
++            *v = 16 * *v - *sum;
++        }
++    }
++    let [rr, gg, bb] = [0, 1, 2].map(|c| i64::from(dot(&away[c], &away[c])));
++    let [rg, rb, gb] = [(0, 1), (0, 2), (1, 2)].map(|(a, b)| i64::from(dot(&away[a], &away[b])));
++    let mut line = [922_i64, 1024, 717];
++    for _ in 0..4 {
++        let [r, g, b] = line;
++        let next = [rr * r + rg * g + rb * b, rg * r + gg * g + gb * b, rb * r + gb * g + bb * b];
++        let most = next.iter().map(|v| v.abs()).max().unwrap_or(0);
++        if most == 0 {
++            break;
++        }
++        // Back to 11 bits.
++        let over = 53_u32.saturating_sub(most.leading_zeros());
++        line = next.map(|v| v >> over);
++    }
++    let length = line.iter().map(|v| v * v).sum::<i64>();
++    let along = along(&away, line.map(|v| v as i16));
++    let low = along.iter().copied().fold(i32::MAX, i32::min);
++    let high = along.iter().copied().fold(i32::MIN, i32::max);
++    let end = share(32 * length);
++    [low, high].map(|t| [0, 1, 2].map(|c| end(i64::from(sum[c]) * length + line[c] * i64::from(t))))
++}
++
++/// How far along the line each dot's color is, in 64ths: 0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51,
++/// 55, 60 and 64 for the 16 of them.
++fn weights(order: &[i16; 16]) -> [i16; 16] {
++    order.map(|i| ((i32::from(64 * i + 7) * 4370) >> 16) as i16)
++}
++
++/// The nearest of the 16 colors for each dot, and how far off they are in all.
++fn choose(dots: &Dots, ends: &Ends) -> ([i16; 16], i32) {
++    let [a, b] = ends.map(|end| end.map(|v| (2 * v + 1) as i16));
++    let line = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
++    let length = line.iter().map(|v| i32::from(*v) * i32::from(*v)).sum::<i32>().max(1);
++    // Fifteen steps to the line's length, in 27 bits below the point.
++    let step = ((15 << 27) + i64::from(length) / 2) / i64::from(length);
++    let step = step as i32;
++    let start = (0..3).map(|c| i32::from(a[c]) * i32::from(line[c])).sum::<i32>();
++    let order = along(dots, line).map(|v| (((v - start).clamp(0, length) * step + (1 << 26)) >> 27) as i16);
++    let to = weights(&order);
++    let error = (0..3)
++        .map(|c| {
++            let off: [i16; 16] =
++                std::array::from_fn(|i| (((64 - to[i]) * a[c] + to[i] * b[c] + 32) >> 6) - dots[c][i]);
++            dot(&off, &off)
++        })
++        .sum();
++    (order, error)
++}
++
++/// The ends that suit this order of colors best, by least squares. None if the dots don't settle it.
++fn fitted(dots: &Dots, order: &[i16; 16]) -> Option<Ends> {
++    let to = weights(order);
++    let from = to.map(|v| 64 - v);
++    let [aa, ab, bb] = [dot(&from, &from), dot(&from, &to), dot(&to, &to)].map(i64::from);
++    let whole = aa * bb - ab * ab;
++    if whole == 0 {
++        return None;
++    }
++    let nearest = share(whole);
++    let mut ends = [[0; 3]; 2];
++    for (c, color) in dots.iter().enumerate() {
++        let [a, b] = [dot(color, &from), dot(color, &to)].map(i64::from);
++        for (end, v) in ends.iter_mut().zip([a * bb - b * ab, b * aa - a * ab]) {
++            end[c] = nearest(32 * v);
++        }
++    }
++    Some(ends)
++}
++
++/// Writes a mode 6 block. The first dot's color has only 3 bits, so it must be in the line's first half.
++fn pack(ends: &Ends, mut order: [i16; 16]) -> [u8; BLOCK] {
++    let [mut a, mut b] = *ends;
++    if order[0] >= 8 {
++        std::mem::swap(&mut a, &mut b);
++        order = order.map(|i| 15 - i);
++    }
++    let mut bits = 1_u128 << 6;
++    let mut at = 7;
++    let mut put = |value: u128, count: u32| {
++        bits |= value << at;
++        at += count;
++    };
++    for c in 0..3 {
++        put(a[c] as u128, 7);
++        put(b[c] as u128, 7);
++    }
++    // Alpha's ends, and the lowest bit of each end: 255.
++    put((1 << 16) - 1, 16);
++    put(order[0] as u128, 3);
++    for &i in &order[1..] {
++        put(i as u128, 4);
++    }
++    bits.to_le_bytes()
++}
++
++#[cfg(test)]
++pub(crate) mod tests {
++    use super::*;
++
++    /// How far along the line each of the 16 colors is, in 64ths, from the format's description.
++    const WEIGHTS: [i32; 16] = [0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51, 55, 60, 64];
++
++    #[test]
++    fn the_colors_lie_where_the_format_says() {
++        assert_eq!(weights(&std::array::from_fn(|i| i as i16)).map(i32::from), WEIGHTS);
++    }
++
++    /// A mode 6 block's dots, from the format's description and not from the code above.
++    fn read(block: &[u8]) -> [[u8; 4]; 16] {
++        let bits = u128::from_le_bytes(block.try_into().unwrap());
++        assert_eq!(bits & 0x7f, 0x40, "mode 6");
++        let take = |at: u32, count: u32| ((bits >> at) & ((1 << count) - 1)) as i32;
++        // Red, green, blue and alpha, each with its first end and its second. Then the lowest bits.
++        let end = |c: u32, k: u32| 2 * take(7 + 14 * c + 7 * k, 7) + take(63 + k, 1);
++        std::array::from_fn(|i| {
++            let i = i as u32;
++            let w = WEIGHTS[if i == 0 { take(65, 3) } else { take(64 + 4 * i, 4) } as usize];
++            std::array::from_fn(|c| (((64 - w) * end(c as u32, 0) + w * end(c as u32, 1) + 32) >> 6) as u8)
++        })
++    }
++
++    /// The RGBA dots of a compressed square picture, `side` across.
++    pub(crate) fn decompress(blocks: &[u8], side: usize) -> Vec<u8> {
++        let across = side.div_ceil(4);
++        assert_eq!(blocks.len(), across * across * BLOCK);
++        let read: Vec<_> = blocks.chunks(BLOCK).map(read).collect();
++        (0..side * side)
++            .flat_map(|i| {
++                let (x, y) = (i % side, i / side);
++                read[y / 4 * across + x / 4][y % 4 * 4 + x % 4]
++            })
++            .collect()
++    }
++
++    /// How near `b` is to `a` in decibels, and the most any value is off.
++    fn nearness(a: &[u8], b: &[u8]) -> (f64, u8) {
++        assert_eq!(a.len(), b.len());
++        let off =
++            || a.iter().zip(b).enumerate().filter(|(i, _)| i % 4 != 3).map(|(_, (a, b))| a.abs_diff(*b));
++        let squares: f64 = off().map(|d| f64::from(d).powi(2)).sum();
++        let mean = squares / off().count() as f64;
++        (10.0 * (255.0 * 255.0 / mean.max(1e-9)).log10(), off().max().unwrap_or(0))
++    }
++
++    /// Something like ground from above: smooth shades with grain in it, all channels nearly together.
++    pub(crate) fn ground(side: usize) -> Vec<u8> {
++        let mut grain = 12_345_u32;
++        (0..side * side)
++            .flat_map(|i| {
++                let (x, y) = ((i % side) as f32, (i / side) as f32);
++                grain = grain.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
++                let shade = 110.0
++                    + 45.0 * (x * 0.071).sin() * (y * 0.053).cos()
++                    + 20.0 * (x * 0.31 + y * 0.27).sin()
++                    + (grain >> 24) as f32 / 255.0 * 14.0;
++                let dry = 12.0 * (x * 0.02 - y * 0.03).sin();
++                [shade + dry, shade, shade * 0.7 - dry * 0.5, 255.0].map(|v| v.clamp(0.0, 255.0) as u8)
++            })
++            .collect()
++    }
++
++    /// Gate GP5 of docs/design/m8-ground-pictures.md, for blocks that are hard and for something like ground.
++    #[test]
++    fn a_compressed_picture_is_near_the_plain_one() {
++        let plain = ground(64);
++        let (near, _) = nearness(&plain, &decompress(&compress(&plain, 64), 64));
++        assert!(near >= 42.0, "{near:.1} dB");
++        // One color.
++        for v in 0..=255_u8 {
++            for dot in [[v, v, v, 255], [v, 255 - v, 40, 255], [v / 2, 0, 255, 255]] {
++                let plain = dot.repeat(16);
++                let (_, most) = nearness(&plain, &decompress(&compress(&plain, 4), 4));
++                assert!(most <= u8::from(dot.contains(&0)), "{dot:?} is {most} off");
++            }
++        }
++        // Black and white, as a runway's edge and as dots.
++        for white in [|x: usize, _| x >= 3, |x, y| x > y, |x, y| (x + y) % 2 == 0, |x, y| x == 2 && y == 1] {
++            let plain: Vec<u8> =
++                (0..16).flat_map(|i| if white(i % 4, i / 4) { [255; 4] } else { [0, 0, 0, 255] }).collect();
++            let (_, most) = nearness(&plain, &decompress(&compress(&plain, 4), 4));
++            assert!(most <= 1, "{most} off");
++        }
++    }
++
++    #[test]
++    fn a_compressed_picture_is_opaque() {
++        let dots = decompress(&compress(&ground(32), 32), 32);
++        assert!(dots.chunks(4).all(|dot| dot[3] == 255));
++    }
++
++    /// The smallest copies are smaller than a block and still take a whole one.
++    #[test]
++    fn a_picture_smaller_than_a_block_fills_one() {
++        for side in [1, 2] {
++            let plain: Vec<u8> =
++                (0..side * side).flat_map(|i| [40 + 60 * i as u8, 90 + 20 * i as u8, 30, 255]).collect();
++            let blocks = compress(&plain, side);
++            assert_eq!(blocks.len(), BLOCK);
++            let (_, most) = nearness(&plain, &decompress(&blocks, side));
++            assert!(most <= 2, "{side} across: {most} off");
++            // The rest of the block repeats the edge, so nothing dark shows where it's drawn small.
++            let all = decompress(&blocks, 4);
++            assert_eq!(all[15 * 4..], all[((side - 1) * 4 + side - 1) * 4..][..4]);
++        }
++    }
++
++    /// The same bytes on every machine: these were written down on one.
++    #[test]
++    fn a_block_compresses_to_the_same_bytes_everywhere() {
++        let first = |rgba: &[u8]| u128::from_le_bytes(compress(rgba, 4).try_into().unwrap());
++        let ramp: Vec<u8> = (0..16).flat_map(|i| [i * 9, 200 - i * 5, 30 + i * 3, 255]).collect();
++        let edge: Vec<u8> =
++            (0..16).flat_map(|i| if i % 4 > 1 { [230, 228, 220, 255] } else { [60, 80, 40, 255] }).collect();
++        let grain: Vec<u8> = (0..16_u32)
++            .flat_map(|i| {
++                [80 + i * i * 7 % 64, 90 + i * i * 7 % 61, 60 + i * i * 5 % 53, 255].map(|v| v as u8)
++            })
++            .collect();
++        let blocks = [first(&[100, 121, 0, 255].repeat(16)), first(&ramp), first(&edge), first(&grain)];
++        let written = [
++            0x7777_7777_7777_777f_fffe_0003_c78c_98c0,
++            0xfedc_ba98_7654_3211_fffe_947b_ec90_c040,
++            0xff00_ff00_ff00_ff01_ffff_b4a7_24fc_cec0,
++            0xa8bd_7ee1_9dcd_f821_fffe_bcfb_d6d1_52c0,
++        ];
++        assert_eq!(blocks, written, "{blocks:032x?}");
++    }
++}
+diff --git a/crates/vfs-terrain/src/imagery.rs b/crates/vfs-terrain/src/imagery.rs
+index adea681d..225577b7 100644
+--- a/crates/vfs-terrain/src/imagery.rs
++++ b/crates/vfs-terrain/src/imagery.rs
+@@ -10,13 +10,21 @@ use vfs_world::error::WorldError;
+ use vfs_world::stream::{Backoff, Fetcher, TileSource, ancestor};
+ use vfs_world::tiles::TileKey;
+ 
++use crate::bc7;
++use crate::room::Room;
++
+ /// Esri World Imagery. Its terms for storing tiles are unconfirmed, so it stays in memory.
+ pub const ATTRIBUTION: &str = "Imagery: Esri, Vantor, Earthstar Geographics, and the GIS User Community";
+ pub const MAX_ZOOM: u8 = 18;
+ /// Pixels across a tile.
+ pub(crate) const SIZE: u32 = 256;
+-/// Textures kept resident, and as many more as are in use; those longest out of use go first.
+-const BUDGET: usize = 1400;
++/// Textures kept resident, and as many more as are in use; those longest out of use go first. This many
++/// where they aren't compressed: 490 MB.
++const PLAIN_ROOM: usize = 1400;
++/// And where they are: three times those in use, from as much memory as the plain ones get to 700 MB. A
++/// flight that turns back should find the ground it saw before.
++const ROOM: std::ops::RangeInclusive<usize> = 5600..=8000;
++const TIMES: f32 = 3.0;
+ /// A tile that arrives again within this long of the last time counts as one asked for again.
+ const AGAIN: Duration = Duration::from_secs(60);
+ /// Uploads per frame at 60 frames a second, to bound the hitch when many arrive at once.
+@@ -39,12 +47,26 @@ fn esri() -> TileSource {
+     }
+ }
+ 
+-/// RGBA8 sRGB pixels for each mip level, largest first.
++/// A tile's sRGB pixels for each mip level, largest first: RGBA8, or BC7 blocks if `compressed`.
++#[derive(Clone)]
+ pub struct Decoded {
+     levels: Vec<Vec<u8>>,
++    compressed: bool,
++}
++
++impl Decoded {
++    fn new(pixels: Vec<u8>, compressed: bool) -> Self {
++        let mut levels = mip_chain(pixels);
++        if compressed {
++            for (level, pixels) in levels.iter_mut().enumerate() {
++                *pixels = bc7::compress(pixels, SIZE as usize >> level);
++            }
++        }
++        Self { levels, compressed }
++    }
+ }
+ 
+-fn decode(_key: TileKey, bytes: &[u8]) -> Result<Decoded, WorldError> {
++fn decode(bytes: &[u8], compressed: bool) -> Result<Decoded, WorldError> {
+     let options = zune_jpeg::zune_core::options::DecoderOptions::default()
+         .jpeg_set_out_colorspace(zune_jpeg::zune_core::colorspace::ColorSpace::RGBA);
+     let mut decoder = zune_jpeg::JpegDecoder::new_with_options(
+@@ -56,7 +78,7 @@ fn decode(_key: TileKey, bytes: &[u8]) -> Result<Decoded, WorldError> {
+     if (width, height) != (SIZE as usize, SIZE as usize) || pixels.len() != width * height * 4 {
+         return Err(WorldError::Tile("imagery tile is not 256 by 256"));
+     }
+-    Ok(Decoded { levels: mip_chain(pixels) })
++    Ok(Decoded::new(pixels, compressed))
+ }
+ 
+ fn srgb_to_linear() -> &'static [f32; 256] {
+@@ -161,8 +183,9 @@ pub struct Imagery {
+     last_error: Option<String>,
+     /// Paces uploads by the time between pumps.
+     pace: Pace,
+-    /// [`BUDGET`], but in tests.
+-    budget: usize,
++    room: Room,
++    /// Textures used since the last pump.
++    used: usize,
+     again: Again,
+     layout: wgpu::BindGroupLayout,
+     sampler: wgpu::Sampler,
+@@ -172,43 +195,49 @@ pub struct Imagery {
+ 
+ impl Imagery {
+     pub fn new(gpu: &Gpu) -> Self {
+-        Self::with(gpu, Some(Fetcher::new(esri(), 6, decode)))
++        Self::fetching(gpu, gpu.device.features().contains(wgpu::Features::TEXTURE_COMPRESSION_BC))
++    }
++
++    fn fetching(gpu: &Gpu, compressed: bool) -> Self {
++        if !compressed {
++            log::info!("imagery: this GPU can't read compressed pictures, so the ground's stay plain");
++        }
++        let limits = if compressed { ROOM } else { PLAIN_ROOM..=PLAIN_ROOM };
++        Self::with(gpu, Some(Fetcher::new(esri(), 6, move |_, bytes| decode(bytes, compressed))), limits)
+     }
+ 
+     /// Imagery that never fetches a tile: every node draws the neutral ground.
+     #[cfg(test)]
+     pub(crate) fn offline(gpu: &Gpu) -> Self {
+-        Self::with(gpu, None)
++        Self::with(gpu, None, PLAIN_ROOM..=PLAIN_ROOM)
+     }
+ 
+-    /// Imagery that makes up its own tiles, notes each one `asked` for, and holds `budget` of them
++    /// Imagery that makes up its own tiles, notes each one `asked` for, and holds `room` of them
+     /// besides those in use.
+     #[cfg(test)]
+     pub(crate) fn made_up(
+         gpu: &Gpu,
+-        budget: usize,
++        room: usize,
+         asked: std::sync::Arc<std::sync::Mutex<Vec<TileKey>>>,
+     ) -> Self {
+-        let levels = mip_chain(vec![128; (SIZE * SIZE * 4) as usize]);
++        let tile = Decoded::new(vec![128; (SIZE * SIZE * 4) as usize], false);
+         let load = move |key| {
+             asked.lock().unwrap().push(key);
+-            Ok(Decoded { levels: levels.clone() })
++            Ok(tile.clone())
+         };
+-        let mut imagery = Self::with(gpu, Some(Fetcher::with_loader(6, load)));
+-        imagery.budget = budget;
+-        imagery
++        Self::with(gpu, Some(Fetcher::with_loader(6, load)), room..=room)
+     }
+ 
+     /// Offline imagery whose neutral ground is `rgba` (sRGB), as if every node's photo were it.
+     #[cfg(test)]
+     pub(crate) fn offline_coloured(gpu: &Gpu, rgba: [u8; 4]) -> Self {
+-        let mut imagery = Self::with(gpu, None);
+-        let texture = create_texture(gpu, 1, &[rgba.to_vec()]);
++        let mut imagery = Self::offline(gpu);
++        let texture = create_texture(gpu, 1, &plain(rgba));
+         imagery.neutral = group(gpu, &imagery.layout, &imagery.sampler, &texture);
+         imagery
+     }
+ 
+-    fn with(gpu: &Gpu, fetcher: Option<Fetcher<Decoded>>) -> Self {
++    fn with(gpu: &Gpu, fetcher: Option<Fetcher<Decoded>>, limits: std::ops::RangeInclusive<usize>) -> Self {
+         let fragment = wgpu::ShaderStages::FRAGMENT;
+         let layout = gpu.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+             label: Some("terrain imagery"),
+@@ -241,7 +270,7 @@ impl Imagery {
+             anisotropy_clamp: 16,
+             ..Default::default()
+         });
+-        let neutral_texture = create_texture(gpu, 1, &[vec![92, 96, 78, 255]]);
++        let neutral_texture = create_texture(gpu, 1, &plain([92, 96, 78, 255]));
+         let neutral = group(gpu, &layout, &sampler, &neutral_texture);
+         Self {
+             fetcher,
+@@ -252,7 +281,8 @@ impl Imagery {
+             backoff: Backoff::default(),
+             last_error: None,
+             pace: Pace::default(),
+-            budget: BUDGET,
++            room: Room::new(TIMES, limits, Instant::now()),
++            used: 0,
+             again: Again::new(Instant::now()),
+             layout,
+             sampler,
+@@ -283,8 +313,11 @@ impl Imagery {
+     }
+ 
+     pub fn touch(&mut self, key: TileKey, frame: u64) {
+-        if let Some(resident) = self.textures.get_mut(&key) {
++        if let Some(resident) = self.textures.get_mut(&key)
++            && resident.last_used != frame
++        {
+             resident.last_used = frame;
++            self.used += 1;
+         }
+     }
+ 
+@@ -363,7 +396,7 @@ impl Imagery {
+             self.queued.remove(&key);
+             match result {
+                 Ok(decoded) => {
+-                    let texture = create_texture(gpu, SIZE, &decoded.levels);
++                    let texture = create_texture(gpu, SIZE, &decoded);
+                     let group = group(gpu, &self.layout, &self.sampler, &texture);
+                     self.textures.insert(key, Resident { group, last_used: frame });
+                     self.again.arrived(key, now);
+@@ -388,11 +421,12 @@ impl Imagery {
+                 self.textures.len()
+             );
+         }
+-        if self.textures.len() > self.budget {
++        let room = self.room.next(std::mem::take(&mut self.used), now);
++        if self.textures.len() > room {
+             let mut ages: Vec<(u64, TileKey)> =
+                 self.textures.iter().filter(|(k, _)| k.z > 2).map(|(k, r)| (r.last_used, *k)).collect();
+             ages.sort_unstable();
+-            for (last_used, key) in ages.into_iter().take(self.textures.len() - self.budget) {
++            for (last_used, key) in ages.into_iter().take(self.textures.len() - room) {
+                 if last_used + 2 < frame {
+                     self.textures.remove(&key);
+                 }
+@@ -401,19 +435,35 @@ impl Imagery {
+     }
+ }
+ 
+-fn create_texture(gpu: &Gpu, size: u32, levels: &[Vec<u8>]) -> wgpu::Texture {
++/// One dot of one color.
++fn plain(rgba: [u8; 4]) -> Decoded {
++    Decoded { levels: vec![rgba.to_vec()], compressed: false }
++}
++
++fn create_texture(gpu: &Gpu, size: u32, tile: &Decoded) -> wgpu::Texture {
++    let format = if tile.compressed {
++        wgpu::TextureFormat::Bc7RgbaUnormSrgb
++    } else {
++        wgpu::TextureFormat::Rgba8UnormSrgb
++    };
+     let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
+         label: Some("terrain imagery"),
+         size: wgpu::Extent3d { width: size, height: size, depth_or_array_layers: 1 },
+-        mip_level_count: levels.len() as u32,
++        mip_level_count: tile.levels.len() as u32,
+         sample_count: 1,
+         dimension: wgpu::TextureDimension::D2,
+-        format: wgpu::TextureFormat::Rgba8UnormSrgb,
++        format,
+         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+         view_formats: &[],
+     });
+-    for (level, pixels) in levels.iter().enumerate() {
++    for (level, pixels) in tile.levels.iter().enumerate() {
+         let side = (size >> level).max(1);
++        // The smallest levels are smaller than a block and take a whole one.
++        let (side, row) = if tile.compressed {
++            (side.next_multiple_of(4), side.div_ceil(4) * 16)
++        } else {
++            (side, side * 4)
++        };
+         gpu.queue.write_texture(
+             wgpu::TexelCopyTextureInfo {
+                 texture: &texture,
+@@ -422,11 +472,7 @@ fn create_texture(gpu: &Gpu, size: u32, levels: &[Vec<u8>]) -> wgpu::Texture {
+                 aspect: wgpu::TextureAspect::All,
+             },
+             pixels,
+-            wgpu::TexelCopyBufferLayout {
+-                offset: 0,
+-                bytes_per_row: Some(side * 4),
+-                rows_per_image: Some(side),
+-            },
++            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row), rows_per_image: Some(side) },
+             wgpu::Extent3d { width: side, height: side, depth_or_array_layers: 1 },
+         );
+     }
+@@ -455,7 +501,7 @@ mod tests {
+     use super::*;
+ 
+     fn tile() -> Result<Decoded, WorldError> {
+-        Ok(Decoded { levels: mip_chain(vec![128; (SIZE * SIZE * 4) as usize]) })
++        Ok(Decoded::new(vec![128; (SIZE * SIZE * 4) as usize], false))
+     }
+ 
+     /// At a low frame rate tiles arrive faster than they upload. A tile waiting to upload must not
+@@ -523,14 +569,13 @@ mod tests {
+         assert_eq!(imagery.failing(key), None, "resident again");
+     }
+ 
+-    /// A tile some node wants stays over the budget, however long the node takes to be built, and so
++    /// A tile some node wants stays though there's no room, however long the node takes to be built, and so
+     /// does the coarser one that stands for a picture there isn't. One that nobody wants goes.
+     #[test]
+     fn a_wanted_picture_stays_and_an_unwanted_one_goes() {
+         let Some(capture) = vfs_render::Capture::for_test(8, 8) else { return };
+         let gpu = capture.gpu();
+-        let mut imagery = Imagery::new(gpu);
+-        imagery.budget = 0;
++        let mut imagery = Imagery::with(gpu, None, 0..=0);
+         let [near, bare, unwanted] =
+             [49_000, 49_010, 49_020].map(|x| TileKey::new(MAX_ZOOM, x, 95_000).unwrap());
+         let deeper = TileKey::new(MAX_ZOOM + 1, 2 * near.x + 1, 2 * near.y).unwrap();
+@@ -552,6 +597,133 @@ mod tests {
+         assert!(imagery.group(near).is_none(), "once no node wants it, it goes too");
+     }
+ 
++    /// Four in use make room for twelve: of fourteen the two longest out of use go.
++    #[test]
++    fn there_is_room_for_three_times_the_pictures_in_use() {
++        let Some(capture) = vfs_render::Capture::for_test(8, 8) else { return };
++        let gpu = capture.gpu();
++        let mut imagery = Imagery::with(gpu, None, 2..=100);
++        let keys: Vec<_> = (0..14).map(|x| TileKey::new(MAX_ZOOM, 49_000 + x, 95_000).unwrap()).collect();
++        imagery.receive(keys.iter().map(|&key| (key, tile())).collect());
++        for frame in 1..12 {
++            imagery.pump(gpu, frame);
++            // All of them at first, then the first four.
++            for &key in &keys[..if frame < 3 { 14 } else { 4 }] {
++                imagery.keep_wanted(key, frame);
++                imagery.touch(key, frame);
++            }
++            if frame == 6 {
++                assert_eq!(imagery.textures.len(), 14, "the room comes down slowly");
++                imagery.room = Room::new(TIMES, 2..=100, Instant::now());
++            }
++        }
++        assert_eq!(imagery.textures.len(), 12);
++        assert!(keys[..4].iter().all(|key| imagery.group(*key).is_some()));
++    }
++
++    /// Gate GP10: where the GPU can't read compressed pictures they're what they were.
++    #[test]
++    fn a_gpu_that_cannot_read_compressed_pictures_gets_plain_ones() {
++        let pixels = bc7::tests::ground(SIZE as usize);
++        let [plain, compressed] = [false, true].map(|can| Decoded::new(pixels.clone(), can));
++        assert_eq!(plain.levels, mip_chain(pixels));
++        let sizes = |tile: &Decoded| tile.levels.iter().map(Vec::len).collect::<Vec<_>>();
++        assert_eq!(sizes(&plain), [262_144, 65_536, 16_384, 4_096, 1_024, 256, 64, 16, 4]);
++        assert_eq!(sizes(&compressed), [65_536, 16_384, 4_096, 1_024, 256, 64, 16, 16, 16]);
++        let Some(capture) = vfs_render::Capture::for_test(8, 8) else { return };
++        let limits = |can| Imagery::fetching(capture.gpu(), can).room.limits();
++        assert_eq!([limits(false), limits(true)], [1400..=1400, 5600..=8000]);
++    }
++
++    /// Every level of a tile as the GPU reads it, against our own reading of its blocks: the right rows,
++    /// the right order, and the smallest levels too.
++    #[test]
++    fn the_gpu_reads_a_compressed_tile_as_it_was_written() {
++        let Some(capture) = vfs_render::Capture::for_test(8, 8) else { return };
++        let gpu = capture.gpu();
++        let bc = wgpu::Features::TEXTURE_COMPRESSION_BC;
++        if !gpu.adapter.features().contains(bc) {
++            return;
++        }
++        assert!(gpu.device.features().contains(bc), "the device was asked for it");
++        for compressed in [true, false] {
++            let tile = Decoded::new(bc7::tests::ground(SIZE as usize), compressed);
++            let texture = create_texture(gpu, SIZE, &tile);
++            assert_eq!(texture.mip_level_count(), 9);
++            for (level, bytes) in tile.levels.iter().enumerate() {
++                let side = SIZE as usize >> level;
++                let written = if compressed { bc7::tests::decompress(bytes, side) } else { bytes.clone() };
++                let read = texels(gpu, &texture, level as u32);
++                assert_eq!(read.len(), written.len());
++                let most = read.iter().zip(&written).map(|(a, b)| a.abs_diff(*b)).max();
++                assert!(most <= Some(1), "level {level} is {most:?} off, compressed: {compressed}");
++            }
++        }
++    }
++
++    /// One level of a texture as a shader loads it, in sRGB.
++    fn texels(gpu: &Gpu, texture: &wgpu::Texture, level: u32) -> Vec<u8> {
++        let side = u64::from(texture.width() >> level);
++        let shader = gpu.device.create_shader_module(wgpu::ShaderModuleDescriptor {
++            label: None,
++            source: wgpu::ShaderSource::Wgsl(
++                "@group(0) @binding(0) var tile: texture_2d<f32>;
++                 @group(0) @binding(1) var<storage, read_write> out: array<vec4f>;
++                 @compute @workgroup_size(1) fn main(@builtin(global_invocation_id) at: vec3u) {
++                     out[at.y * textureDimensions(tile).x + at.x] = textureLoad(tile, at.xy, 0);
++                 }"
++                .into(),
++            ),
++        });
++        let pipeline = gpu.device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
++            label: None,
++            layout: None,
++            module: &shader,
++            entry_point: Some("main"),
++            compilation_options: Default::default(),
++            cache: None,
++        });
++        let buffer = |usage| {
++            gpu.device.create_buffer(&wgpu::BufferDescriptor {
++                label: None,
++                size: side * side * 16,
++                usage,
++                mapped_at_creation: false,
++            })
++        };
++        let out = buffer(wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC);
++        let copy = buffer(wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST);
++        let view = texture.create_view(&wgpu::TextureViewDescriptor {
++            base_mip_level: level,
++            mip_level_count: Some(1),
++            ..Default::default()
++        });
++        let group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
++            label: None,
++            layout: &pipeline.get_bind_group_layout(0),
++            entries: &[
++                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) },
++                wgpu::BindGroupEntry { binding: 1, resource: out.as_entire_binding() },
++            ],
++        });
++        let mut encoder = gpu.device.create_command_encoder(&Default::default());
++        {
++            let mut pass = encoder.begin_compute_pass(&Default::default());
++            pass.set_pipeline(&pipeline);
++            pass.set_bind_group(0, &group, &[]);
++            pass.dispatch_workgroups(side as u32, side as u32, 1);
++        }
++        encoder.copy_buffer_to_buffer(&out, 0, &copy, 0, side * side * 16);
++        gpu.queue.submit([encoder.finish()]);
++        copy.slice(..).map_async(wgpu::MapMode::Read, |mapped| mapped.unwrap());
++        gpu.device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
++        let bytes = copy.slice(..).get_mapped_range().unwrap();
++        let linear: Vec<f32> = bytes.chunks(4).map(|b| f32::from_le_bytes(b.try_into().unwrap())).collect();
++        let srgb =
++            |(i, v): (usize, &f32)| if i % 4 == 3 { (v * 255.0).round() as u8 } else { linear_to_srgb(*v) };
++        linear.iter().enumerate().map(srgb).collect()
++    }
++
+     #[test]
+     fn pictures_that_arrive_again_are_told_once_a_minute() {
+         let start = Instant::now();
+@@ -586,7 +758,7 @@ mod tests {
+             log.lock().unwrap().push(key);
+             load(key)
+         });
+-        let mut imagery = Imagery::with(gpu, Some(fetcher));
++        let mut imagery = Imagery::with(gpu, Some(fetcher), ROOM);
+         for frame in 0..5_000 {
+             imagery.pump(gpu, frame);
+             let wanted: Vec<_> = keys.iter().filter_map(|&key| Some((imagery.missing(key)?, 1.0))).collect();
+diff --git a/crates/vfs-terrain/src/lib.rs b/crates/vfs-terrain/src/lib.rs
+index 71a4f38a..195f809c 100644
+--- a/crates/vfs-terrain/src/lib.rs
++++ b/crates/vfs-terrain/src/lib.rs
+@@ -6,9 +6,11 @@
+ //! the ground never shows holes while tiles stream in. Nodes in use are kept, so it never falls back
+ //! to a coarser node either.
+ 
++mod bc7;
+ mod imagery;
+ mod landcover;
+ mod mesh;
++mod room;
+ pub mod season;
+ 
+ use std::cell::Cell;
+@@ -1602,7 +1604,7 @@ mod tests {
+         use vfs_render::Capture;
+         use vfs_world::geoid::Geoid;
+         /// Fewer than the view wants.
+-        const BUDGET: usize = 6;
++        const ROOM: usize = 6;
+         let Some(mut capture) = Capture::for_test(8, 8) else { return };
+         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm");
+         let surface =
+@@ -1628,7 +1630,7 @@ mod tests {
+         };
+         let asked = Arc::new(Mutex::new(Vec::new()));
+         capture.add_pass_with(|gpu, layout| {
+-            let imagery = imagery::Imagery::made_up(gpu, BUDGET, asked.clone());
++            let imagery = imagery::Imagery::made_up(gpu, ROOM, asked.clone());
+             let mut terrain =
+                 Terrain::with(gpu, layout, link.clone(), imagery, landcover::LandCover::offline(gpu));
+             let (mut quiet, mut waited) = (0, 0);
+@@ -1649,7 +1651,7 @@ mod tests {
+         });
+         let asked = asked.lock().unwrap();
+         let different: HashSet<TileKey> = asked.iter().copied().collect();
+-        assert!(different.len() > 3 * BUDGET, "{} wanted", different.len());
++        assert!(different.len() > 3 * ROOM, "{} wanted", different.len());
+         assert_eq!(asked.len(), different.len(), "some were asked for again");
+     }
+ 
+diff --git a/crates/vfs-terrain/src/room.rs b/crates/vfs-terrain/src/room.rs
+new file mode 100644
+index 00000000..f0f2bd13
+--- /dev/null
++++ b/crates/vfs-terrain/src/room.rs
+@@ -0,0 +1,80 @@
++//! How many of a thing stay built or loaded: it follows how many are in use (docs/design/m8-ground-pictures.md).
++
++use std::ops::RangeInclusive;
++use std::time::{Duration, Instant};
++
++/// How fast the room comes down when fewer are in use, a second. A glance at the sky then costs nothing.
++const FALLS: f32 = 60.0;
++/// A pause between two frames counts as this long at most.
++const LONGEST_FRAME: Duration = Duration::from_millis(250);
++
++/// Room for some times as many as are in use, within limits: up at once, down slowly.
++pub(crate) struct Room {
++    times: f32,
++    limits: RangeInclusive<usize>,
++    wanted: f32,
++    last: Instant,
++}
++
++impl Room {
++    pub fn new(times: f32, limits: RangeInclusive<usize>, now: Instant) -> Self {
++        Self { times, limits, wanted: 0.0, last: now }
++    }
++
++    #[cfg(test)]
++    pub fn limits(&self) -> RangeInclusive<usize> {
++        self.limits.clone()
++    }
++
++    /// Once a frame, given how many are in use, how many may stay.
++    pub fn next(&mut self, used: usize, now: Instant) -> usize {
++        let time = (now - self.last).min(LONGEST_FRAME).as_secs_f32();
++        self.last = now;
++        self.wanted = (self.times * used as f32).max(self.wanted - FALLS * time);
++        (self.wanted as usize).clamp(*self.limits.start(), *self.limits.end())
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn the_room_follows_what_is_in_use_up_at_once_and_down_slowly() {
++        let start = Instant::now();
++        let mut room = Room::new(2.0, 5600..=8000, start);
++        let mut frame = 0;
++        let mut next = |used: usize| {
++            frame += 1;
++            room.next(used, start + frame * Duration::from_micros(16_667))
++        };
++        assert_eq!([next(0), next(912), next(2800)], [5600; 3], "a small window's");
++        assert_eq!([next(3531), next(5808)], [7062, 8000]);
++        // A look aside for ten seconds, where a quarter is in use.
++        let low = (0..600).map(|_| next(1500)).min();
++        assert_eq!(low, Some(8000));
++        assert_eq!([next(5808), next(5808)], [8000; 2]);
++        // It does come down, in the end.
++        assert_eq!((0..6600).map(|_| next(1500)).last(), Some(5600));
++        assert_eq!(Room::new(2.0, 1400..=1400, start).next(900, start), 1400);
++        assert_eq!(Room::new(3.0, 5600..=8000, start).next(1975, start), 5925);
++    }
++
++    /// The lead's: the same ten seconds at 15 and at 120 frames a second come to the same room.
++    #[test]
++    fn the_room_comes_down_by_time_and_not_by_frames() {
++        let start = Instant::now();
++        let full = || {
++            let mut room = Room::new(3.0, 5600..=8000, start);
++            assert_eq!(room.next(2600, start), 7800);
++            room
++        };
++        let [slow, fast] = [15, 120].map(|rate: u32| {
++            let mut room = full();
++            (1..=10 * rate).map(|i| room.next(0, start + i * Duration::from_secs(1) / rate)).last().unwrap()
++        });
++        assert!(slow.abs_diff(7200) <= 72 && fast.abs_diff(slow) <= 72, "{slow} and {fast}");
++        // A minute's pause isn't a minute of falling.
++        assert_eq!(full().next(0, start + Duration::from_secs(60)), 7785);
++    }
++}
+-- 
+2.43.0
+

@@ -63,3 +63,17 @@ Each frame the ground is chosen twice: which pieces the camera draws, and which 
 ## What I expect
 
 The two choosings go from 7.9 ms to about 1.5 at Jackson Hole, standing. A lookup in a map costs some 20 to 50 ns here, against 1,450.
+
+## As run, 2 January 2027
+
+**On top of limit 2,** as the lead ruled on 29 December: the two land together, in two commits.
+
+**KB1 and KB3: pass.** The comparing build (`kb-compare-8.py`) works out every kept bound again when it's used, and chooses every list a second time with fresh ones, in every frame:
+
+| Flight | Frames | Bounds compared | That differ | Lists compared | That differ |
+| --- | --- | --- | --- | --- | --- |
+| Jackson Hole, the whole flight, 1440 x 900 | 8,400 | 40.1 million | none | 58,797 | none |
+| Kennedy, 200 s, 1440 x 900 | 6,000 | 30.2 million | none | 41,997 | none |
+| Jackson Hole with the minute's turn, 3456 x 2234 | 1,600 | 13.7 million | none | 11,197 | none |
+
+**KB5, by sizes: 0.78 MB at most, under the 1 MB, after one change.** With limit 2 there can be 12,000 pieces, 0.38 MB of bounds. The map of 8,192 would have taken 0.80 MB, and both together 1.18. A map doubles its memory at 7,169, so it's now emptied at 7,168 and takes 0.40 (measured with the same types). In the flights above it held 7,065 at the most.

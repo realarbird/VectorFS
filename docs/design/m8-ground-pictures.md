@@ -305,3 +305,27 @@ The whole flight to Jackson Hole, each alone (29 December, 04:27 to 04:59 UTC). 
 **I was wrong at all three large sizes,** for the reason I added at 03:02: my numbers came from the first 100 s, and the gate is the whole flight.
 
 **When they're asked for again:** at 3456 x 2234 two in three of them within 90 s, on the way from the airport to the city. That's the turn in which the ground seen while standing comes back into view. The rest comes over the city, 50 to 200 in half a minute. Half of them had last been asked for nearly three minutes before. So a flight brings 22,000 different pictures, and there's room for 8,000.
+
+### GP9 at 1440 x 900: the lead's ruling, 2 January 2027
+
+**Failed as worded, and accepted.** Over the whole flight the middle frame in which pictures arrive is 1.2 ms longer. Over the same seconds of both flights it's 0.42 ± 0.35 ms, two rounds shorter and two longer. Nothing in it can be told from noise, and no more is flown for it.
+
+### GP6 for the second commit, with Esri's own pictures
+
+Before is the same build without the compression. Nineteen pictures: the gate's eleven, and Jackson Hole's final, a city, water and snow. A dot counts as the ground's if it changed at all. That's fewer than there are, so the share is told too high rather than too low (`gp6.py`).
+
+| By day | Changed | By, on average | Most | Over 12 of 255 |
+| --- | --- | --- | --- | --- |
+| Final at Jackson Hole | 34.8% of the picture | 1.28 | 35 | 3 dots, 0.001% |
+| City | 68.2% | 1.37 | 26 | 45, 0.005% |
+| Water | 56.0% | 1.37 | 21 | 24, 0.003% |
+| Snow | 50.5% | 1.19 | 11 | none |
+| The airport's three | 1.6 to 9.7% | 1.21 to 1.26 | 54 | 3 to 15, 0.035% at most |
+| The ground's other four | 34.1 to 47.7% | 1.27 to 1.74 | 16 | 0 to 35, 0.007% at most |
+| The valley at low sun | 41.3% | 2.19 | 35 | **1,011, 0.189%** |
+
+The seven by night are the same, but for a few dots off by 1.
+
+**The valley at low sun isn't judged yet.** Its log says it was taken before everything had come: 307 heights and 86 pieces still waiting when its 60 s were up, because another flight ran beside it. The difference shows it: a large area with straight sides shows a coarser picture. I take it again on a quiet machine, together with the other four of its set.
+
+**The seams.** On 49 real pictures, the dots along a picture's edge are off by 0.839 in the middle and those inside by 0.803. So **not passed as worded,** by 0.04 of 255. It isn't the picture's edge: every block of 4 x 4 dots is off by more at its sides. Inside, the first and last columns of the blocks are off by 0.855, which is more than along the edges (`edges.rs`). Made 16 times stronger, the difference on water and snow shows no line where two pictures meet.

@@ -1,0 +1,660 @@
+From accdd19f43d5e295732f9e4f4a851385d284dd26 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 00:01:44 +0000
+Subject: [PATCH] WIP: the kit's ground read on another thread, before its
+ flights
+
+---
+ crates/vfs-app/src/kit.rs  | 512 +++++++++++++++++++++++++++++++++++--
+ crates/vfs-app/src/main.rs |  18 +-
+ 2 files changed, 500 insertions(+), 30 deletions(-)
+
+diff --git a/crates/vfs-app/src/kit.rs b/crates/vfs-app/src/kit.rs
+index 2d81a590..81cde5fe 100644
+--- a/crates/vfs-app/src/kit.rs
++++ b/crates/vfs-app/src/kit.rs
+@@ -11,6 +11,7 @@
+ use std::collections::{BTreeMap, BTreeSet};
+ use std::path::{Path, PathBuf};
+ use std::sync::Arc;
++use std::sync::mpsc::{Receiver, TryRecvError, sync_channel};
+ use std::time::{Duration, Instant};
+ 
+ use anyhow::Result;
+@@ -264,6 +265,12 @@ fn chosen_layout(
+     Ok((!layout.structures.is_empty()).then_some(layout))
+ }
+ 
++/// Whether `airport` has a kit of its own, there before its flight starts, and not the fixtures that
++/// [`WindowKit::place`] gives the others in the frame that starts it.
++pub fn curated(airport: &Airport) -> bool {
++    !matches!(layout_for(&airport.icao), Ok(None))
++}
++
+ /// The window's kit: what's drawn, the airport it's for, and its place among the renderer's passes.
+ ///
+ /// No kit stops a flight or leaves one half changed. A new one is loaded before the old one goes,
+@@ -334,7 +341,13 @@ impl WindowKit {
+         if let Some(kit) = &mut self.kit {
+             kit.set_airport(airport);
+         }
+-        self.to_place = matches!(layout_for(&airport.icao), Ok(None));
++        self.to_place = !curated(airport);
++    }
++
++    /// Whether the kit keeps a flight from `airport` waiting no longer ([`AirportKit::stands_on`]).
++    /// Fixtures placed in the frame that starts it never do.
++    pub fn stands_on(&self, airport: &Airport, surface: &Arc<dyn TerrainSampler>) -> bool {
++        self.to_place || self.kit.as_ref().is_none_or(|kit| kit.stands_on(airport, surface))
+     }
+ 
+     /// Places the Tier 2 fixtures of an airport without a curated kit, once for each flight and in
+@@ -394,6 +407,16 @@ impl WindowKit {
+     }
+ }
+ 
++/// A placement that's being worked out on a thread of its own (docs/design/m8-kit-off-the-main-thread.md).
++/// Dropping it drops the result: the thread ends by itself, and nobody waits for it.
++struct Placing {
++    /// The surface the thread reads, and `content_over` of the buildings' box on it.
++    surface: Arc<dyn TerrainSampler>,
++    content: Option<u64>,
++    asked: Instant,
++    result: Receiver<Result<Vec<PlacedStructure>, KitError>>,
++}
++
+ /// Manages the loaded airport building-kit passes and their terrain-refinement lifecycle for a
+ /// curated Tier 1 `Layout` or a Tier 2 procedural layout.
+ pub struct AirportKit {
+@@ -408,6 +431,11 @@ pub struct AirportKit {
+     /// `content_over` of the buildings' box on the surface last placed on, or attempted: a
+     /// surface with the same value would place them the same, so it isn't placed.
+     kept_content: Option<u64>,
++    /// The placement that's out, one at a time.
++    placing: Option<Placing>,
++    /// Whether the last attempt found ground missing under a building, so a flight that's to start
++    /// has something to wait for.
++    ground_missing: bool,
+     last_dusk: Option<f32>,
+     logged_waiting: bool,
+ }
+@@ -583,6 +611,8 @@ impl AirportKit {
+             last_surface: None,
+             last_attempt: None,
+             kept_content: None,
++            placing: None,
++            ground_missing: false,
+             last_dusk: None,
+             logged_waiting: false,
+         }))
+@@ -601,6 +631,8 @@ impl AirportKit {
+         self.last_surface = None;
+         self.last_attempt = None;
+         self.kept_content = None;
++        self.placing = None;
++        self.ground_missing = false;
+         self.last_dusk = None;
+         self.logged_waiting = false;
+         if !airport.icao.eq_ignore_ascii_case(&self.layout.icao) {
+@@ -655,32 +687,140 @@ impl AirportKit {
+         sim_time_s: f64,
+         force_place: bool,
+     ) {
+-        if !airport.icao.eq_ignore_ascii_case(&self.layout.icao) {
+-            if self.placed {
+-                self.hide_all();
+-            }
++        if !self.is_for(airport) {
+             return;
+         }
+-
+-        let surface_changed = self.last_surface.as_ref().is_none_or(|prev| !Arc::ptr_eq(prev, &surface));
+-        let due = surface_changed
+-            && (force_place
+-                || !self.placed
+-                || self.last_attempt.is_none_or(|at| at.elapsed() >= REPLACE_INTERVAL));
+-        if due {
++        if self.due(&surface, force_place) {
+             self.last_surface = Some(Arc::clone(&surface));
+-            let content = self
+-                .layout
+-                .bounds(airport, CONTENT_MARGIN_M)
+-                .ok()
+-                .and_then(|bounds| surface.content_over(bounds));
++            let content = self.content(airport, surface.as_ref());
+             if content.is_none() || content != self.kept_content {
+                 self.kept_content = content;
+                 self.last_attempt = Some(Instant::now());
+-                self.place(airport, surface.as_ref());
++                // Read before this surface was there.
++                self.placing = None;
++                let result = place_kit(&self.layout, airport, surface.as_ref(), &self.assets_root);
++                self.take(result.map(|(_frame, placements)| placements));
+             }
+         }
++        self.animate(airport, sun_ecef, wind_from_deg, sim_time_s);
++    }
+ 
++    /// As [`Self::update`], but another thread reads the ground, and the buildings are placed in the
++    /// frame that finds it done (docs/design/m8-kit-off-the-main-thread.md). What it read is taken
++    /// only if the ground under them is still that. While `loading`, a change is read at once and not
++    /// [`REPLACE_INTERVAL`] after the last: the flight waits for it ([`Self::stands_on`]).
++    pub fn update_aside(
++        &mut self,
++        airport: &Airport,
++        surface: Arc<dyn TerrainSampler>,
++        sun_ecef: [f64; 3],
++        wind_from_deg: f64,
++        sim_time_s: f64,
++        loading: bool,
++    ) {
++        if !self.is_for(airport) {
++            return;
++        }
++        if let Some(placing) = &self.placing {
++            let result = match placing.result.try_recv() {
++                Err(TryRecvError::Empty) => None,
++                Ok(result) => Some(Some(result)),
++                Err(TryRecvError::Disconnected) => Some(None),
++            };
++            if let Some(result) = result
++                && let Some(placing) = self.placing.take()
++            {
++                let same = Arc::ptr_eq(&placing.surface, &surface)
++                    || (placing.content.is_some()
++                        && placing.content == self.content(airport, surface.as_ref()));
++                // If it isn't, the buildings stay where they are, and the ground there is now is read next.
++                if same {
++                    self.last_surface = Some(Arc::clone(&surface));
++                    self.kept_content = placing.content;
++                    self.last_attempt = Some(placing.asked);
++                    if let Some(result) = result {
++                        self.take(result);
++                    } else {
++                        self.ground_missing = false;
++                        log::error!(
++                            "{} airport kit: the thread that places it failed, so it stays as it is until \
++                             the ground under it changes",
++                            self.layout.icao
++                        );
++                    }
++                }
++            }
++        }
++        if self.placing.is_none() && self.due(&surface, loading) {
++            self.last_surface = Some(Arc::clone(&surface));
++            let content = self.content(airport, surface.as_ref());
++            if content.is_none() || content != self.kept_content {
++                self.read_aside(airport, surface, content);
++            }
++        }
++        self.animate(airport, sun_ecef, wind_from_deg, sim_time_s);
++    }
++
++    /// Whether a flight that waits for the buildings may start: they've been placed on the ground
++    /// that's under them on `surface`, or it isn't the ground that keeps them from it.
++    pub fn stands_on(&self, airport: &Airport, surface: &Arc<dyn TerrainSampler>) -> bool {
++        if !airport.icao.eq_ignore_ascii_case(&self.layout.icao) {
++            return true;
++        }
++        self.placing.is_none()
++            && !self.ground_missing
++            && self.last_surface.as_ref().is_some_and(|last| {
++                Arc::ptr_eq(last, surface)
++                    || (self.kept_content.is_some()
++                        && self.kept_content == self.content(airport, surface.as_ref()))
++            })
++    }
++
++    /// Whether the kit is for `airport`. If it isn't, it's hidden, and what's being read for it goes.
++    fn is_for(&mut self, airport: &Airport) -> bool {
++        let is_for = airport.icao.eq_ignore_ascii_case(&self.layout.icao);
++        if !is_for {
++            self.placing = None;
++            if self.placed {
++                self.hide_all();
++            }
++        }
++        is_for
++    }
++
++    /// Whether `surface` is a new one and may be placed on by now.
++    fn due(&self, surface: &Arc<dyn TerrainSampler>, at_once: bool) -> bool {
++        self.last_surface.as_ref().is_none_or(|last| !Arc::ptr_eq(last, surface))
++            && (at_once
++                || !self.placed
++                || self.last_attempt.is_none_or(|at| at.elapsed() >= REPLACE_INTERVAL))
++    }
++
++    /// `content_over` of the buildings' box on `surface`.
++    fn content(&self, airport: &Airport, surface: &dyn TerrainSampler) -> Option<u64> {
++        let bounds = self.layout.bounds(airport, CONTENT_MARGIN_M).ok()?;
++        surface.content_over(bounds)
++    }
++
++    /// Starts a thread that places the kit on `surface`. `place_kit` needs nothing else that changes.
++    fn read_aside(&mut self, airport: &Airport, surface: Arc<dyn TerrainSampler>, content: Option<u64>) {
++        let (send, result) = sync_channel(1);
++        let (layout, at, assets) = (self.layout.clone(), airport.clone(), self.assets_root.clone());
++        let ground = Arc::clone(&surface);
++        let started = std::thread::Builder::new().name("kit placing".to_owned()).spawn(move || {
++            let placed = place_kit(&layout, &at, ground.as_ref(), &assets).map(|(_frame, placed)| placed);
++            // Nobody waits for it if the airport changed or the flight started again.
++            let _ = send.send(placed);
++        });
++        if let Err(error) = started {
++            log::warn!("{} airport kit: no thread to place it: {error}", self.layout.icao);
++        }
++        // Without a thread its end of the channel is gone, and the next frame says so.
++        self.placing = Some(Placing { surface, content, asked: Instant::now(), result });
++    }
++
++    /// The lamps at dusk, the beacons and the windsocks of a kit that's placed.
++    fn animate(&mut self, airport: &Airport, sun_ecef: [f64; 3], wind_from_deg: f64, sim_time_s: f64) {
+         if !self.placed {
+             return;
+         }
+@@ -726,9 +866,11 @@ impl AirportKit {
+         }
+     }
+ 
+-    fn place(&mut self, airport: &Airport, surface: &dyn TerrainSampler) {
+-        match place_kit(&self.layout, airport, surface, &self.assets_root) {
+-            Ok((_frame, placements)) => self.apply_placements(&placements),
++    /// Puts the buildings where `place_kit` says, or leaves them as they are if it can't tell.
++    fn take(&mut self, result: Result<Vec<PlacedStructure>, KitError>) {
++        self.ground_missing = matches!(result, Err(KitError::TerrainNotReady { .. }));
++        match result {
++            Ok(placements) => self.apply_placements(&placements),
+             Err(KitError::TerrainNotReady { id }) => {
+                 if !self.logged_waiting {
+                     log::info!("{} airport kit: waiting for terrain under '{id}'", self.layout.icao);
+@@ -788,6 +930,7 @@ impl AirportKit {
+ 
+     fn hide_all(&mut self) {
+         self.kept_content = None;
++        self.placing = None;
+         for structure in &mut self.structures {
+             structure.controller.set_visibility(Visibility { drawn: false, ..Visibility::default() });
+             structure.true_heading_rad = None;
+@@ -843,6 +986,8 @@ impl AirportKit {
+ 
+ #[cfg(test)]
+ mod tests {
++    use std::sync::{Condvar, Mutex};
++
+     use super::*;
+     use vfs_airport::place_kjac_kit;
+     use vfs_core::types::{TerrainSample, TerrainSurface};
+@@ -1581,6 +1726,331 @@ mod tests {
+         let _ = std::fs::remove_dir_all(&dir);
+     }
+ 
++    /// Level ground that keeps whoever reads it waiting until `open`, or fails them.
++    #[derive(Debug)]
++    struct Gated {
++        height_ellipsoid: f64,
++        content: Option<u64>,
++        quality: TerrainQuality,
++        fails: bool,
++        open: Mutex<bool>,
++        opened: Condvar,
++        readers: Mutex<BTreeSet<String>>,
++    }
++
++    impl Gated {
++        fn new(height: f64, content: Option<u64>, open: bool) -> Self {
++            Self {
++                height_ellipsoid: 1950.0 + height,
++                content,
++                quality: TerrainQuality::Dem,
++                fails: false,
++                open: Mutex::new(open),
++                opened: Condvar::new(),
++                readers: Mutex::default(),
++            }
++        }
++
++        fn open(&self) {
++            *self.open.lock().unwrap() = true;
++            self.opened.notify_all();
++        }
++
++        fn readers(&self) -> Vec<String> {
++            self.readers.lock().unwrap().iter().cloned().collect()
++        }
++    }
++
++    impl TerrainSampler for Gated {
++        fn sample(&self, _lat: f64, _lon: f64) -> TerrainSample {
++            self.readers.lock().unwrap().insert(std::thread::current().name().unwrap_or("").to_owned());
++            assert!(!self.fails, "the ground fails its reader, as this test wants");
++            drop(self.opened.wait_while(self.open.lock().unwrap(), |open| !*open).unwrap());
++            TerrainSample {
++                height_ellipsoid: self.height_ellipsoid,
++                height_msl: self.height_ellipsoid,
++                normal: [0.0, 0.0, 1.0],
++                friction: 0.42,
++                surface: TerrainSurface::Grass,
++                quality: self.quality,
++                tile_key: "test".to_owned(),
++                patch_hash: String::new(),
++            }
++        }
++
++        fn geoid(&self, _lat: f64, _lon: f64) -> f64 {
++            0.0
++        }
++
++        fn ready(&self, _lat: f64, _lon: f64) -> bool {
++            true
++        }
++
++        fn content_over(&self, _bounds: [f64; 4]) -> Option<u64> {
++            self.content
++        }
++    }
++
++    /// Jackson Hole's kit with small models, and what its frames are given.
++    struct Aside {
++        kit: AirportKit,
++        kjac: Airport,
++        dir: PathBuf,
++        capture: Capture,
++    }
++
++    impl Aside {
++        fn new(name: &str) -> Option<Self> {
++            let mut capture = Capture::for_test(64, 64)?;
++            let dir = std::env::temp_dir().join(format!("vfs-app-kit-aside-{name}-{}", std::process::id()));
++            let airport_dir = dir.join("airports").join("KJAC");
++            std::fs::create_dir_all(airport_dir.join("kit")).unwrap();
++            let glb = minimal_glb();
++            for spec in &Layout::kjac().unwrap().structures {
++                std::fs::write(airport_dir.join(&spec.kit_glb), &glb).unwrap();
++            }
++            let view_layout = capture.renderer_mut().view_layout().clone();
++            let kit = AirportKit::from_assets_root(capture.gpu(), &view_layout, dir.clone(), drop)
++                .unwrap()
++                .expect("all 7 synthetic kit GLBs load");
++            Some(Self { kit, kjac: find_airport("KJAC").unwrap(), dir, capture })
++        }
++
++        fn frame(&mut self, surface: &Arc<Gated>, loading: bool) {
++            let surface = Arc::clone(surface) as Arc<dyn TerrainSampler>;
++            self.kit.update_aside(&self.kjac, surface, [1.0, 0.0, 0.0], 270.0, 0.0, loading);
++        }
++
++        /// Frames on `surface` until no thread is out.
++        fn frames_until_done(&mut self, surface: &Arc<Gated>, loading: bool) {
++            let begun = Instant::now();
++            self.frame(surface, loading);
++            while self.kit.placing.is_some() {
++                assert!(begun.elapsed() < Duration::from_secs(60), "the thread never ends");
++                std::thread::sleep(Duration::from_millis(1));
++                self.frame(surface, loading);
++            }
++        }
++
++        fn stands_on(&self, surface: &Arc<Gated>) -> bool {
++            self.kit.stands_on(&self.kjac, &(Arc::clone(surface) as Arc<dyn TerrainSampler>))
++        }
++
++        /// The height the first building stands at, if it's shown.
++        fn height(&self) -> Option<f64> {
++            let place = self.kit.structures[0].controller.pose().position_ecef;
++            let [_, _, down] = ned_basis(self.kjac.lat, self.kjac.lon);
++            let ground = DVec3::from(vfs_core::geodesy::to_ecef(self.kjac.lat, self.kjac.lon, 1950.0));
++            self.kit.placed.then(|| -(place - ground).dot(DVec3::from(down)))
++        }
++    }
++
++    impl Drop for Aside {
++        fn drop(&mut self) {
++            let _ = std::fs::remove_dir_all(&self.dir);
++        }
++    }
++
++    /// Steps in height between the test's grounds, far over what the earth's curve or a seat makes.
++    const STEP: f64 = 1000.0;
++
++    fn stands_at(aside: &Aside, step: f64) -> bool {
++        aside.height().is_some_and(|height| (height - step * STEP).abs() < 0.25 * STEP)
++    }
++
++    #[test]
++    fn another_thread_places_the_kit_as_a_frame_would() {
++        let (Some(mut aside), Some(mut frame)) = (Aside::new("same-a"), Aside::new("same-b")) else { return };
++        let ground = Arc::new(Gated::new(0.0, Some(1), true));
++        aside.frames_until_done(&ground, true);
++        assert_eq!(ground.readers(), ["kit placing"], "no frame reads the ground");
++        let there = Arc::new(Gated::new(0.0, Some(1), true));
++        frame.kit.update(&frame.kjac, there, [1.0, 0.0, 0.0], 270.0, 0.0, true);
++        assert!(aside.kit.placed && frame.kit.placed && aside.kit.settled && frame.kit.settled);
++        for (a, b) in aside.kit.structures.iter().zip(&frame.kit.structures) {
++            let (one, other) = (a.controller.pose(), b.controller.pose());
++            assert_eq!(
++                one.position_ecef.to_array().map(f64::to_bits),
++                other.position_ecef.to_array().map(f64::to_bits)
++            );
++            assert_eq!(format!("{one:?}"), format!("{other:?}"), "{}", a.id);
++            assert_eq!(a.true_heading_rad.map(f64::to_bits), b.true_heading_rad.map(f64::to_bits));
++        }
++    }
++
++    #[test]
++    fn what_a_thread_read_is_dropped_when_the_ground_has_changed_since() {
++        let Some(mut aside) = Aside::new("changed") else { return };
++        let old = Arc::new(Gated::new(0.0, Some(1), false));
++        aside.frame(&old, true);
++        assert!(aside.kit.placing.is_some() && !aside.kit.placed);
++
++        // New ground while the thread is out: it isn't read yet, by the frame or a second thread.
++        let new = Arc::new(Gated::new(STEP, Some(2), true));
++        for _ in 0..5 {
++            aside.frame(&new, true);
++        }
++        let out = Arc::clone(&old) as Arc<dyn TerrainSampler>;
++        assert!(
++            aside.kit.placing.as_ref().is_some_and(|placing| Arc::ptr_eq(&placing.surface, &out)),
++            "one at a time"
++        );
++        assert!(!aside.stands_on(&new), "a flight waits for it");
++
++        // The old ground's result is never seen, and the new ground is read at once, after the start too.
++        old.open();
++        let begun = Instant::now();
++        while new.readers().is_empty() {
++            assert!(begun.elapsed() < Duration::from_secs(60), "the new ground is never read");
++            aside.frame(&new, false);
++            assert!(!stands_at(&aside, 0.0), "the old ground's result was taken");
++        }
++        aside.frames_until_done(&new, false);
++        assert!(stands_at(&aside, 1.0) && aside.stands_on(&new), "{:?}", aside.height());
++
++        // A newer surface with the same ground under the buildings takes a result.
++        let read = Arc::new(Gated::new(2.0 * STEP, Some(3), true));
++        aside.frame(&read, true);
++        let begun = Instant::now();
++        while aside.kit.placing.is_some() {
++            assert!(begun.elapsed() < Duration::from_secs(60), "never taken");
++            aside.frame(&Arc::new(Gated::new(2.0 * STEP, Some(3), true)), true);
++        }
++        assert!(stands_at(&aside, 2.0));
++
++        // Without a number for the ground only the very surface that was read will do.
++        let unnumbered = Arc::new(Gated::new(3.0 * STEP, None, false));
++        aside.frame(&unnumbered, true);
++        let next = Arc::new(Gated::new(4.0 * STEP, None, true));
++        unnumbered.open();
++        let begun = Instant::now();
++        while !stands_at(&aside, 4.0) {
++            assert!(begun.elapsed() < Duration::from_secs(60), "never placed on it");
++            aside.frame(&next, true);
++            assert!(!stands_at(&aside, 3.0), "another surface's result was taken");
++        }
++    }
++
++    #[test]
++    fn what_a_thread_read_is_dropped_when_another_flight_starts() {
++        let kbos = find_airport("KBOS").unwrap();
++        for elsewhere in [true, false] {
++            let Some(mut aside) = Aside::new(if elsewhere { "elsewhere" } else { "again" }) else { return };
++            // Its number is the same as the next flight's ground: only the start can tell them apart.
++            let old = Arc::new(Gated::new(0.0, Some(1), false));
++            aside.frame(&old, true);
++            assert!(aside.kit.placing.is_some());
++            if elsewhere {
++                let there = Arc::new(Gated::new(0.0, Some(1), true));
++                aside.kit.update_aside(&kbos, there, [1.0, 0.0, 0.0], 270.0, 0.0, true);
++                assert!(aside.kit.placing.is_none() && !aside.kit.placed);
++            }
++            let kjac = aside.kjac.clone();
++            aside.kit.set_airport(&kjac);
++            assert!(aside.kit.placing.is_none(), "a flight started again takes nothing from the last one");
++            old.open();
++            std::thread::sleep(Duration::from_millis(50));
++            let new = Arc::new(Gated::new(STEP, Some(1), true));
++            assert!(!aside.stands_on(&new));
++            aside.frames_until_done(&new, true);
++            assert!(stands_at(&aside, 1.0), "{:?}", aside.height());
++        }
++    }
++
++    #[test]
++    fn a_flight_waits_for_the_kit_and_a_change_after_it_for_two_seconds() {
++        let Some(mut aside) = Aside::new("waits") else { return };
++        // Ground that's missing under a building is waited for.
++        let mut missing = Gated::new(0.0, Some(1), true);
++        missing.quality = TerrainQuality::Stale;
++        let missing = Arc::new(missing);
++        assert!(!aside.stands_on(&missing), "nothing placed yet");
++        aside.frames_until_done(&missing, true);
++        assert!(!aside.stands_on(&missing) && !aside.kit.placed);
++
++        // While the flight loads, a change is read at once.
++        let first = Arc::new(Gated::new(0.0, Some(2), true));
++        aside.frames_until_done(&first, true);
++        assert!(aside.stands_on(&first) && stands_at(&aside, 0.0));
++        let second = Arc::new(Gated::new(STEP, Some(3), true));
++        assert!(!aside.stands_on(&second), "changed ground is waited for");
++        aside.frames_until_done(&second, true);
++        assert!(aside.stands_on(&second) && stands_at(&aside, 1.0));
++        assert!(aside.stands_on(&Arc::new(Gated::new(STEP, Some(3), true))), "the same ground isn't");
++
++        // After it, at most every 2 s.
++        let third = Arc::new(Gated::new(2.0 * STEP, Some(4), true));
++        aside.frames_until_done(&third, false);
++        assert!(third.readers().is_empty() && stands_at(&aside, 1.0), "the throttle holds it");
++        aside.kit.last_attempt = Instant::now().checked_sub(REPLACE_INTERVAL);
++        aside.frames_until_done(&third, false);
++        assert!(stands_at(&aside, 2.0));
++    }
++
++    #[test]
++    fn a_flight_waits_for_a_curated_kit_and_not_for_fixtures_that_come_with_its_start() {
++        let Some(mut aside) = Aside::new("window") else { return };
++        let renderer = aside.capture.renderer_mut();
++        let mut window = WindowKit::new(renderer);
++        let ground = Arc::new(Gated::new(0.0, Some(1), true)) as Arc<dyn TerrainSampler>;
++        let (kjac, kbos) = (find_airport("KJAC").unwrap(), find_airport("KBOS").unwrap());
++        assert!(curated(&kjac) && !curated(&kbos));
++        window.begin(&kjac);
++        assert!(window.stands_on(&kjac, &ground), "no kit, no waiting");
++        let layout = renderer.view_layout().clone();
++        window.kit =
++            AirportKit::from_assets_root(aside.capture.gpu(), &layout, aside.dir.clone(), drop).unwrap();
++        window.begin(&kjac);
++        assert!(!window.stands_on(&kjac, &ground), "its own kit has to stand first");
++        window.begin(&kbos);
++        assert!(window.stands_on(&kbos, &ground));
++    }
++
++    #[test]
++    fn a_thread_that_fails_leaves_the_kit_until_the_ground_changes() {
++        let Some(mut aside) = Aside::new("fails") else { return };
++        let good = Arc::new(Gated::new(0.0, Some(1), true));
++        aside.frames_until_done(&good, true);
++        let failing = || {
++            let mut failing = Gated::new(STEP, Some(2), true);
++            failing.fails = true;
++            Arc::new(failing)
++        };
++        let fails = failing();
++        aside.frames_until_done(&fails, true);
++        assert!(!fails.readers().is_empty() && stands_at(&aside, 0.0), "it stays as it was");
++        assert!(aside.stands_on(&fails), "and a flight doesn't wait for it");
++        let again = failing();
++        aside.frames_until_done(&again, true);
++        assert!(again.readers().is_empty(), "the same ground isn't tried again");
++        let next = Arc::new(Gated::new(2.0 * STEP, Some(3), true));
++        aside.frames_until_done(&next, true);
++        assert!(stands_at(&aside, 2.0));
++    }
++
++    #[test]
++    fn closing_the_app_does_not_wait_for_the_thread() {
++        let Some(mut aside) = Aside::new("closing") else { return };
++        let held = Arc::new(Gated::new(0.0, Some(1), false));
++        aside.frame(&held, true);
++        let begun = Instant::now();
++        while held.readers().is_empty() {
++            assert!(begun.elapsed() < Duration::from_secs(60), "the thread never starts");
++            std::thread::sleep(Duration::from_millis(1));
++        }
++        let opens = std::thread::spawn({
++            let held = Arc::clone(&held);
++            move || {
++                std::thread::sleep(Duration::from_secs(4));
++                held.open();
++            }
++        });
++        let begun = Instant::now();
++        drop(aside);
++        assert!(begun.elapsed() < Duration::from_secs(3), "it waited");
++        opens.join().unwrap();
++    }
++
+     #[test]
+     fn common_kit_glbs_meet_gate_6_4_budgets_and_joints() {
+         const MAX_TOTAL_BYTES: u64 = 1_500_000;
+diff --git a/crates/vfs-app/src/main.rs b/crates/vfs-app/src/main.rs
+index 38ca6238..8c169732 100644
+--- a/crates/vfs-app/src/main.rs
++++ b/crates/vfs-app/src/main.rs
+@@ -3011,8 +3011,10 @@ impl Shell {
+         }
+         let loading = self.opened.map_or(Duration::ZERO, |at| at.elapsed());
+         let pavement_settled = self.pavement.as_ref().is_none_or(pavement::PavementLoad::settled);
++        let surface = world.terrain().snapshot() as Arc<dyn TerrainSampler>;
++        let kit_stands = self.kit.as_ref().is_none_or(|kit| kit.stands_on(&world.airport, &surface));
+         let mut just_released = false;
+-        if self.waiting_for_terrain && may_start(world, &snapshot, loading, pavement_settled) {
++        if self.waiting_for_terrain && may_start(world, &snapshot, loading, pavement_settled && kit_stands) {
+             self.waiting_for_terrain = false;
+             let pavement = self.pavement.as_ref();
+             if let Some(notice) = pavement.and_then(pavement::PavementLoad::notice) {
+@@ -3037,14 +3039,12 @@ impl Shell {
+             just_released = true;
+         }
+         if let Some(kit) = self.kit.as_mut().and_then(kit::WindowKit::kit_mut) {
+-            kit.update(
+-                &world.airport,
+-                world.terrain().snapshot(),
+-                sun::direction_ecef(display_utc),
+-                self.weather.wind_direction,
+-                s.time,
+-                just_released,
+-            );
++            let (sun, wind) = (sun::direction_ecef(display_utc), self.weather.wind_direction);
++            if just_released && !kit::curated(&world.airport) {
++                kit.update(&world.airport, surface, sun, wind, s.time, true);
++            } else {
++                kit.update_aside(&world.airport, surface, sun, wind, s.time, self.waiting_for_terrain);
++            }
+         }
+         if let Some(model) = &self.model {
+             let pose = BodyTransform::from_snapshot(&snapshot);
+-- 
+2.43.0
+

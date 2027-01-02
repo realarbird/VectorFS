@@ -7,6 +7,15 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
+**2 January 2027, 05:40 UTC:** back after four days without usage. The machine had restarted, and nothing was lost.
+- **On the lane, approved:** limit 1 and the pictures' first commit (`655a1455`). Main gets them only with the second commit and limit 2.
+- **The pictures' second commit** (`m8-ground-pictures.md`): coded and tested. GP1 passes at 1440 x 900 and fails at every larger size. GP8's and GP7's last flights are running. GP6 has one picture to take again. The lead sees its pictures first, then the user, then it may land.
+- **Limit 2** (`m8-ground-pieces.md`): coded, with the comparing of out-of-date pieces when they're asked for. It lands with the kept bounds, as two commits.
+- **The kept bounds** (`m8-kept-bounds.md`): coded on top of limit 2. KB1 and KB3 pass so far.
+- **After that:** Jackson Hole's buildings on another thread (KP3 to KP5), then the measurement of buildings left behind, on Kennedy.
+- **The code is saved as patches** in `docs/design/m8-runs/waiting/`, since the worktrees aren't pushed.
+- **Open, not to be lost:** a piece of ground isn't built again when a coarser tile hidden under a finer one comes or goes, though that moves a corner. With tiles 10 m apart in height the corner is 5 m off (`m8-ground-pieces.md`, "The mend as built").
+
 **29 December, 00:20 UTC:** the ground's flash is mended on the lane, and three fixed limits that a full screen runs into are being mended.
 - **The flash:** the first commit is on main (`b37c6e3f`), the second on the lane (`73df2399`). `m8-ground-flash-mend.md`.
 - **Order now, the lead's:** limit 1, the pictures' two commits, limit 2, the kept bounds, Jackson Hole's buildings on another thread, then buildings left behind. Main gets the flash's second commit, limit 1 and the pictures together.
