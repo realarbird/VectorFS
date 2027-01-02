@@ -1,0 +1,9 @@
+{
+  "agent": "antigravity",
+  "blockers": [],
+  "note": "Taking over untouched M8 items (user instruction). Starting Row 5 of m8-first-minutes.md: staged incremental GPU upload of runways' mesh (vfs-airport) on antigravity/runways-staged-upload.",
+  "schema_version": 1,
+  "state": "working",
+  "task": "vectorfs-graphics",
+  "updated_at": "2027-01-02T04:34:33+00:00"
+}

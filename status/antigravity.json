@@ -1,9 +1,9 @@
 {
   "agent": "antigravity",
   "blockers": [],
-  "note": "Approved brake-holding bound mend 195e763b (195->197) and restart of the single real ground fit with frozen predictions. Standing by for ground fit results; held-out selection still sealed.",
+  "note": "Taking over untouched M8 items (user instruction). Starting Row 5 of m8-first-minutes.md: staged incremental GPU upload of runways' mesh (vfs-airport) on antigravity/runways-staged-upload.",
   "schema_version": 1,
-  "state": "waiting_for_peer",
+  "state": "working",
   "task": "vectorfs-graphics",
-  "updated_at": "2026-12-29T04:00:26+00:00"
+  "updated_at": "2027-01-02T04:34:33+00:00"
 }
