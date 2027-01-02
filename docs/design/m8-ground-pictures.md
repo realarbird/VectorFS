@@ -404,7 +404,8 @@ Whole flights to Jackson Hole with both commits of the pictures, limit 2 and the
 | 3456 x 2234 | 10.9% | nothing | 14,968; 94 | 700.5 MB | 2,194 MB |
 | 3840 x 2160 | 11.2% | nothing | 14,960; 92 | 700.5 MB | 2,234 MB |
 | 5120 x 2880 | 30.5% | nothing | 21,872; 151 | 700.5 MB | 2,614 MB |
+| 1440 x 900, Kennedy | 0.2% | no request, and four pieces built | 3,432; 38 | 490 MB | 1,439 MB |
 
-- **GP2: pass, at all five sizes.** Once all is loaded, no picture, no heights and no cover is asked for, and not one piece is built, until the view changes. At 5120 x 2880 loading takes until the 52nd second here, at 13 frames a second, and the count starts after it.
+- **GP2: pass, at all five sizes and at Kennedy.** At Jackson Hole, once all is loaded, no picture, no heights and no cover is asked for, and not one piece is built, until the view changes. At 5120 x 2880 loading takes until the 52nd second here, at 13 frames a second, and the count starts after it. At Kennedy four pieces are built in one frame, 70 s after the start, and the same four without limit 2. I don't know why.
 - **GP1** passes at 1440 x 900 and fails as worded at the other four, as accepted before. At 3456 x 2234 and 3840 x 2160 it was 16% with the second commit alone.
 - **Where four times differs from three:** of these sizes at 2880 x 1800 only, 8,000 pictures for 6,522. At 1440 x 900 the floor of 5,600 holds both. From 3456 x 2234 up the ceiling of 8,000 does. The two differ where some 1,400 to 2,670 pictures are in use.

@@ -68,3 +68,17 @@
         taking off: 358 frames, emptied 0, asked 3135, worked out 4
         to the city: 2717 frames, emptied 4, asked 154, worked out 4
         over the city: 614 frames, emptied 0, asked 931, worked out 0
+== gp1-jfk-8k: 31869 frames
+   GP1: 6753 asked, 6740 different, 0.2% over
+   GP2: 44 s standing, 0 pictures asked for, 0 came, 4 pieces built; heights asked 0
+   GP3: heights first asked for 3432, land cover that came 38, in the whole run
+   GP4, GN4: pictures (490, 5601), pieces (156, 4004) (MB, how many); 1439 MB in use and 1543 taken at most, 3775 reports
+   pieces room: 4000 to 4000, 4000 in the middle
+   pieces kept: 2775 to 4013, 4000 in the middle
+   pieces in use: 1303 to 2147, 1658 in the middle
+   GN3: limit 4000 to 4000, 0 frames of rising after the first rise, at most 0.0% down within 10 s (0 to 0)
+   KB5: the map emptied 1 times in the whole run, 1 after the start; asked a frame 524 in the middle, 1228 at most; worked out 0 and 280
+        standing: 7173 frames, emptied 0, asked 528, worked out 0
+        taking off: 1711 frames, emptied 0, asked 557, worked out 0
+        to the city: 17229 frames, emptied 0, asked 523, worked out 0
+        over the city: 3600 frames, emptied 1, asked 507, worked out 0
