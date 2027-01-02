@@ -1,0 +1,4 @@
+ 1 a frame of 38 KB: building each (0.286, 0.323, 0.323), going up all (0.008, 0.044, 0.044), submit (0.017, 0.083, 0.083) (middle, 99%, most, ms)
+ 4 a frame of 38 KB: building each (0.284, 0.326, 0.331), going up all (0.023, 0.064, 0.064), submit (0.020, 0.037, 0.037) (middle, 99%, most, ms)
+16 a frame of 38 KB: building each (0.282, 0.328, 0.342), going up all (0.089, 0.148, 0.148), submit (0.054, 0.087, 0.087) (middle, 99%, most, ms)
+48 a frame of 38 KB: building each (0.282, 0.323, 0.395), going up all (0.357, 0.431, 0.431), submit (0.114, 0.235, 0.235) (middle, 99%, most, ms)
