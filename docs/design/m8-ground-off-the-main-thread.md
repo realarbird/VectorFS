@@ -115,4 +115,4 @@ On the lane's `6c5fe7b9` with Claude2's three commits (`69101f57`, `62313bd7`, `
 | **OG10** | Claude2's, still to come |
 
 - **Captures stay with building in the frame, and it shows why:** with the thread in them, Kennedy's two views and one of Amsterdam's weren't done after three minutes. A frame takes several seconds here on the software renderer, and the thread hands over at most 48 pieces a frame. In the window frames are short, so 48 is plenty.
-- **Where a view was done in time, its picture from the thread is the same to the byte** as today's: Amsterdam's, and Kennedy's two at night.
+- **The pictures from those runs,** which no gate asks for: Amsterdam's first three and Kennedy's two at night are the same to the byte as today's. Kennedy's two by day differ, as some 200 and 330 pieces were still missing when the time was up.
