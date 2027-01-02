@@ -1,0 +1,30 @@
+the fresh flight again, SlowestSpeed | 0.0 s: 4792 ft over the sea, 68.2 kt indicated, 73.2 kt true, -0.7 deg, 2091 rpm, 5.000 inHg, AP true
+the fresh flight again, SlowestSpeed | 50.0 s: 4178 ft over the sea, 57.1 kt indicated, 60.8 kt true, 1.0 deg, 901 rpm, 2.734 inHg, AP true
+the fresh flight again, SlowestSpeed | 100.0 s: 3458 ft over the sea, 62.4 kt indicated, 65.6 kt true, 0.6 deg, 961 rpm, 2.817 inHg, AP true
+the fresh flight again, SlowestSpeed | 150.0 s: 2759 ft over the sea, 59.2 kt indicated, 61.7 kt true, 0.7 deg, 906 rpm, 2.734 inHg, AP true
+the fresh flight again, SlowestSpeed | 200.0 s: 2049 ft over the sea, 61.1 kt indicated, 63.0 kt true, 0.9 deg, 922 rpm, 2.711 inHg, AP true
+the fresh flight again, SlowestSpeed | 250.0 s: 1370 ft over the sea, 60.7 kt indicated, 62.0 kt true, -0.1 deg, 919 rpm, 2.728 inHg, AP true
+the fresh flight again, SlowestSpeed | 300.0 s: 674 ft over the sea, 61.5 kt indicated, 62.1 kt true, 1.4 deg, 893 rpm, 2.598 inHg, AP true
+the fresh flight again, SlowestSpeed | 350.0 s: 3 ft over the sea, 61.4 kt indicated, 61.4 kt true, 0.4 deg, 901 rpm, 2.657 inHg, AP true
+the fresh flight again, SlowestSpeed | 400.0 s: -668 ft over the sea, 61.1 kt indicated, 60.5 kt true, 0.9 deg, 879 rpm, 2.575 inHg, AP true
+the fresh flight again, SlowestSpeed | 450.0 s: -1344 ft over the sea, 64.1 kt indicated, 62.9 kt true, 0.8 deg, 901 rpm, 2.593 inHg, AP true
+the fresh flight again, SlowestSpeed | 500.0 s: -1993 ft over the sea, 60.5 kt indicated, 58.8 kt true, 0.8 deg, 851 rpm, 2.571 inHg, AP true
+the fresh flight again, SlowestSpeed | last: 545.3 s: -2587 ft over the sea, 59.7 kt indicated, 57.5 kt true, 1.1 deg, 834 rpm, 2.500 inHg, AP true
+the fresh flight again, SlowestSpeed | LETS GO at 545 s, 59.7 kt, 1.1°; slowest 55.1 kt, most 2.9°, -7380 ft at the end and +1 at most, bank 2.7° off at most, 0.83 then 0.85; at work for 467 s
+still air from 4,800 ft, SlowestSpeed | 0.0 s: 4789 ft over the sea, 64.9 kt indicated, 69.7 kt true, -0.7 deg, 2065 rpm, 5.000 inHg, AP true
+still air from 4,800 ft, SlowestSpeed | 50.0 s: 4152 ft over the sea, 60.1 kt indicated, 63.9 kt true, 1.1 deg, 927 rpm, 2.727 inHg, AP true
+still air from 4,800 ft, SlowestSpeed | 100.0 s: 3446 ft over the sea, 60.0 kt indicated, 63.1 kt true, 1.2 deg, 916 rpm, 2.697 inHg, AP true
+still air from 4,800 ft, SlowestSpeed | 150.0 s: 2748 ft over the sea, 60.0 kt indicated, 62.5 kt true, 1.2 deg, 907 rpm, 2.670 inHg, AP true
+still air from 4,800 ft, SlowestSpeed | 200.0 s: 2056 ft over the sea, 60.0 kt indicated, 61.8 kt true, 1.1 deg, 898 rpm, 2.643 inHg, AP true
+still air from 4,800 ft, SlowestSpeed | 250.0 s: 1372 ft over the sea, 60.0 kt indicated, 61.2 kt true, 1.1 deg, 889 rpm, 2.617 inHg, AP true
+still air from 4,800 ft, SlowestSpeed | 300.0 s: 694 ft over the sea, 60.0 kt indicated, 60.6 kt true, 1.1 deg, 880 rpm, 2.592 inHg, AP true
+still air from 4,800 ft, SlowestSpeed | 350.0 s: 23 ft over the sea, 60.0 kt indicated, 60.0 kt true, 1.1 deg, 872 rpm, 2.567 inHg, AP true
+still air from 4,800 ft, SlowestSpeed | 400.0 s: -641 ft over the sea, 60.0 kt indicated, 59.4 kt true, 1.1 deg, 864 rpm, 2.543 inHg, AP true
+still air from 4,800 ft, SlowestSpeed | 450.0 s: -1299 ft over the sea, 60.0 kt indicated, 58.9 kt true, 1.1 deg, 856 rpm, 2.519 inHg, AP true
+still air from 4,800 ft, SlowestSpeed | last: 490.2 s: -1824 ft over the sea, 60.0 kt indicated, 58.4 kt true, 1.1 deg, 849 rpm, 2.500 inHg, AP true
+still air from 4,800 ft, SlowestSpeed | LETS GO at 490 s, 60.0 kt, 1.1°; slowest 56.0 kt, most 2.7°, -6614 ft at the end and -1 at most, bank 0.0° off at most, 0.01 then 0.00; at work for 486 s
+still air from 0 ft, SlowestSpeed | 0.0 s: -6 ft over the sea, 65.0 kt indicated, 65.0 kt true, -0.7 deg, 1924 rpm, 5.000 inHg, AP true
+still air from 0 ft, SlowestSpeed | 50.0 s: -603 ft over the sea, 60.1 kt indicated, 59.6 kt true, 1.1 deg, 865 rpm, 2.546 inHg, AP true
+still air from 0 ft, SlowestSpeed | 100.0 s: -1261 ft over the sea, 60.0 kt indicated, 58.9 kt true, 1.2 deg, 856 rpm, 2.520 inHg, AP true
+still air from 0 ft, SlowestSpeed | last: 143.1 s: -1824 ft over the sea, 60.0 kt indicated, 58.4 kt true, 1.2 deg, 849 rpm, 2.500 inHg, AP true
+still air from 0 ft, SlowestSpeed | LETS GO at 143 s, 60.0 kt, 1.2°; slowest 56.0 kt, most 2.7°, -1818 ft at the end and -1 at most, bank 0.0° off at most, 0.01 then 0.00; at work for 140 s

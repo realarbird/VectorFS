@@ -1,6 +1,6 @@
 # M8: law 3 keeps the wing from the stall with SPD off, and the wings calm
 
-**Status, 29 December 2026: the trial has chosen the second guard, and the final law is flying its gates. SO2, SO3, SO5, SO6, SO7, SO10 and SO15 pass. SO8 fails as worded and the lead accepts it. SO4 fails in 4 of 80 flights, and the lead accepts that too. SO11 fails as worded in one flight, and the lead accepts it. SO1, SO9 and SO12 to SO14 are still to come, but for two lines of SO12. Nothing of it has landed.** By the lead's order (28 December, 02:58 and 03:46 UTC): the mend for what law 2 does with the flaps out goes into law 3, which nobody flies yet. It's flight-model code, so the plan and the code go to Antigravity together, with SPD's part of law 3
+**Status, 29 December 2026: the trial has chosen the second guard, and the final law is flying its gates. SO2, SO3, SO5, SO6, SO7, SO10 and SO15 pass. SO8 fails as worded and the lead accepts it. SO4 fails in 4 of 80 flights, and the lead accepts that too. SO11 fails as worded in one flight, and the lead accepts it. SO9 fails as worded in 1 of 60 fresh flights, for its gyros' suction at 2,587 ft under the sea. SO1, SO12 to SO14 are still to come, but for two lines of SO12. Nothing of it has landed.** By the lead's order (28 December, 02:58 and 03:46 UTC): the mend for what law 2 does with the flaps out goes into law 3, which nobody flies yet. It's flight-model code, so the plan and the code go to Antigravity together, with SPD's part of law 3
 ([m8-autopilot-slow-speed-hold.md](m8-autopilot-slow-speed-hold.md)). Until then the players fly law 1.
 
 ## What's wrong
@@ -243,6 +243,12 @@ The second guard, on top of the lane at `5481b25d`. The sets come in as they're 
 - **It doesn't grow.** Flown on for ten minutes more, that half range goes 0.058, 0.070, 0.019, 0.015, 0.005 and then none, half minute by half minute (`so11-sway.txt`). The other three die away the same. The two half minutes that the test compares are the ones where the airplane comes to rest.
 - The players' airplane passes all of its own 12. The strips aren't in the app.
 - **The lead accepts it as failed, 29 December, 04:24 UTC:** "law 2 lets go in that flight, so there was nothing to judge before." Law and gate stay as they are. It goes to Antigravity beside SO4, SO8 and SO15's 52.1 kt.
+
+**SO9 fails as worded, in 1 of the 60 fresh flights.** Flown once, on 2 January 2027 (`so9.txt`). The other 59 stay on, and none strays or grows: the slowest is at 55.4 kt, the bank is at most 3.7° off, and the most angle is 11.1°. The guard had work in 59 of the 60, where 45 are asked for.
+
+- **The one is flight 6, and it's lost to its gyros' suction alone.** The throttle is at 0.004, the flaps are full, and it's at 1,055 kg. After 545 s it lets go at 59.7 kt indicated and 1.1° of angle of attack, far from the stall. Its propeller turns at 834 rpm by then, and its suction is at 2.500 inHg, where the autopilot needs 2.5.
+- **That's 2,587 ft under the sea.** It began at 4,800 ft, and the test's ground is far below, so that flights with no power can come down for ten minutes. At 3 ft over the sea it still had 901 rpm and 2.657 inHg.
+- **Steady at 60 kt** with the same throttle, flaps and weight, wings level in still air: 872 rpm and 2.567 inHg at sea level, and 849 rpm and 2.500 inHg at 1,824 ft under the sea. So at 60 kt it's the height that takes the suction away, and not the law. (`so9-flight-6.txt`: the fresh flight once more, the same to the bit, only to read its engine, and the steady ones.)
 
 **SO12, its two lines on SO2's flights, passes.** The sign is lit before the airplane is 100 ft low in all 140 flights at two thirds of level's throttle, by 5.2 s or more. It's dark in all 170 of SO5's. Its own gates 1 to 5 are still to be flown on this code.
 

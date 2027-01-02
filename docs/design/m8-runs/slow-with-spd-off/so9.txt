@@ -1,0 +1,61 @@
+1. VS 1000, throttle 0.302: stays on; slowest 57.3 kt, most 6.7°, -3674 ft at the end and +30 at most, bank 1.7° off at most, 0.63 then 0.60; at work for 563 s
+2. level, throttle 0.274: stays on; slowest 58.3 kt, most 2.6°, -4634 ft at the end and -1 at most, bank 0.0° off at most, 0.01 then 0.01; at work for 595 s
+3. turning, throttle 0.359: stays on; slowest 57.5 kt, most 4.2°, -5116 ft at the end and +3 at most, bank 0.1° off at most, 0.05 then 0.05; at work for 580 s
+4. VS 1000, throttle 0.515: stays on; slowest 57.9 kt, most 3.3°, -1913 ft at the end and +60 at most, bank 1.8° off at most, 0.78 then 0.80; at work for 518 s
+5. VS 1000, throttle 0.683: stays on; slowest 60.0 kt, most 0.7°, -208 ft at the end and +75 at most, bank 0.0° off at most, 0.02 then 0.02; at work for 583 s
+6. level, throttle 0.004: LETS GO at 545 s, 59.7 kt, 1.1°; slowest 55.1 kt, most 2.9°, -7380 ft at the end and +1 at most, bank 2.7° off at most, 0.83 then 0.85; at work for 467 s FAILS
+7. level, throttle 0.454: stays on; slowest 58.6 kt, most 4.1°, -2015 ft at the end and -4 at most, bank 0.7° off at most, 0.35 then 0.36; at work for 582 s
+8. VS 1000, throttle 0.549: stays on; slowest 60.6 kt, most 10.3°, -1412 ft at the end and +19 at most, bank 0.0° off at most, 0.01 then 0.01; at work for 593 s
+9. VS 1000, throttle 0.285: stays on; slowest 56.4 kt, most 6.2°, -4258 ft at the end and +20 at most, bank 1.4° off at most, 0.72 then 0.71; at work for 523 s
+10. level, throttle 0.350: stays on; slowest 59.4 kt, most 10.6°, -2555 ft at the end and +0 at most, bank 0.8° off at most, 0.34 then 0.36; at work for 587 s
+11. turning, throttle 0.351: stays on; slowest 58.1 kt, most 9.3°, -3366 ft at the end and -4 at most, bank 0.1° off at most, 0.05 then 0.05; at work for 581 s
+12. turning, throttle 0.493: stays on; slowest 58.9 kt, most 7.2°, -3055 ft at the end and -9 at most, bank 0.0° off at most, 0.00 then 0.00; at work for 583 s
+13. level, throttle 0.076: stays on; slowest 56.0 kt, most 10.7°, -5343 ft at the end and +1 at most, bank 2.8° off at most, 1.12 then 1.12; at work for 504 s
+14. level, throttle 0.351: stays on; slowest 57.3 kt, most 2.1°, -3296 ft at the end and +4 at most, bank 3.1° off at most, 1.14 then 1.14; at work for 483 s
+15. level, throttle 0.591: stays on; slowest 58.0 kt, most 3.1°, -1820 ft at the end and +2 at most, bank 1.6° off at most, 0.74 then 0.77; at work for 513 s
+16. VS 1000, throttle 0.393: stays on; slowest 57.3 kt, most 10.7°, -3052 ft at the end and +28 at most, bank 2.0° off at most, 0.75 then 0.73; at work for 487 s
+17. level, throttle 0.454: stays on; slowest 59.2 kt, most 10.7°, -1061 ft at the end and +0 at most, bank 1.2° off at most, 0.65 then 0.65; at work for 545 s
+18. turning, throttle 0.718: stays on; slowest 64.1 kt, most 0.7°, +3 ft at the end and +7 at most, bank 0.3° off at most, 0.10 then 0.10; at work for 0 s
+19. VS 500, throttle 0.489: stays on; slowest 61.2 kt, most 10.2°, -1774 ft at the end and +10 at most, bank 0.0° off at most, 0.02 then 0.02; at work for 593 s
+20. level, throttle 0.704: stays on; slowest 58.7 kt, most 1.5°, -1169 ft at the end and -2 at most, bank 0.7° off at most, 0.36 then 0.36; at work for 590 s
+21. level, throttle 0.085: stays on; slowest 57.5 kt, most 9.0°, -5676 ft at the end and -1 at most, bank 1.7° off at most, 0.66 then 0.69; at work for 551 s
+22. VS 500, throttle 0.014: stays on; slowest 58.0 kt, most 7.8°, -6911 ft at the end and +12 at most, bank 0.0° off at most, 0.00 then 0.00; at work for 595 s
+23. turning, throttle 0.107: stays on; slowest 60.3 kt, most 11.1°, -6130 ft at the end and +0 at most, bank 0.0° off at most, 0.00 then 0.00; at work for 590 s
+24. level, throttle 0.391: stays on; slowest 56.6 kt, most 6.7°, -3433 ft at the end and -1 at most, bank 2.1° off at most, 0.72 then 0.77; at work for 523 s
+25. VS 500, throttle 0.262: stays on; slowest 55.4 kt, most 8.9°, -3943 ft at the end and +14 at most, bank 2.3° off at most, 0.97 then 0.94; at work for 495 s
+26. turning, throttle 0.078: stays on; slowest 57.3 kt, most 9.4°, -6374 ft at the end and +1 at most, bank 0.1° off at most, 0.05 then 0.05; at work for 587 s
+27. VS 1000, throttle 0.627: stays on; slowest 59.3 kt, most 3.9°, -52 ft at the end and +89 at most, bank 0.8° off at most, 0.34 then 0.33; at work for 582 s
+28. VS 500, throttle 0.335: stays on; slowest 56.1 kt, most 5.0°, -3128 ft at the end and +24 at most, bank 3.0° off at most, 1.20 then 1.23; at work for 519 s
+29. level, throttle 0.659: stays on; slowest 60.0 kt, most 1.4°, -65 ft at the end and +1 at most, bank 0.0° off at most, 0.03 then 0.03; at work for 491 s
+30. level, throttle 0.324: stays on; slowest 58.7 kt, most 10.1°, -3201 ft at the end and +0 at most, bank 0.0° off at most, 0.02 then 0.02; at work for 580 s
+31. turning, throttle 0.465: stays on; slowest 59.1 kt, most 8.4°, -2057 ft at the end and -1 at most, bank 0.0° off at most, 0.00 then 0.00; at work for 579 s
+32. turning, throttle 0.233: stays on; slowest 58.3 kt, most 4.7°, -6229 ft at the end and -1 at most, bank 0.0° off at most, 0.00 then 0.00; at work for 594 s
+33. turning, throttle 0.304: stays on; slowest 57.7 kt, most 4.8°, -5914 ft at the end and -1 at most, bank 0.1° off at most, 0.05 then 0.05; at work for 588 s
+34. VS 500, throttle 0.656: stays on; slowest 59.4 kt, most 4.7°, +164 ft at the end and +168 at most, bank 0.6° off at most, 0.29 then 0.27; at work for 574 s
+35. turning, throttle 0.272: stays on; slowest 55.4 kt, most 3.7°, -4816 ft at the end and +2 at most, bank 0.5° off at most, 0.17 then 0.20; at work for 456 s
+36. turning, throttle 0.348: stays on; slowest 58.9 kt, most 9.3°, -2867 ft at the end and -1 at most, bank 0.0° off at most, 0.00 then 0.00; at work for 583 s
+37. level, throttle 0.462: stays on; slowest 58.2 kt, most 10.4°, -1065 ft at the end and +0 at most, bank 2.1° off at most, 0.70 then 0.82; at work for 525 s
+38. level, throttle 0.087: stays on; slowest 57.7 kt, most 7.7°, -5755 ft at the end and -4 at most, bank 0.8° off at most, 0.35 then 0.36; at work for 590 s
+39. level, throttle 0.061: stays on; slowest 55.6 kt, most 5.4°, -6976 ft at the end and -5 at most, bank 3.7° off at most, 1.24 then 1.54; at work for 465 s
+40. VS 1000, throttle 0.331: stays on; slowest 57.0 kt, most 2.3°, -4168 ft at the end and +45 at most, bank 3.3° off at most, 1.46 then 1.51; at work for 437 s
+41. VS 1000, throttle 0.593: stays on; slowest 56.5 kt, most 8.5°, -1067 ft at the end and +51 at most, bank 3.6° off at most, 1.20 then 1.32; at work for 438 s
+42. VS 1000, throttle 0.085: stays on; slowest 58.1 kt, most 5.6°, -6137 ft at the end and +31 at most, bank 0.0° off at most, 0.00 then 0.00; at work for 596 s
+43. VS 500, throttle 0.463: stays on; slowest 58.9 kt, most 10.8°, -1750 ft at the end and +45 at most, bank 2.2° off at most, 0.88 then 0.88; at work for 558 s
+44. level, throttle 0.609: stays on; slowest 59.1 kt, most 2.9°, -1253 ft at the end and -4 at most, bank 1.0° off at most, 0.45 then 0.45; at work for 575 s
+45. VS 1000, throttle 0.549: stays on; slowest 59.1 kt, most 4.3°, -2021 ft at the end and +12 at most, bank 1.1° off at most, 0.39 then 0.40; at work for 596 s
+46. turning, throttle 0.041: stays on; slowest 57.9 kt, most 7.7°, -7901 ft at the end and -5 at most, bank 0.0° off at most, 0.01 then 0.01; at work for 589 s
+47. VS 500, throttle 0.409: stays on; slowest 59.7 kt, most 4.0°, -1837 ft at the end and +28 at most, bank 0.0° off at most, 0.01 then 0.01; at work for 589 s
+48. VS 1000, throttle 0.111: stays on; slowest 55.6 kt, most 6.5°, -5911 ft at the end and +42 at most, bank 2.5° off at most, 0.90 then 1.07; at work for 528 s
+49. level, throttle 0.095: stays on; slowest 58.1 kt, most 8.2°, -6053 ft at the end and -1 at most, bank 0.0° off at most, 0.01 then 0.01; at work for 589 s
+50. VS 1000, throttle 0.361: stays on; slowest 58.5 kt, most 2.7°, -3558 ft at the end and +59 at most, bank 1.8° off at most, 0.75 then 0.83; at work for 507 s
+51. turning, throttle 0.225: stays on; slowest 60.6 kt, most 10.8°, -4018 ft at the end and +0 at most, bank 0.1° off at most, 0.04 then 0.04; at work for 585 s
+52. turning, throttle 0.407: stays on; slowest 59.0 kt, most 5.9°, -2545 ft at the end and -1 at most, bank 0.0° off at most, 0.00 then 0.00; at work for 584 s
+53. level, throttle 0.010: stays on; slowest 57.6 kt, most 8.2°, -6813 ft at the end and -1 at most, bank 0.8° off at most, 0.33 then 0.34; at work for 593 s
+54. turning, throttle 0.593: stays on; slowest 57.7 kt, most 5.0°, -2590 ft at the end and +2 at most, bank 0.3° off at most, 0.11 then 0.12; at work for 524 s
+55. VS 500, throttle 0.327: stays on; slowest 61.0 kt, most 10.3°, -3014 ft at the end and +36 at most, bank 0.0° off at most, 0.02 then 0.02; at work for 589 s
+56. VS 500, throttle 0.726: stays on; slowest 58.8 kt, most 2.2°, -175 ft at the end and +51 at most, bank 1.3° off at most, 0.48 then 0.50; at work for 538 s
+57. VS 1000, throttle 0.217: stays on; slowest 56.8 kt, most 5.6°, -5103 ft at the end and +37 at most, bank 2.3° off at most, 0.83 then 1.02; at work for 462 s
+58. level, throttle 0.627: stays on; slowest 59.8 kt, most 4.2°, -403 ft at the end and -1 at most, bank 0.0° off at most, 0.00 then 0.00; at work for 535 s
+59. level, throttle 0.397: stays on; slowest 55.4 kt, most 3.2°, -3223 ft at the end and +9 at most, bank 2.6° off at most, 1.35 then 1.38; at work for 399 s
+60. level, throttle 0.404: stays on; slowest 59.0 kt, most 10.3°, -2396 ft at the end and +0 at most, bank 0.0° off at most, 0.02 then 0.02; at work for 586 s
+1 of 60 fail
