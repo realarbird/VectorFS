@@ -111,7 +111,7 @@ On the lane's `6c5fe7b9` with Claude2's three commits (`69101f57`, `62313bd7`, `
 | **OG2, OG7, OG8, OG9, OG11, OG12, OG13** | Pass, as 11 tests. All 16 planted bugs are caught (`plant-og.txt`), the plan's 11 and five more |
 | **The crates' own tests** | vfs-terrain 74, vfs-world 242, the app 246: all pass. Lints clean |
 | **OG3, OG4, OG5** | Still to come, with Claude2's count in the timing build, on a quiet machine |
-| **OG6** | Running |
+| **OG6** | The same to the byte so far: Jackson Hole's 6 pictures and Kennedy's 4. Running: the captured flight, Amsterdam and Boeing Field |
 | **OG10** | Claude2's, still to come |
 
 - **Captures stay with building in the frame, and it shows why:** with the thread in them, Kennedy's two views and one of Amsterdam's weren't done after three minutes. A frame takes several seconds here on the software renderer, and the thread hands over at most 48 pieces a frame. In the window frames are short, so 48 is plenty.
