@@ -1,6 +1,6 @@
 # M8: law 3 keeps the wing from the stall with SPD off, and the wings calm
 
-**Status, 2 January 2027: built and flown, and the lead has reviewed the code (`m8-autopilot-law-3-review.md` on the lane). SO2, SO3, SO5, SO6, SO7, SO10 and SO15 pass. SO8 fails as worded and the lead accepts it. SO4 fails in 4 of 80 flights, and the lead accepts that too. SO11 fails as worded in one flight, and the lead accepts it. SO9 fails as worded in 1 of 60 fresh flights, for its gyros' suction at 2,587 ft under the sea, and that's accepted too. SO13 is in SPD's note, and its gate 7(c) fails as worded in 10 of 45. SO1 and SO14 wait for the full verify and both cross-checks. Nothing of it has landed, and players stay on law 1.** By the lead's order (28 December, 02:58 and 03:46 UTC): the mend for what law 2 does with the flaps out goes into law 3, which nobody flies yet. It's flight-model code, so the plan and the code go to Antigravity together, with SPD's part of law 3
+**Status, 2 January 2027: built and flown, and the lead has reviewed the code (`m8-autopilot-law-3-review.md` on the lane). SO2, SO3, SO5, SO6, SO7, SO10 and SO15 pass. SO8 fails as worded and the lead accepts it. SO4 fails in 4 of 80 flights, and the lead accepts that too. SO11 fails as worded in one flight, and the lead accepts it. SO9 fails as worded in 1 of 60 fresh flights, for its gyros' suction at 2,587 ft under the sea, and that's accepted too. SO13 is in SPD's note, and its gate 7(c) fails as worded in 10 of 45. SO1 passes. SO14's full verify passes, and its cross-checks are running. Nothing of it has landed, and players stay on law 1.** By the lead's order (28 December, 02:58 and 03:46 UTC): the mend for what law 2 does with the flaps out goes into law 3, which nobody flies yet. It's flight-model code, so the plan and the code go to Antigravity together, with SPD's part of law 3
 ([m8-autopilot-slow-speed-hold.md](m8-autopilot-slow-speed-hold.md)). Until then the players fly law 1.
 
 ## What's wrong
@@ -250,7 +250,7 @@ The second guard, on top of the lane at `5481b25d`. The sets come in as they're 
 - **That's 2,587 ft under the sea.** It began at 4,800 ft, and the test's ground is far below, so that flights with no power can come down for ten minutes. At 3 ft over the sea it still had 901 rpm and 2.657 inHg.
 - **Steady at 60 kt** with the same throttle, flaps and weight, wings level in still air: 872 rpm and 2.567 inHg at sea level, and 849 rpm and 2.500 inHg at 1,824 ft under the sea. So at 60 kt it's the height that takes the suction away, and not the law. (`so9-flight-6.txt`: the fresh flight once more, the same to the bit, only to read its engine, and the steady ones.)
 
-**SO12, its two lines on SO2's flights, passes.** The sign is lit before the airplane is 100 ft low in all 140 flights at two thirds of level's throttle, by 5.2 s or more. It's dark in all 170 of SO5's. Of its own gates, 1 passes (16 flights of ten minutes, never lit without cause) and so does 3 (6 flights, lit at 59 to 60 ft low and out 2.0 s after it's over; `sign-gate-1.txt`, `sign-gate-3.txt`). The others are quick tests and run with the full verify, still to come.
+**SO12, its two lines on SO2's flights, passes.** The sign is lit before the airplane is 100 ft low in all 140 flights at two thirds of level's throttle, by 5.2 s or more. It's dark in all 170 of SO5's. Of its own gates, 1 passes (16 flights of ten minutes, never lit without cause) and so does 3 (6 flights, lit at 59 to 60 ft low and out 2.0 s after it's over; `sign-gate-1.txt`, `sign-gate-3.txt`). The others are quick tests and pass in the full verify.
 
 **SO6 passes, 40 cases on each law.** Mean climb in the second minute, ft/min, over the five airs:
 
@@ -316,11 +316,16 @@ It goes at most 15 ft past its altitude, of 100. In the last minute it's within 
 
 ### SO1: laws 1 and 2 are as they were
 
-- **The frozen traces and old recordings** are run by the full verify. *Still to come.*
+- **The frozen traces and old recordings pass** in the full verify on `b1484d31`: 1,800 tests passed, 0 failed, 327 ignored, 2 January 2027.
 - **The lead flew the `autopilot.rs` from before beside the new one** on the same random readings (`m8-runs/law-3-review/laws-1-and-2.sh`, on the lane): 2.4 million ticks, 2.23 million with the autopilot on, on guides and on SPD, with both sets of gains. Every control, command and refusal is the same to the bit.
 - **A flight on law 2 has its end written down in a test now, to the bit** (`guided/second_law.rs`). The lead asked for it, as the tests that run every time start on the newest law and nothing would have noticed if law 2 moved. Two and a half minutes in light gusts: a turn on ALT, a climb held back for the airspeed, a localizer joined,
   SPD asked for 58 kt, then SPD off and the flaps at their first stop with the climb held back for the wing's angle, and half a minute on a heading at the wing's limit. **The code from before law 3 ends at the same numbers.**
 - **Four faults planted on law 2, one at a time, all caught:** law 3's calmer heading, its limit for the wing, its 60 kt for SPD, and its ceiling on the pitch. The flight as I first wrote it let the first three through. It never held a heading near the limit, never had the flaps out and never asked SPD for under 60 kt, so those parts came in for them.
+
+### SO14: the full verify and the cross-checks
+
+- **The full verify passes on `b1484d31`:** 1,800 passed, 0 failed, 327 ignored, 2 January 2027, 06:36 to 08:59 UTC. Since then only the flight on law 2 above and notes have come in.
+- **NAV's and APR's gates 4 and 5 pass again in the app on the final code:** twenty localizers, and twenty approaches to 200 ft.
 
 ## The lead's answers
 

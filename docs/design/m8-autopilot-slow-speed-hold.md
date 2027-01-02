@@ -156,7 +156,7 @@ On the players' airplane. After these gates had first passed on 27 December, law
 | **3** | Pass: 80 of 80 stay on. The slowest is 53.2 kt, so none is under 52. The last minute is at 62.1 to 62.2 kt with the flaps up at full weight, 60.0 to 60.2 in the others, and 64.9 to 65.5 in the bank where paper says so. At most 86 ft low on the way |
 | **4** | Pass: the swings of 40 s after 40 s are 1.13, 0.19 and 0.03 kt at 58; 0.88, 0.15 and 0.02 at 60; 0.51, 0.15 and 0.03 at 62; and 0.78, 0.19 and 0.05 at 58 with full flaps |
 | **5** | Pass: 45 of 45 stay on. Slowest 55.4 kt, at most 13.4°. The 40 level ones end at 59.9 to 62.4 kt, sinking at 209 to 341 ft/min. The five asked to climb at 1,000 ft/min climb at 281 to 297. In still air with the flaps up at full weight it's at most 12.3°, of 13. Failed at first on 17 of 45, see change 1 |
-| **6** | *Its tests run with the full verify, still to come* |
+| **6** | Pass, in the full verify: every frozen trace and old recording is as it was. A flight on law 3 replays to the bit, also from the middle, and the build before it refuses a recording on law 3 in words, by its own test |
 | **7** | (a) Pass: 64 of 64, lit 2.0 s after SPD aims faster, and it stays lit. (b) Pass: in all 24 it's lit once and stays. **(c) Fails in 10 of 45:** in 7 the autopilot lets go, and in 3 the sign lights 3.7 to 5.0 s after the airplane is 100 ft low. See below. (d) Pass: never lit in the 23 flights or the 8 approaches |
 | **8** | *Still to come, on a quiet machine* |
 | **9** | *Still to come* |
