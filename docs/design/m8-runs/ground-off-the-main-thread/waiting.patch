@@ -1,8 +1,21 @@
-From a4fb9b371d90eb78d0c63f9b698586c6c469e925 Mon Sep 17 00:00:00 2001
+From 22f1db3477f7d78baff7a0c28f83759e14599fc3 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 2 Jan 2027 06:25:30 +0000
-Subject: [PATCH] local: the ground's pieces, built by another thread
+Subject: [PATCH] terrain: the ground's pieces are built by a thread of their
+ own
 
+In flight a frame spent up to 6 ms building pieces of ground. Now it says which it wants, most wanted first, and
+puts in what the thread has finished, at most 32 a frame. A piece is there a frame after it's ready. The thread
+builds from a copy of the heights, the runways' ground and the water as they were at that frame, so a piece shows
+one ground and not a mix. If the thread fails, the log says so once and the frames build for the rest of the run.
+
+The window builds this way, and the bench's timed frames. Captures, the bench's settling and the tests build in the
+frame as before, so a picture doesn't depend on a thread's speed (docs/design/m8-ground-off-the-main-thread.md).
+
+The first pieces now know which airport they were built for. They were marked out of date once for nothing.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01SXNM1QZmMnj4Gsm7z9LJ9m
 ---
  crates/vfs-app/src/bench.rs             |   3 +
  crates/vfs-app/src/main.rs              |   3 +
@@ -51,7 +64,7 @@ index 38ca6238..410c6991 100644
          // A frame never waits for the airport's mesh: it's built on the pass's own thread, and
 diff --git a/crates/vfs-terrain/src/builder.rs b/crates/vfs-terrain/src/builder.rs
 new file mode 100644
-index 00000000..f57f14a6
+index 00000000..d214baf7
 --- /dev/null
 +++ b/crates/vfs-terrain/src/builder.rs
 @@ -0,0 +1,177 @@
@@ -73,7 +86,7 @@ index 00000000..f57f14a6
 +
 +/// The thread stops while this many are finished and not taken. So what's in view now never waits behind
 +/// what was in view some frames ago.
-+pub(crate) const FINISHED: usize = 48;
++pub(crate) const FINISHED: usize = 32;
 +
 +/// What nodes are built from, and how often the ground had changed by then. None of it changes any more.
 +#[derive(Clone)]
@@ -805,7 +818,7 @@ index 00000000..373790e3
 +    });
 +}
 diff --git a/crates/vfs-terrain/src/lib.rs b/crates/vfs-terrain/src/lib.rs
-index dbeb4495..056f8d61 100644
+index a179adba..0b5ccb75 100644
 --- a/crates/vfs-terrain/src/lib.rs
 +++ b/crates/vfs-terrain/src/lib.rs
 @@ -7,6 +7,7 @@
