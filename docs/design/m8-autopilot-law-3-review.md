@@ -1,6 +1,6 @@
 # Review: the autopilot's third law
 
-**By the lead, 2 January 2027, 07:16 UTC. Read: `add7691d` and `b1484d31` on `claude/lucid-sagan-ydf1fq`, against the lane at `2d4ef4e8`, with both notes ([m8-autopilot-slow-speed-hold.md](m8-autopilot-slow-speed-hold.md), [m8-autopilot-slow-with-spd-off.md](m8-autopilot-slow-with-spd-off.md)). The code is right as it stands. One test is asked for. It goes to Antigravity once Claude3's full verify and cross-checks are clean, as flight-model reviews stay there.**
+**By the lead, 2 January 2027, 07:15 UTC. Read: `add7691d` and `b1484d31` on `claude/lucid-sagan-ydf1fq`, against the lane at `2d4ef4e8`, with both notes ([m8-autopilot-slow-speed-hold.md](m8-autopilot-slow-speed-hold.md), [m8-autopilot-slow-with-spd-off.md](m8-autopilot-slow-with-spd-off.md)). The code is right as it stands. One test is asked for. It goes to Antigravity once Claude3's full verify and cross-checks are clean, as flight-model reviews stay there.**
 
 ## What I checked
 
@@ -21,6 +21,6 @@
 - The guard waits for the throttle's stop with SPD on. That's gate 7(c), failed as worded and accepted. An earlier guard is a plan of its own.
 - SO11's printout calls the flown law "law 2" on both, as its test names it so. The note says it.
 
-## What stands as failed in the request
+## What the request tells first
 
-The approach question comes first. Then, each with its number: 7(c), SO4 in 4 of 80, SO8 in light turbulence, SO9's one flight, SO11's one flight, SO15's 52.1 kt, and the one flight with the engine stopped that lets go 1.7 kt slower than on law 2.
+The approach question comes before all. Then what failed as worded, each with its number: 7(c), 2a as first written (two approaches of eight), SO4 in 4 of 80, SO8 in light turbulence, SO9's one flight and SO11's one flight. And two that are no failures but tight or worse: SO15 passes at 52.1 kt where 52 is the least, and in one flight with the engine stopped it lets go 1.7 kt slower than law 2.
