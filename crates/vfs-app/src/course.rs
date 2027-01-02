@@ -7,7 +7,7 @@ use vfs_core::geodesy::{ned_basis, to_ecef};
 use vfs_core::math::{DEG, FOOT, dot, norm, sub, wrap360};
 use vfs_core::types::{AutopilotCommand, Guide, SimulationSnapshot, Slope, VerticalMode};
 use vfs_sim::guide::LETS_GO_M;
-use vfs_world::radio::{Course, Reception};
+use vfs_world::radio::{Course, Reception, STOP_DOTS};
 use vfs_world::stations::{LandingAid, table::StationRow};
 
 use crate::autopilot::Press;
@@ -165,6 +165,8 @@ impl Heard {
 struct Followed {
     heard: Heard,
     slope: bool,
+    /// The glideslope's needle at the last look, dots.
+    needle: Option<f64>,
     /// The tick it went into a VOR's cone.
     cone: Option<u64>,
 }
@@ -200,6 +202,15 @@ impl Approach {
 
 fn on_a_slope(ap: &AutopilotCommand) -> bool {
     ap.guide.is_some_and(|guide| guide.slope.is_some())
+}
+
+/// Where the airplane is by the slope's `needle`, in words: off it with the needle at its stop.
+fn beside_the_slope(needle: Option<f64>) -> &'static str {
+    match needle {
+        Some(dots) if dots >= STOP_DOTS => ", below the slope",
+        Some(dots) if dots <= -STOP_DOTS => ", above the slope",
+        _ => " and the slope",
+    }
 }
 
 /// What the simulation was last asked for and hasn't shown yet. The window sends it right after the look that
@@ -365,7 +376,7 @@ impl Courses {
     fn follow(&mut self, heard: Heard) -> Option<Press> {
         let guide = heard.guide(false);
         self.under = false;
-        self.followed = Some(Followed { heard, slope: false, cone: None });
+        self.followed = Some(Followed { heard, slope: false, needle: None, cone: None });
         self.send(Press::Follow(guide))
     }
 
@@ -394,6 +405,9 @@ impl Courses {
             .asked
             .map(|asked| Asked { seconds: asked.seconds + dt, ticks: asked.ticks + ticks, ..asked })
             .filter(|asked| asked.waited() < ANSWER_S && !asked.shows(&snapshot.autopilot));
+        if let (Some(followed), Some(heard)) = (&mut self.followed, &heard) {
+            followed.needle = heard.slope.map(|(_, dots)| dots);
+        }
         let settled = self.asked.is_none();
         if settled && let Some(press) = self.agree(&snapshot.autopilot) {
             return Some(press);
@@ -499,13 +513,34 @@ impl Courses {
             return format!("refused, {why}");
         }
         match (self.mode == Some(mode), &self.followed) {
-            (true, Some(_)) if ap.guide.is_some_and(|guide| guide.slope.is_some()) => {
-                "on the course and the slope".to_owned()
+            (true, Some(followed)) if on_a_slope(ap) => {
+                format!("on the course{}", beside_the_slope(followed.needle))
             }
             (true, Some(_)) => "on the course".to_owned(),
             (true, None) if ap.enabled => "waits for the needle".to_owned(),
             (true, None) => "waits, once AP is on".to_owned(),
             (false, _) => "off".to_owned(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn it_s_off_the_slope_in_words_once_the_needle_is_at_its_stop() {
+        for (dots, says) in [
+            (0.0, " and the slope"),
+            (2.499, " and the slope"),
+            (2.5, ", below the slope"),
+            (4.6, ", below the slope"),
+            (-2.499, " and the slope"),
+            (-2.5, ", above the slope"),
+            (-4.6, ", above the slope"),
+        ] {
+            assert_eq!(beside_the_slope(Some(dots)), says, "{dots}");
+        }
+        assert_eq!(beside_the_slope(None), " and the slope");
     }
 }

@@ -261,3 +261,42 @@ fn gate_7_it_s_never_lit_on_an_approach_with_full_flaps() {
     println!("{flown:.0?}");
     assert!(flown.iter().all(|(lights, height, _)| *lights == 0 && (*height - 200.0).abs() < 5.0));
 }
+
+/// With SPD off and too little power the third law keeps flying speed and leaves the slope, and the words say
+/// so. The radio loses the slope 4.6 dots under it, before 200 ft, and APR goes with it.
+#[test]
+fn an_approach_with_too_little_power_says_that_it_s_below_the_slope() {
+    let aid = twenty()[0];
+    let ground = aid.slope.as_ref().unwrap().0.elevation;
+    let mut f =
+        to_land(Model::Systems, aid, (5.0 * NM, 0.0), (1_450.0 * FOOT, 0.0, 65.0), Weather::default());
+    f.panel.law = Law::NEWEST;
+    f.e.aircraft.payload_mass = FULL;
+    f.e.controls.flaps = 1.0;
+    f.press(Mode::Approach);
+    for _ in 0..frames(2.0) {
+        f.frame();
+        if f.sloped() {
+            break;
+        }
+    }
+    assert!(f.sloped());
+    f.e.ap.throttle_hold = false;
+    f.e.controls.throttle = 0.0;
+    let mut said: Vec<(String, f64)> = vec![];
+    while f.sloped() {
+        let needle = f.needles().1;
+        f.frame();
+        let now = f.panel.courses.says(Mode::Approach, &f.e.ap);
+        if let Some(dots) = needle {
+            assert_eq!(now == "on the course, below the slope", dots >= 2.5, "{now} at {dots}");
+        }
+        if said.last().is_none_or(|(last, _)| *last != now) {
+            said.push((now, (f.shown.sensors.msl - ground) / FOOT));
+        }
+    }
+    println!("{said:.0?}");
+    let said: Vec<_> = said.iter().map(|(now, _)| now.as_str()).collect();
+    assert_eq!(said, ["on the course and the slope", "on the course, below the slope", "off"]);
+    assert!(f.e.ap.enabled);
+}
