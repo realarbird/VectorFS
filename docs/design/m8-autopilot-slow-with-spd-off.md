@@ -1,6 +1,6 @@
 # M8: law 3 keeps the wing from the stall with SPD off, and the wings calm
 
-**Status, 2 January 2027: the trial has chosen the second guard, and the final law is flying its gates. SO2, SO3, SO5, SO6, SO7, SO10 and SO15 pass. SO8 fails as worded and the lead accepts it. SO4 fails in 4 of 80 flights, and the lead accepts that too. SO11 fails as worded in one flight, and the lead accepts it. SO9 fails as worded in 1 of 60 fresh flights, for its gyros' suction at 2,587 ft under the sea, and that's accepted too. SO1, SO12 to SO14 are still to come, but for two lines of SO12. Nothing of it has landed.** By the lead's order (28 December, 02:58 and 03:46 UTC): the mend for what law 2 does with the flaps out goes into law 3, which nobody flies yet. It's flight-model code, so the plan and the code go to Antigravity together, with SPD's part of law 3
+**Status, 2 January 2027: built and flown, and the lead has reviewed the code (`m8-autopilot-law-3-review.md` on the lane). SO2, SO3, SO5, SO6, SO7, SO10 and SO15 pass. SO8 fails as worded and the lead accepts it. SO4 fails in 4 of 80 flights, and the lead accepts that too. SO11 fails as worded in one flight, and the lead accepts it. SO9 fails as worded in 1 of 60 fresh flights, for its gyros' suction at 2,587 ft under the sea, and that's accepted too. SO13 is in SPD's note, and its gate 7(c) fails as worded in 10 of 45. SO1 and SO14 wait for the full verify and both cross-checks. Nothing of it has landed, and players stay on law 1.** By the lead's order (28 December, 02:58 and 03:46 UTC): the mend for what law 2 does with the flaps out goes into law 3, which nobody flies yet. It's flight-model code, so the plan and the code go to Antigravity together, with SPD's part of law 3
 ([m8-autopilot-slow-speed-hold.md](m8-autopilot-slow-speed-hold.md)). Until then the players fly law 1.
 
 ## What's wrong
@@ -313,6 +313,14 @@ It goes at most 15 ft past its altitude, of 100. In the last minute it's within 
 | *Added since the second guard is the one:* no ceiling with SPD off | `with_the_airspeed_not_held_the_ceiling_holds_past_the_limit_at_any_throttle` |
 
 **Three slipped through at first, and my tests were mended for them:** the sign's, the ceiling with SPD off, and one of SPD's, where the kept angle goes on under the ceiling. Fifteen of SPD's own were planted again on this code, and all are caught.
+
+### SO1: laws 1 and 2 are as they were
+
+- **The frozen traces and old recordings** are run by the full verify. *Still to come.*
+- **The lead flew the `autopilot.rs` from before beside the new one** on the same random readings (`m8-runs/law-3-review/laws-1-and-2.sh`, on the lane): 2.4 million ticks, 2.23 million with the autopilot on, on guides and on SPD, with both sets of gains. Every control, command and refusal is the same to the bit.
+- **A flight on law 2 has its end written down in a test now, to the bit** (`guided/second_law.rs`). The lead asked for it, as the tests that run every time start on the newest law and nothing would have noticed if law 2 moved. Two and a half minutes in light gusts: a turn on ALT, a climb held back for the airspeed, a localizer joined,
+  SPD asked for 58 kt, then SPD off and the flaps at their first stop with the climb held back for the wing's angle, and half a minute on a heading at the wing's limit. **The code from before law 3 ends at the same numbers.**
+- **Four faults planted on law 2, one at a time, all caught:** law 3's calmer heading, its limit for the wing, its 60 kt for SPD, and its ceiling on the pitch. The flight as I first wrote it let the first three through. It never held a heading near the limit, never had the flaps out and never asked SPD for under 60 kt, so those parts came in for them.
 
 ## The lead's answers
 

@@ -20,6 +20,7 @@ use crate::strips::profile::strip_profile;
 use crate::terrain::AnalyticTerrain;
 use crate::trim::InitialCondition;
 
+mod second_law;
 mod slow_speed;
 mod spd_off;
 
