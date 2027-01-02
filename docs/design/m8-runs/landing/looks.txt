@@ -1,0 +1,46 @@
+== gn1-3456-5l: 5070 frames
+   look  1 (left):   67 frames,  15 wait,  13 of them for a piece it had (most 4 at once);   118 pieces built; limit 0, in use at most 4956
+   look  2 (right):   65 frames,  15 wait,  10 of them for a piece it had (most 5 at once);   150 pieces built; limit 0, in use at most 4954
+   look  3 (left):   69 frames,  15 wait,  15 of them for a piece it had (most 4 at once);   118 pieces built; limit 0, in use at most 4954
+   look  4 (right):   70 frames,  15 wait,  15 of them for a piece it had (most 8 at once);   140 pieces built; limit 0, in use at most 4958
+   look  5 (left):   66 frames,  15 wait,  15 of them for a piece it had (most 5 at once);   118 pieces built; limit 0, in use at most 4946
+   look  6 (right):   65 frames,  16 wait,  16 of them for a piece it had (most 7 at once);   140 pieces built; limit 0, in use at most 4954
+   look  7 (left):   63 frames,  15 wait,  15 of them for a piece it had (most 5 at once);   120 pieces built; limit 0, in use at most 4951
+   look  8 (right):   67 frames,  16 wait,  16 of them for a piece it had (most 7 at once);   140 pieces built; limit 0, in use at most 4952
+   look  9 (left):   66 frames,  15 wait,  15 of them for a piece it had (most 4 at once);   118 pieces built; limit 0, in use at most 4956
+   look 10 (right):   66 frames,  16 wait,  16 of them for a piece it had (most 10 at once);   140 pieces built; limit 0, in use at most 4954
+== gn1-3456-8l: 7635 frames
+   look  1 (left):  109 frames,   8 wait,   5 of them for a piece it had (most 2 at once);    45 pieces built; limit 9867, in use at most 4948
+   look  2 (right):  109 frames,  10 wait,   4 of them for a piece it had (most 2 at once);    87 pieces built; limit 9880, in use at most 4952
+   look  3 (left):  106 frames,   0 wait,   0 of them for a piece it had (most 0 at once);     0 pieces built; limit 9877, in use at most 4948
+   look  4 (right):  103 frames,   0 wait,   0 of them for a piece it had (most 0 at once);     0 pieces built; limit 9880, in use at most 4956
+   look  5 (left):  108 frames,   0 wait,   0 of them for a piece it had (most 0 at once);     0 pieces built; limit 9880, in use at most 4948
+   look  6 (right):  101 frames,   0 wait,   0 of them for a piece it had (most 0 at once);     0 pieces built; limit 9885, in use at most 4952
+   look  7 (left):  109 frames,   0 wait,   0 of them for a piece it had (most 0 at once);     0 pieces built; limit 9874, in use at most 4948
+   look  8 (right):  103 frames,   0 wait,   0 of them for a piece it had (most 0 at once);     0 pieces built; limit 9880, in use at most 4952
+   look  9 (left):  106 frames,   0 wait,   0 of them for a piece it had (most 0 at once);     0 pieces built; limit 9880, in use at most 4952
+   look 10 (right):  114 frames,   0 wait,   0 of them for a piece it had (most 0 at once);     0 pieces built; limit 9884, in use at most 4952
+   GN3: limit 7824 to 9944; at most 6.7% down within 10 s (8905.0, 8306.0, 'to the city'); the climb: 3013 frames, limit 9880 to 7860, 2079 built, 378 frames wait for a piece it had
+== gn1-3840-5l: 4480 frames
+   look  1 (left):   60 frames,  16 wait,  16 of them for a piece it had (most 5 at once);   120 pieces built; limit 0, in use at most 5104
+   look  2 (right):   59 frames,  12 wait,   7 of them for a piece it had (most 4 at once);   101 pieces built; limit 0, in use at most 5116
+   look  3 (left):   58 frames,  17 wait,  17 of them for a piece it had (most 9 at once);   120 pieces built; limit 0, in use at most 5108
+   look  4 (right):   62 frames,  12 wait,  12 of them for a piece it had (most 3 at once);    80 pieces built; limit 0, in use at most 5112
+   look  5 (left):   62 frames,  16 wait,  16 of them for a piece it had (most 6 at once);   120 pieces built; limit 0, in use at most 5108
+   look  6 (right):   58 frames,  12 wait,  12 of them for a piece it had (most 4 at once);    80 pieces built; limit 0, in use at most 5112
+   look  7 (left):   53 frames,  17 wait,  17 of them for a piece it had (most 9 at once);   120 pieces built; limit 0, in use at most 5108
+   look  8 (right):   55 frames,  11 wait,  11 of them for a piece it had (most 4 at once);    80 pieces built; limit 0, in use at most 5112
+   look  9 (left):   56 frames,  17 wait,  17 of them for a piece it had (most 9 at once);   124 pieces built; limit 0, in use at most 5108
+   look 10 (right):   56 frames,  12 wait,  12 of them for a piece it had (most 4 at once);    80 pieces built; limit 0, in use at most 5108
+== gn1-3840-8l: 5679 frames
+   look  1 (left):   79 frames,   6 wait,   6 of them for a piece it had (most 3 at once);    44 pieces built; limit 10184, in use at most 5108
+   look  2 (right):   77 frames,   7 wait,   1 of them for a piece it had (most 1 at once);    57 pieces built; limit 10204, in use at most 5116
+   look  3 (left):   79 frames,   0 wait,   0 of them for a piece it had (most 0 at once);     0 pieces built; limit 10184, in use at most 5108
+   look  4 (right):   78 frames,   0 wait,   0 of them for a piece it had (most 0 at once);     0 pieces built; limit 10208, in use at most 5112
+   look  5 (left):   82 frames,   0 wait,   0 of them for a piece it had (most 0 at once);     0 pieces built; limit 10192, in use at most 5112
+   look  6 (right):   80 frames,   0 wait,   0 of them for a piece it had (most 0 at once);     0 pieces built; limit 10204, in use at most 5108
+   look  7 (left):   83 frames,   0 wait,   0 of them for a piece it had (most 0 at once);     0 pieces built; limit 10192, in use at most 5112
+   look  8 (right):   87 frames,   0 wait,   0 of them for a piece it had (most 0 at once);     0 pieces built; limit 10208, in use at most 5112
+   look  9 (left):   84 frames,   0 wait,   0 of them for a piece it had (most 0 at once);     0 pieces built; limit 10184, in use at most 5108
+   look 10 (right):   80 frames,   0 wait,   0 of them for a piece it had (most 0 at once);     0 pieces built; limit 10205, in use at most 5108
+   GN3: limit 7678 to 10248; at most 7.2% down within 10 s (8290.0, 7690.0, 'over the city'); the climb: 2516 frames, limit 10208 to 8116, 2216 built, 390 frames wait for a piece it had

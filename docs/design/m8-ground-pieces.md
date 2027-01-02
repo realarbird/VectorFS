@@ -152,4 +152,19 @@ Flown together with the kept bounds, as ruled. The tables are in `m8-kept-bounds
 | 3840 x 2160 | 10,328 | 6.9% | 402 MB |
 | 5120 x 2880 | 12,000 | 9.6% | 469 MB |
 
-**GN4: pass,** at all five sizes. **GN3's flight passes in these five,** and its looks and its climb are still to come. It rises more than once: first while loading, and again when the city comes into view. It never goes up and down within ten seconds by over a tenth.
+**GN4: pass,** at all five sizes. **GN3's flight passes in these five,** and its looks and its climb are below. It rises more than once: first while loading, and again when the city comes into view. It never goes up and down within ten seconds by over a tenth.
+
+### The looks and the climb, 2 January 2027 (08:56 to 09:20 UTC)
+
+Ten looks of 60 degrees in the game, left and right in turn, 500 ft over the valley: half a second there, two seconds held, and back. Then a climb at 20 m/s to 3,000 m over the field (`looks.py`, `gn13.py`, `looks.txt` in `m8-runs/landing`).
+
+| Window | | Looks 1 and 2: frames that wait, pieces built | Looks 3 to 10, each |
+| --- | --- | --- | --- |
+| 3456 x 2234 | without limit 2 | 30 of 132; 268 | 15 or 16 frames wait, 118 to 140 built |
+| | with everything | 18 of 218; 132 | **none waits, none built** |
+| 3840 x 2160 | without limit 2 | 28 of 119; 221 | 11 to 17 frames wait, 80 to 124 built |
+| | with everything | 13 of 156; 101 | **none waits, none built** |
+
+- **GN1: pass.** Without limit 2, nearly every frame that waits does so for a piece it had a few seconds before.
+- **GN3: pass.** The limit's largest fall within ten seconds, in the whole flight with the looks and the climb, is 6.7% at 3456 x 2234 and 7.2% at 3840 x 2160. Over the climb it goes from 9,880 to 7,860, and from 10,208 to 8,116.
+- **In the climb some frames still wait for a piece there was before:** 378 of 3,013 at 3456 x 2234, where it was 418 of 2,181. The ground below was let go on the way there. No gate asks about it.
