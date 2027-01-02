@@ -134,3 +134,10 @@ A piece holds the number of the last change it was compared with. The frame's sn
 **The second test found an older hole, which I leave as it is.** A piece's nine tiles are compared by the finest one at each place. But where a coarser tile shows beside a finer one, the coarser tile hidden under the finer one reaches the corner between them. If that hidden one comes or goes, the corner moves and nothing builds the piece again.
 
 Shown with tiles 10 m apart in height: the corner is 5 m off. Real tiles of one place differ by far less, and in the game the coarser one is nearly always there first. It was so before this change and is the same after it.
+
+### On the code that lands, 2 January 2027
+
+Flown together with the kept bounds, as ruled. The tables are in `m8-kept-bounds.md`, "GN6 and GN2".
+- **GN6: pass at both sizes.** The whole frame is 8 to 9 ms shorter at 1440 x 900, and 16 to 22 ms shorter at 3456 x 2160.
+- **This limit's own cost is small now:** 0.26 ± 0.05 ms at most where it can be told from nothing. The mend for out-of-date pieces took away the rest.
+- **GN2: fails as worded again.** Two frames of 7,762 are over the 2 ms, at 3.13 and 2.71. In two rounds of four the middle is over the 0.7 ms, at 0.76 and 0.78.

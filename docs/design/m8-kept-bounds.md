@@ -77,3 +77,31 @@ The two choosings go from 7.9 ms to about 1.5 at Jackson Hole, standing. A looku
 | Jackson Hole with the minute's turn, 3456 x 2234 | 1,600 | 13.7 million | none | 11,197 | none |
 
 **KB5, by sizes: 0.78 MB at most, under the 1 MB, after one change.** With limit 2 there can be 12,000 pieces, 0.38 MB of bounds. The map of 8,192 would have taken 0.80 MB, and both together 1.18. A map doubles its memory at 7,169, so it's now emptied at 7,168 and takes 0.40 (measured with the same types). In the flights above it held 7,065 at the most.
+
+### GN6 and GN2 for limit 2 and the kept bounds together, 2 January 2027 (06:14 to 07:07 UTC)
+
+**GN6: pass, and the frame takes half as long.** Warm flights at Jackson Hole on a quiet machine, four rounds, the three builds one after the other in changing order (`gn6.py`, `gn6.txt`). "Before" is the pictures' second commit.
+
+| Both together, ms | The whole frame before | After | Longer by | The ground's part | All the rest |
+| --- | --- | --- | --- | --- | --- |
+| 1440 x 900, standing | 16.47 | **8.38** | -8.09 ± 0.35 | 8.74 to 1.28 | -0.65 ± 0.12 |
+| 1440 x 900, taking off | 18.77 | **9.82** | -8.95 ± 0.58 | 9.55 to 1.42 | -0.86 ± 0.19 |
+| 3456 x 2160, standing | 46.75 | **24.67** | -22.08 ± 2.57 | 28.98 to 6.55 | -0.35 ± 1.25 |
+| 3456 x 2160, taking off | 47.39 | **31.18** | -16.22 ± 1.43 | 29.58 to 12.65 | 1.47 ± 0.61 |
+
+- **Limit 2's own cost, without the kept bounds:** the ground's part is 0.26 ± 0.05 ms longer at 1440 x 900 standing and -0.30 ± 0.36 taking off. At 3456 x 2160 it's -0.11 ± 1.27 and 0.20 ± 0.38. In December, before the mend for out-of-date pieces, the last one was 1.40 ± 0.52.
+- **One part is longer:** at 3456 x 2160, taking off, all that isn't the ground takes 1.47 ± 0.61 ms more. I haven't looked for the cause.
+- **This machine draws without a graphics card,** and its processor is slower than a Mac's. So the milliseconds are this machine's. What's saved is arithmetic on the main thread, and that's saved on any machine.
+
+**GN2: fails as worded,** timed again on this code. Flights at 3456 x 2160 with some 8,900 pieces kept, 9,284 at the most:
+
+| Round | The middle, ms, 0.7 allowed | The worst, 2 allowed | Frames over 2 ms |
+| --- | --- | --- | --- |
+| 1 | 0.76 | **3.13** | 1 of 1,967 |
+| 2 | 0.78 | **2.71** | 1 of 1,762 |
+| 3 | 0.63 | 1.15 | none of 2,002 |
+| 4 | 0.62 | 1.09 | none of 2,031 |
+
+- **Two frames of 7,762 are over,** by 1.1 and 0.7 ms. The middle is over 0.7 in the first two rounds as well.
+- **The same code without the kept bounds** had 0.61 to 0.64 in the middle and 1.53 at the worst, in the same four rounds.
+- **A frame that lets pieces go is still shorter than before,** since the choosing takes some 20 ms less at this size.

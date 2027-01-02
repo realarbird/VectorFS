@@ -1,0 +1,112 @@
+small 5k->8k, standing  , whole frame       :  16.47 ->   8.38  -8.09 ± 0.35 (-49.1%)  -8.22 -9.03 -7.44 -7.66
+small 5k->8k, standing  , the ground's part :   8.74 ->   1.28  -7.46 ± 0.25 (-85.3%)  -7.52 -8.14 -6.97 -7.20
+small 5k->8k, standing  , all the rest      :   7.65 ->   7.00  -0.65 ± 0.12 (-8.5%)  -0.95 -0.74 -0.40 -0.51
+small 5k->8k, standing  , choosing          :   2.63 ->   0.35  -2.28 ± 0.05 (-86.7%)  -2.26 -2.43 -2.20 -2.23
+small 5k->8k, standing  , shadow casters    :   5.42 ->   0.46  -4.96 ± 0.16 (-91.6%)  -4.85 -5.45 -4.75 -4.80
+small 5k->8k, standing  , letting go        :   0.00 ->   0.00  +0.00 ± 0.00 (+0.0%)  +0.00 +0.00 +0.00 +0.00
+small 5k->8k, standing  , stale             :   0.00 ->   0.00  +0.00 ± 0.00 (+0.0%)  +0.00 +0.00 +0.00 +0.00
+small 5k->8k, standing  , building          :   0.00 ->   0.00  +0.00 ± 0.00 (+33.3%)  +0.00 +0.00 +0.00 +0.00
+small 5k->8k, standing  , draw list         :   0.15 ->   0.14  -0.01 ± 0.01 (-7.1%)  -0.01 -0.03 +0.00 -0.00
+small 5k->8k, standing  , what's missing    :   0.12 ->   0.11  -0.01 ± 0.01 (-7.9%)  -0.01 -0.03 +0.00 -0.00
+small 5k->8k, taking off, whole frame       :  18.77 ->   9.82  -8.95 ± 0.58 (-47.7%)  -7.76 -10.14 -8.19 -9.71
+small 5k->8k, taking off, the ground's part :   9.55 ->   1.42  -8.12 ± 0.45 (-85.1%)  -7.43 -9.24 -7.34 -8.50
+small 5k->8k, taking off, all the rest      :   9.00 ->   8.15  -0.86 ± 0.19 (-9.5%)  -0.36 -0.98 -0.82 -1.27
+small 5k->8k, taking off, choosing          :   2.73 ->   0.38  -2.35 ± 0.11 (-86.1%)  -2.23 -2.68 -2.21 -2.29
+small 5k->8k, taking off, shadow casters    :   5.97 ->   0.51  -5.46 ± 0.23 (-91.5%)  -5.12 -6.09 -5.09 -5.53
+small 5k->8k, taking off, letting go        :   0.00 ->   0.00  +0.00 ± 0.00 (+0.0%)  +0.00 +0.00 +0.00 +0.00
+small 5k->8k, taking off, stale             :   0.00 ->   0.00  +0.00 ± 0.00 (+16.7%)  +0.00 +0.00 +0.00 +0.00
+small 5k->8k, taking off, building          :   0.00 ->   0.00  +0.00 ± 0.00 (+33.3%)  +0.00 +0.00 +0.00 +0.00
+small 5k->8k, taking off, draw list         :   0.16 ->   0.14  -0.02 ± 0.01 (-11.1%)  +0.01 -0.05 +0.00 -0.03
+small 5k->8k, taking off, what's missing    :   0.13 ->   0.12  -0.01 ± 0.00 (-5.7%)  +0.00 -0.02 -0.00 -0.01
+gn6-small-1-5k letting go: middle of those over 0.05 ms 0.26, worst 0.49, over 2 ms 0 of 4475 frames; most kept 4008, middle 4000
+gn6-small-1-8k letting go: middle of those over 0.05 ms 0.28, worst 0.42, over 2 ms 0 of 5896 frames; most kept 4008, middle 4000
+gn6-small-2-5k letting go: middle of those over 0.05 ms 0.31, worst 0.64, over 2 ms 0 of 3794 frames; most kept 4008, middle 3072
+gn6-small-2-8k letting go: middle of those over 0.05 ms 0.35, worst 0.53, over 2 ms 0 of 5486 frames; most kept 4008, middle 3659
+gn6-small-3-5k letting go: middle of those over 0.05 ms 0.26, worst 0.36, over 2 ms 0 of 4901 frames; most kept 4008, middle 4000
+gn6-small-3-8k letting go: middle of those over 0.05 ms 0.25, worst 0.39, over 2 ms 0 of 5957 frames; most kept 4008, middle 4000
+gn6-small-4-5k letting go: middle of those over 0.05 ms 0.30, worst 0.56, over 2 ms 0 of 4242 frames; most kept 4008, middle 3072
+gn6-small-4-8k letting go: middle of those over 0.05 ms 0.31, worst 0.45, over 2 ms 0 of 5878 frames; most kept 4008, middle 4000
+big 5k->8k, standing  , whole frame       :  46.75 ->  24.67  -22.08 ± 2.57 (-47.2%)  -28.94 -16.49 -21.47 -21.43
+big 5k->8k, standing  , the ground's part :  28.98 ->   6.55  -22.43 ± 1.55 (-77.4%)  -26.51 -19.05 -21.67 -22.51
+big 5k->8k, standing  , all the rest      :  17.91 ->  17.55  -0.35 ± 1.25 (-2.0%)  -3.29 +2.71 -1.05 +0.22
+big 5k->8k, standing  , choosing          :   8.38 ->   1.54  -6.84 ± 0.37 (-81.6%)  -7.89 -6.15 -6.65 -6.66
+big 5k->8k, standing  , shadow casters    :  17.01 ->   2.01  -14.99 ± 0.61 (-88.2%)  -16.80 -14.10 -14.51 -14.56
+big 5k->8k, standing  , letting go        :   0.29 ->   0.00  -0.28 ± 0.02 (-99.6%)  -0.34 -0.26 -0.27 -0.27
+big 5k->8k, standing  , stale             :   0.00 ->   0.00  +0.00 ± 0.00 (+9.1%)  +0.00 +0.00 +0.00 +0.00
+big 5k->8k, standing  , building          :   0.00 ->   0.00  -0.00 ± 0.00 (-20.0%)  -0.00 +0.00 +0.00 +0.00
+big 5k->8k, standing  , draw list         :   0.92 ->   1.01  +0.08 ± 0.10 (+9.1%)  -0.12 +0.34 -0.01 +0.12
+big 5k->8k, standing  , what's missing    :   0.63 ->   0.66  +0.03 ± 0.08 (+4.4%)  -0.16 +0.21 -0.04 +0.10
+big 5k->8k, taking off, whole frame       :  47.39 ->  31.18  -16.22 ± 1.43 (-34.2%)  -19.07 -12.87 -14.90 -18.02
+big 5k->8k, taking off, the ground's part :  29.58 ->  12.65  -16.92 ± 0.83 (-57.2%)  -18.89 -15.08 -16.19 -17.53
+big 5k->8k, taking off, all the rest      :  17.74 ->  19.21  +1.47 ± 0.61 (+8.3%)  -0.05 +2.86 +1.87 +1.18
+big 5k->8k, taking off, choosing          :   7.98 ->   1.58  -6.40 ± 0.19 (-80.2%)  -6.90 -6.01 -6.29 -6.40
+big 5k->8k, taking off, shadow casters    :  11.79 ->   1.73  -10.06 ± 0.33 (-85.3%)  -9.17 -10.71 -10.37 -9.97
+big 5k->8k, taking off, letting go        :   0.31 ->   0.45  +0.14 ± 0.15 (+45.4%)  +0.23 +0.35 +0.27 -0.29
+big 5k->8k, taking off, stale             :   0.00 ->   0.00  +0.00 ± 0.00 (+0.0%)  +0.00 +0.00 +0.00 +0.00
+big 5k->8k, taking off, building          :   6.16 ->   6.06  -0.10 ± 0.09 (-1.6%)  -0.09 +0.10 -0.07 -0.35
+big 5k->8k, taking off, draw list         :   0.67 ->   0.83  +0.16 ± 0.04 (+24.0%)  +0.13 +0.12 +0.12 +0.27
+big 5k->8k, taking off, what's missing    :   0.64 ->   0.68  +0.04 ± 0.06 (+6.0%)  -0.09 +0.19 -0.01 +0.07
+gn6-big-1-5k letting go: middle of those over 0.05 ms 0.36, worst 1.72, over 2 ms 0 of 1248 frames; most kept 4738, middle 4060
+gn6-big-1-8k letting go: middle of those over 0.05 ms 0.76, worst 3.13, over 2 ms 1 of 1967 frames; most kept 9276, middle 8875
+gn6-big-2-5k letting go: middle of those over 0.05 ms 0.28, worst 1.97, over 2 ms 0 of 1427 frames; most kept 4744, middle 4482
+gn6-big-2-8k letting go: middle of those over 0.05 ms 0.78, worst 2.71, over 2 ms 1 of 1762 frames; most kept 9282, middle 8761
+gn6-big-3-5k letting go: middle of those over 0.05 ms 0.29, worst 1.43, over 2 ms 0 of 1420 frames; most kept 4745, middle 4482
+gn6-big-3-8k letting go: middle of those over 0.05 ms 0.63, worst 1.15, over 2 ms 0 of 2002 frames; most kept 9284, middle 8943
+gn6-big-4-5k letting go: middle of those over 0.05 ms 0.29, worst 1.44, over 2 ms 0 of 1415 frames; most kept 4739, middle 4484
+gn6-big-4-8k letting go: middle of those over 0.05 ms 0.62, worst 1.09, over 2 ms 0 of 2031 frames; most kept 9283, middle 8904
+small 5k->7k, standing  , whole frame       :  16.47 ->  16.72  +0.25 ± 0.43 (+1.5%)  -0.92 +0.77 +0.16 +0.99
+small 5k->7k, standing  , the ground's part :   8.74 ->   9.00  +0.26 ± 0.05 (+3.0%)  +0.11 +0.29 +0.30 +0.34
+small 5k->7k, standing  , all the rest      :   7.65 ->   7.58  -0.07 ± 0.47 (-0.9%)  -1.39 +0.46 -0.07 +0.74
+small 5k->7k, standing  , choosing          :   2.63 ->   2.67  +0.05 ± 0.06 (+1.7%)  -0.05 +0.21 +0.00 +0.02
+small 5k->7k, standing  , shadow casters    :   5.42 ->   5.46  +0.05 ± 0.05 (+0.8%)  -0.00 +0.19 -0.00 -0.00
+small 5k->7k, standing  , letting go        :   0.00 ->   0.00  +0.00 ± 0.00 (+0.0%)  +0.00 +0.00 +0.00 +0.00
+small 5k->7k, standing  , stale             :   0.00 ->   0.00  +0.00 ± 0.00 (+14.3%)  +0.00 +0.00 +0.00 +0.00
+small 5k->7k, standing  , building          :   0.00 ->   0.00  +0.00 ± 0.00 (+33.3%)  +0.00 +0.00 +0.00 +0.00
+small 5k->7k, standing  , draw list         :   0.15 ->   0.15  +0.00 ± 0.01 (+1.5%)  -0.01 +0.00 +0.01 +0.01
+small 5k->7k, standing  , what's missing    :   0.12 ->   0.13  +0.01 ± 0.01 (+9.1%)  -0.00 +0.02 +0.00 +0.03
+small 5k->7k, taking off, whole frame       :  18.77 ->  18.58  -0.20 ± 0.56 (-1.0%)  +0.56 -1.63 +0.80 -0.50
+small 5k->7k, taking off, the ground's part :   9.55 ->   9.25  -0.30 ± 0.36 (-3.2%)  +0.55 -0.89 +0.02 -0.89
+small 5k->7k, taking off, all the rest      :   9.00 ->   9.18  +0.18 ± 0.23 (+2.0%)  +0.35 -0.49 +0.61 +0.25
+small 5k->7k, taking off, choosing          :   2.73 ->   2.66  -0.07 ± 0.07 (-2.7%)  -0.00 -0.28 +0.02 -0.03
+small 5k->7k, taking off, shadow casters    :   5.97 ->   5.73  -0.23 ± 0.12 (-3.9%)  -0.02 -0.44 -0.04 -0.44
+small 5k->7k, taking off, letting go        :   0.00 ->   0.00  +0.00 ± 0.00 (+0.0%)  +0.00 +0.00 +0.00 +0.00
+small 5k->7k, taking off, stale             :   0.00 ->   0.00  +0.00 ± 0.00 (+33.3%)  +0.00 +0.00 +0.00 +0.00
+small 5k->7k, taking off, building          :   0.00 ->   0.00  +0.00 ± 0.00 (+33.3%)  +0.00 +0.00 +0.00 +0.00
+small 5k->7k, taking off, draw list         :   0.16 ->   0.15  -0.02 ± 0.01 (-10.1%)  +0.00 -0.05 +0.01 -0.02
+small 5k->7k, taking off, what's missing    :   0.13 ->   0.13  +0.00 ± 0.01 (+2.0%)  +0.00 -0.02 +0.00 +0.02
+gn6-small-1-5k letting go: middle of those over 0.05 ms 0.26, worst 0.49, over 2 ms 0 of 4475 frames; most kept 4008, middle 4000
+gn6-small-1-7k letting go: middle of those over 0.05 ms 0.25, worst 0.41, over 2 ms 0 of 4632 frames; most kept 4008, middle 4000
+gn6-small-2-5k letting go: middle of those over 0.05 ms 0.31, worst 0.64, over 2 ms 0 of 3794 frames; most kept 4008, middle 3072
+gn6-small-2-7k letting go: middle of those over 0.05 ms 0.28, worst 1.07, over 2 ms 0 of 3916 frames; most kept 4008, middle 4000
+gn6-small-3-5k letting go: middle of those over 0.05 ms 0.26, worst 0.36, over 2 ms 0 of 4901 frames; most kept 4008, middle 4000
+gn6-small-3-7k letting go: middle of those over 0.05 ms 0.26, worst 0.40, over 2 ms 0 of 4647 frames; most kept 4008, middle 4000
+gn6-small-4-5k letting go: middle of those over 0.05 ms 0.30, worst 0.56, over 2 ms 0 of 4242 frames; most kept 4008, middle 3072
+gn6-small-4-7k letting go: middle of those over 0.05 ms 0.27, worst 0.52, over 2 ms 0 of 4128 frames; most kept 4008, middle 3800
+big 5k->7k, standing  , whole frame       :  46.75 ->  46.44  -0.31 ± 1.86 (-0.7%)  -4.56 +4.50 -0.99 -0.18
+big 5k->7k, standing  , the ground's part :  28.98 ->  28.88  -0.11 ± 1.27 (-0.4%)  -2.41 +3.50 -0.88 -0.65
+big 5k->7k, standing  , all the rest      :  17.91 ->  17.88  -0.02 ± 0.74 (-0.1%)  -1.84 +1.78 +0.02 -0.04
+big 5k->7k, standing  , choosing          :   8.38 ->   8.50  +0.12 ± 0.38 (+1.5%)  -0.70 +1.13 -0.05 +0.12
+big 5k->7k, standing  , shadow casters    :  17.01 ->  16.84  -0.17 ± 0.56 (-1.0%)  -1.58 +1.13 -0.25 +0.03
+big 5k->7k, standing  , letting go        :   0.29 ->   0.00  -0.28 ± 0.02 (-99.6%)  -0.34 -0.26 -0.27 -0.27
+big 5k->7k, standing  , stale             :   0.00 ->   0.00  +0.00 ± 0.00 (+9.1%)  +0.00 +0.00 +0.00 +0.00
+big 5k->7k, standing  , building          :   0.00 ->   0.00  -0.00 ± 0.00 (-20.0%)  -0.00 +0.00 +0.00 +0.00
+big 5k->7k, standing  , draw list         :   0.92 ->   0.93  +0.01 ± 0.04 (+0.9%)  -0.09 +0.10 -0.01 +0.04
+big 5k->7k, standing  , what's missing    :   0.63 ->   0.63  -0.00 ± 0.04 (-0.7%)  -0.11 +0.07 -0.00 +0.02
+big 5k->7k, taking off, whole frame       :  47.39 ->  47.68  +0.29 ± 0.67 (+0.6%)  -1.56 +0.18 +1.11 +1.42
+big 5k->7k, taking off, the ground's part :  29.58 ->  29.78  +0.20 ± 0.38 (+0.7%)  -0.86 +0.21 +0.50 +0.95
+big 5k->7k, taking off, all the rest      :  17.74 ->  18.06  +0.32 ± 0.34 (+1.8%)  -0.68 +0.83 +0.44 +0.70
+big 5k->7k, taking off, choosing          :   7.98 ->   8.12  +0.14 ± 0.08 (+1.8%)  -0.10 +0.17 +0.22 +0.27
+big 5k->7k, taking off, shadow casters    :  11.79 ->  11.97  +0.18 ± 0.44 (+1.6%)  +1.39 -0.71 -0.15 +0.21
+big 5k->7k, taking off, letting go        :   0.31 ->   0.57  +0.26 ± 0.01 (+84.9%)  +0.23 +0.28 +0.27 +0.27
+big 5k->7k, taking off, stale             :   0.00 ->   0.00  +0.00 ± 0.00 (+0.0%)  +0.00 +0.00 +0.00 +0.00
+big 5k->7k, taking off, building          :   6.16 ->   6.18  +0.02 ± 0.03 (+0.3%)  -0.05 +0.05 -0.01 +0.08
+big 5k->7k, taking off, draw list         :   0.67 ->   0.69  +0.02 ± 0.02 (+2.6%)  +0.07 -0.00 -0.03 +0.04
+big 5k->7k, taking off, what's missing    :   0.64 ->   0.61  -0.03 ± 0.04 (-4.3%)  -0.11 +0.03 -0.07 +0.03
+gn6-big-1-5k letting go: middle of those over 0.05 ms 0.36, worst 1.72, over 2 ms 0 of 1248 frames; most kept 4738, middle 4060
+gn6-big-1-7k letting go: middle of those over 0.05 ms 0.64, worst 1.53, over 2 ms 0 of 1371 frames; most kept 9279, middle 8713
+gn6-big-2-5k letting go: middle of those over 0.05 ms 0.28, worst 1.97, over 2 ms 0 of 1427 frames; most kept 4744, middle 4482
+gn6-big-2-7k letting go: middle of those over 0.05 ms 0.62, worst 1.31, over 2 ms 0 of 1373 frames; most kept 9290, middle 8678
+gn6-big-3-5k letting go: middle of those over 0.05 ms 0.29, worst 1.43, over 2 ms 0 of 1420 frames; most kept 4745, middle 4482
+gn6-big-3-7k letting go: middle of those over 0.05 ms 0.61, worst 1.02, over 2 ms 0 of 1442 frames; most kept 9281, middle 8872
+gn6-big-4-5k letting go: middle of those over 0.05 ms 0.29, worst 1.44, over 2 ms 0 of 1415 frames; most kept 4739, middle 4484
+gn6-big-4-7k letting go: middle of those over 0.05 ms 0.61, worst 1.35, over 2 ms 0 of 1428 frames; most kept 9282, middle 8664
