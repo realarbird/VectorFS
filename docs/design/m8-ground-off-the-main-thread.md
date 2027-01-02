@@ -194,7 +194,7 @@ The right column was known when the 0.05 was chosen: the code before the revisio
 
 At Jackson Hole most of them are in the recording, the pictures and the tiles' arrivals. Part of it has nothing to do with the thread: the worst full-screen frame with the frame's own building waited 9.62 ms in its building. **Written in advance:** the revision makes its buffers on the thread, so it can add to these. If its mean at 1440 x 900 is over 10 at Jackson Hole or over 6 at Kennedy (7 and 3 now), it doesn't land until that's explained, with the allocator's lock looked at first. This is no gate for the code as it's checked.
 
-**What's first now** among the hitches that are a job of ours is the sending of the draw list (`prepare terrain/sending`): 410 ms over the ordinary frame at Jackson Hole, 205 at Kennedy, 1,058 at 3456 x 2160. Claude2 looks at it after these flights. Each draw takes a slot of 256 bytes, and wgpu makes a new buffer for the whole list in every frame.
+**What's first now? Not known yet.** The sending of the draw list stood first here (410 ms at Jackson Hole). *Claude2, 14:31 UTC: that was its own counter, which wrote a memory report in every eighth frame.* Sending costs 0.06 ms in the middle frame, and 0.35 at 3456 x 2160. With an ordinary frame's sending in its place no verdict of these flights changes. Claude2 reads the pictures' gates again in the same way.
 
 ### Claude2's review of the code (12:13 UTC)
 
@@ -204,3 +204,70 @@ At Jackson Hole most of them are in the recording, the pictures and the tiles' a
 - **Left as it is:** if the card is lost for good, a piece that can't get a buffer is built again and again. The window ends by then ("window surface lost"). Nobody has tried it.
 
 The revision's 18 flights are in the air until about 14:30 UTC.
+
+### The full check, and a test that hung (13:35 UTC)
+
+**The full check of `c85bbce4` is clean:** 1,805 passed, 0 failed, 306 ignored, and both cross-checks.
+
+**One of 20 extra runs of the thread's tests failed,** and its log wasn't kept. By the clock that run took about a minute, so a test had waited in vain. The cause was in the tests: some ask the thread only once, right after starting it. It takes the lock for a moment as it starts, and since this revision a frame that finds it taken goes on. The game asks again in the next frame, but those tests didn't. With the lock held for 0.3 ms each time, two of them hang every time.
+
+- **Mended in the tests, not in the code:** they ask again, or first wait until the thread is asleep. With the lock held for 0.3 ms none of 12 runs fails. With 3 ms only the test that counts how fast pieces come falls short, as it should.
+- Two timers started after the thread they were timed against. They start first now.
+- 90 runs pass, three copies side by side. The commit is test code only, on top of `c85bbce4`.
+
+### The revision in the air: two rounds of three (Claude2, 13:42 UTC)
+
+| The frame's own building → the thread, two flights each | Jackson Hole | Kennedy | Jackson Hole, 3456 x 2160 |
+| --- | --- | --- | --- |
+| **OG3,** the building's part in 99% (0.5 ms) | 3.34, 5.04 → 0.06, 0.05 | 2.33, 2.73 → 0.05, 0.04 | 6.64, 6.81 → 0.33, 0.27 |
+| its worst frame (2 ms) | → **11.34,** 0.53 | → 1.76, 1.33 | → **11.24, 3.13** |
+| **OG17,** the share (0.05 more at most) | 1.68, 1.75 → 1.66, 1.68 | 1.69, 1.70 → 1.67, 1.67 | 1.49, 1.48 → 1.50, 1.60 (told) |
+| Frames that waited over 2 ms in all our parts | 3, 3 → 8, 11 | 2, 4 → 3, 6 | 19, 30 → **101, 124** |
+
+OG4 and OG5 pass so far. **OG3 fails as worded again,** by its worst frames. None of the five over 2 ms is work, which is 0.84 ms at the most in any frame. In the three at Jackson Hole the wait is where the old piece's buffer is let go.
+
+**The lead's ruling, made after the result: revision 1 doesn't land as it is.** It keeps within both lines I'd set at 1440 x 900 (10 and 6), if only just at Jackson Hole. But at the full screen the other parts wait four times as often as without the thread, and three times as often as with `677ee57b`. The likely cause is the allocator's one lock: the thread takes it for two buffers a piece, and the frame needs it for every buffer and picture it makes or lets go. Claude2 times that lock next. It isn't shown yet.
+
+### Revision 1, all three rounds (Claude2, 14:31 UTC)
+
+| | Result |
+| --- | --- |
+| **OG3,** 99% at most 0.5 ms | Pass: 4.22 to 0.06 ms at Jackson Hole, 2.58 to 0.05 at Kennedy, 6.72 to 0.31 at 3456 x 2160 |
+| **OG3,** 2 ms in any | **Fails as worded** at Jackson Hole (11.34, 0.53, 6.47) and at 3456 x 2160 (11.24, 3.13, 3.52). Kennedy is inside (1.76, 1.33, 1.33). None of the eight frames is work, which is 0.51 ms at the most. Five stood without a core, two were mostly asleep, one was both |
+| **OG3,** row 1 down by 80% | Pass: 484 to 13, 253 to 0 and 744 to 0 ms |
+| **OG3,** the middle frame | **Fails as worded at Jackson Hole:** 8.69 to 9.57 ms (−0.13, +0.67, +2.11). Kennedy 8.47 to 7.73. *The third flight at Jackson Hole was some 20% slower in every part, and Claude2 worked beside it. That pair is flown again. This one stays in the table* |
+| **OG4, OG5** | Pass. A piece's wait in the middle 19.6 to 20.7 ms, 18.2 to 17.0 and 1,358 to 84 |
+| **OG17** | Pass: 1.65 to 1.50 and 1.63 to 1.52 (1.48 to 1.50 at 3456 x 2160, told) |
+| Frames that waited over 2 ms in all our parts | Jackson Hole 3, 3, 8 to 8, 11, 20: **a mean of 13, over the line of 10.** Kennedy 2, 4, 4 to 3, 6, 3. At 3456 x 2160 19, 30, 26 to 101, 124, 106 |
+
+So by the line set in advance, too, revision 1 waits for an explanation. In the air until about 15:15 UTC: the lock timed at 3456 x 2160 and at Jackson Hole.
+
+## Revision 2: a draft, waiting for the timing of the lock (13:55 UTC)
+
+**If the lock is the cause,** neither the thread nor the frame should go to the allocator for a piece:
+
+1. **Pieces live in slabs.** They're all of one size (1,221 points, 39 KB), so one buffer holds 32 of them, and a piece has a slot in it. Making a piece or letting it go sets a bit.
+2. **They go up through a few buffers that are kept** and mapped again (wgpu's own `StagingBelt`), in one short submit of the frame that puts them in.
+3. **The thread has nothing of the device.** It only builds, as in `677ee57b`, so closing doesn't wait again. From revision 1 stay: no frame waits at the list, the thread is woken only when there's something to do, and it frees the old ground.
+
+**Measured first** (`slab-cost.py`, 32 pieces replaced at random in each frame): 0.15 ms a frame in slabs, where a buffer for each takes 0.24 to 0.29. With four other programs on the four cores, 99% of the frames are under 0.19 to 2.6 ms in slabs, and under 0.7 to 5.9 with a buffer each. So on a full machine single frames still wait, whatever is done here. *My guess that the allocator gets slower as its memory gets scattered isn't borne out: the time hardly grows over 2,000 frames.*
+
+**If the lock isn't the cause,** and it's only the crowded cores: revision 1 without its filling on the thread.
+
+**What the plan has to settle,** from Claude2's reading (13:46 UTC). It sees no hole in overwriting a slot that the last frame still draws from: wgpu's barrier covers all that was handed to the same queue before.
+
+- The copies are recorded before any pass of that frame draws from the slab. `prepare` has no encoder, so the terrain hands in one of its own, or the trait gets one. A frame that's prepared and never handed in would lose its copies.
+- Nothing binds a whole slab, or wgpu clears it first.
+- The points' empty `Vec`s go back to the thread to be filled again.
+- A free slot is always used before a new slab is made, so the memory stays bounded. That needs a test.
+- To measure: the copy from points that another thread has just written, into mapped memory.
+
+**Measured at 14:31 UTC** (`slab-cost-2.py`, 32 pieces a frame):
+
+- **The copy takes 3 microseconds a piece,** 0.10 ms in all and 0.12 to 0.16 in 99%. Four busy programs beside it don't change that.
+- **On a busy machine the waiting is in the submit:** 2.1 to 4.2 ms in 99% of the frames, where everything before it stays under 0.2. So the terrain hands in nothing of its own. Its copies go into the frame's own encoder, and the trait gets a hook for that (`upload`, called once the encoder is there and before any pass). `finish_and_recall_on_submit` takes care of the kept buffers. A frame that's prepared and not handed in can't lose anything then, as both are in the same commands.
+- **The points' memory needn't go back to the thread.** Freeing it in the frame takes 0.012 ms, sending it back 0.010.
+
+**The pictures may matter more at that lock than the pieces:** each picture makes a texture and a staging buffer for every level. Claude2 times that too. If so, its cure is one buffer for all levels, and that's Claude2's.
+
+Gates and predictions come with the plan, after Claude2's timing and before any code.

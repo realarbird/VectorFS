@@ -1,0 +1,14 @@
+slab-cost-2.py on f5c3b647, 2 January 2027, 14:31 UTC: 32 pieces a frame into slabs, their points just written by another thread, 4,000 live, 2,000 frames.
+Milliseconds a frame (middle / 99% / most), by halves of the run.
+
+Quiet machine                the points freed by the frame              the points' memory back to the thread
+copied into mapped memory    0.099/0.163/0.806  0.097/0.143/0.245       0.094/0.145/0.179  0.100/0.157/0.176
+handed in (finish, submit)   0.069/0.121/0.304  0.066/0.102/0.169       0.059/0.097/0.115  0.066/0.110/0.126
+freed or sent back           0.012/0.033/0.049  0.012/0.034/0.121       0.009/0.030/0.040  0.010/0.034/0.039
+in all                       0.181/0.264/0.976  0.177/0.237/0.425       0.165/0.227/0.266  0.178/0.244/0.281
+
+Four other programs busy
+copied into mapped memory    0.097/0.142/0.587  0.095/0.123/1.593       0.094/0.123/0.201  0.093/0.120/0.130
+handed in (finish, submit)   0.053/4.194/6.446  0.054/2.213/2.777       0.055/2.409/6.599  0.055/2.149/6.719
+freed or sent back           0.013/0.047/0.055  0.013/0.035/0.042       0.012/0.035/0.042  0.012/4.122/6.122
+in all                       0.168/4.305/6.566  0.163/2.318/2.913       0.163/2.519/6.725  0.164/5.031/6.819
