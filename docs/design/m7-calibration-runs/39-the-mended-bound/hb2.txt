@@ -1,0 +1,39 @@
+# real::hb2_the_least_brakes_hold_over_the_whole_range on 195e763bf7faab1145052c64feb6aebe5889863a
+# start 2026-12-29T00:40:50Z
+
+running 1 test
+test ground::taxi::air::fit::real::hb2_the_least_brakes_hold_over_the_whole_range ... HB2: the frozen air | G4 1.20 | 7.7e-6 m/s at the fastest release
+HB2: the frozen air | G4 1.25 | 8.0e-6 m/s at the fastest release
+HB2: the frozen air | G4 1.30 | 8.3e-6 m/s at the fastest release
+HB2: the frozen air | G4 1.35 | 8.6e-6 m/s at the fastest release
+HB2: the frozen air | G4 1.40 | 8.9e-6 m/s at the fastest release
+HB2: the frozen air | G4 1.45 | 9.3e-6 m/s at the fastest release
+HB2: the frozen air | G4 1.50 | 9.6e-6 m/s at the fastest release
+HB2: the frozen air | G4 1.55 | 9.9e-6 m/s at the fastest release
+HB2: the frozen air | G4 1.60 | 1.0e-5 m/s at the fastest release
+HB2: the frozen air | G4 1.65 | 1.1e-5 m/s at the fastest release
+HB2: the frozen air | G4 1.70 | 1.1e-5 m/s at the fastest release
+HB2: the frozen air | G4 1.75 | 1.1e-5 m/s at the fastest release
+HB2: the frozen air | G4 1.80 | 1.2e-5 m/s at the fastest release
+HB2: the frozen air | G4 1.85 | 1.2e-5 m/s at the fastest release
+HB2: the frozen air | G4 1.90 | 1.2e-5 m/s at the fastest release
+HB2: the estimates | G4 1.20 | 7.7e-6 m/s at the fastest release
+HB2: the estimates | G4 1.25 | 8.0e-6 m/s at the fastest release
+HB2: the estimates | G4 1.30 | 8.3e-6 m/s at the fastest release
+HB2: the estimates | G4 1.35 | 8.6e-6 m/s at the fastest release
+HB2: the estimates | G4 1.40 | 9.0e-6 m/s at the fastest release
+HB2: the estimates | G4 1.45 | 9.3e-6 m/s at the fastest release
+HB2: the estimates | G4 1.50 | 9.6e-6 m/s at the fastest release
+HB2: the estimates | G4 1.55 | 9.9e-6 m/s at the fastest release
+HB2: the estimates | G4 1.60 | 1.0e-5 m/s at the fastest release
+HB2: the estimates | G4 1.65 | 1.1e-5 m/s at the fastest release
+HB2: the estimates | G4 1.70 | 1.1e-5 m/s at the fastest release
+HB2: the estimates | G4 1.75 | 1.1e-5 m/s at the fastest release
+HB2: the estimates | G4 1.80 | 1.2e-5 m/s at the fastest release
+HB2: the estimates | G4 1.85 | 1.2e-5 m/s at the fastest release
+HB2: the estimates | G4 1.90 | 1.2e-5 m/s at the fastest release
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 741 filtered out; finished in 104.04s
+
+# exit 0 at 2026-12-29T00:42:34Z

@@ -1,0 +1,8 @@
+1. pictures of unbuilt pieces don't count as used: 1 failed: tests::a_view_that_stands_still_asks_for_no_picture_twice 
+2. nor those of pieces that wait for the one beside them: 1 failed: tests::a_view_that_stands_still_asks_for_no_picture_twice 
+3. the waiting ones are looked for at their built height alone: 1 failed: tests::a_view_that_stands_still_asks_for_no_picture_twice 
+4. the log's line comes in every frame: 1 failed: imagery::tests::pictures_that_arrive_again_are_told_once_a_minute 
+5. a picture that comes back after a minute counts: 1 failed: imagery::tests::pictures_that_arrive_again_are_told_once_a_minute 
+6. the piece's own picture is kept, not the coarser one that stands for it: 1 failed: imagery::tests::a_wanted_picture_stays_and_an_unwanted_one_goes 
+7. everything is kept for good: 1 failed: imagery::tests::a_wanted_picture_stays_and_an_unwanted_one_goes 
+planting done

@@ -1,0 +1,88 @@
+Pictures of the ground loaded in the recorded flights of 28 December 2026 (esri.py).
+
+Full screen, 3456 x 2160:
+big-0                       74699 loaded   19405 first asked for; 3396 frames
+big-1-first                 31759 loaded   19483 first asked for; 3403 frames
+big-1                       52160 loaded   19439 first asked for; 3257 frames
+big-2                       51737 loaded   18725 first asked for; 3208 frames
+big-spin-0                  67561 loaded   17474 first asked for; 2823 frames
+big-spin-1                  50238 loaded   17482 first asked for; 2506 frames
+big-spin-2                  52785 loaded   16785 first asked for; 2401 frames
+big-try-1                    6274 loaded    8905 first asked for; 857 frames
+sum 387213 137698
+
+For the flash, 1440 x 900:
+jac-0a                      10317 loaded    8555 first asked for; 14106 frames
+jac-0b                      10528 loaded    8400 first asked for; 14687 frames
+jac-1a                      10061 loaded    8378 first asked for; 14791 frames
+jac-1b                      10029 loaded    8386 first asked for; 16307 frames
+jac-1c                      10026 loaded    8386 first asked for; 14864 frames
+jac-2a                       9667 loaded    8103 first asked for; 14711 frames
+jac-2b                       9678 loaded    8071 first asked for; 13622 frames
+jac-cold-1                  10173 loaded    8462 first asked for; 14669 frames
+jac-cold-2                   9768 loaded    8139 first asked for; 13336 frames
+jac-coldstart-1              2726 loaded    2849 first asked for; 1488 frames
+jac-coldstart-1c             2730 loaded    2889 first asked for; 1529 frames
+jac-coldstart-1d             2763 loaded    2881 first asked for; 1534 frames
+jac-coldstart-1e             2732 loaded    2873 first asked for; 1492 frames
+jac-coldstart-2              2504 loaded    2578 first asked for; 1573 frames
+jac-coldstart-2c             2474 loaded    2515 first asked for; 1443 frames
+jac-coldstart-2d             2483 loaded    2542 first asked for; 1489 frames
+jac-coldstart-2e             2493 loaded    2537 first asked for; 1479 frames
+jac-start-1a                 2630 loaded    2669 first asked for; 907 frames
+jac-start-1b                 2640 loaded    2665 first asked for; 944 frames
+jac-start-1c                 2652 loaded    2677 first asked for; 907 frames
+jac-start-2a                 2343 loaded    2368 first asked for; 947 frames
+jac-start-2b                 2342 loaded    2380 first asked for; 951 frames
+jac-start-2c                 2347 loaded    2353 first asked for; 931 frames
+jfk-0                        7860 loaded    6980 first asked for; 18863 frames
+jfk-0s                       7900 loaded    6980 first asked for; 14739 frames
+jfk-1                        7186 loaded    6995 first asked for; 19568 frames
+jfk-1s                       7390 loaded    6969 first asked for; 15244 frames
+jfk-2                        7120 loaded    6801 first asked for; 20417 frames
+jfk-cold-1                   7383 loaded    7209 first asked for; 20699 frames
+jfk-cold-2                   7242 loaded    6959 first asked for; 16602 frames
+jfk-coldstart-1              2403 loaded    2499 first asked for; 1582 frames
+jfk-coldstart-2              2236 loaded    2301 first asked for; 1585 frames
+jfk-start-1a                 2262 loaded    2292 first asked for; 1632 frames
+jfk-start-1b                 2233 loaded    2291 first asked for; 1799 frames
+jfk-start-1c                 2289 loaded    2303 first asked for; 1612 frames
+jfk-start-2a                 2089 loaded    2122 first asked for; 1868 frames
+jfk-start-2b                 2103 loaded    2112 first asked for; 1683 frames
+jfk-start-2c                 2114 loaded    2118 first asked for; 1585 frames
+long-0                      14429 loaded   11103 first asked for; 23173 frames
+long-1                      13616 loaded   11118 first asked for; 24531 frames
+long-2                      13251 loaded   10809 first asked for; 20766 frames
+pair-1-1                     4464 loaded    4089 first asked for; 4630 frames
+pair-2-2                     4333 loaded    3848 first asked for; 4584 frames
+pair-3-2                     4272 loaded    3762 first asked for; 4909 frames
+pair-4-1                     4565 loaded    4101 first asked for; 4987 frames
+pair-5-1                     4616 loaded    4097 first asked for; 4417 frames
+pair-6-2                     4285 loaded    3765 first asked for; 4854 frames
+pair-7-2                     4291 loaded    3760 first asked for; 4448 frames
+pair-8-1                     4637 loaded    4097 first asked for; 4256 frames
+spin-0                       5871 loaded    4973 first asked for; 7778 frames
+spin-1                       5793 loaded    4961 first asked for; 9144 frames
+spin-2                       5471 loaded    4645 first asked for; 8272 frames
+sum 289810 257715
+
+With no network (what's counted is failures, not requests):
+offline-1a                   4069 loaded    3345 first asked for; 367 frames
+offline-1b                   3853 loaded    3129 first asked for; 367 frames
+offline-2a                   3536 loaded    2812 first asked for; 372 frames
+offline-2b                   3458 loaded    2734 first asked for; 379 frames
+offline-try                 13260 loaded    2115 first asked for; 11733 frames
+sum 28176 14135
+
+For the hitches, 1440 x 900:
+fell-asis                   10405 loaded       0 first asked for; 17664 frames
+fell-kept                   10085 loaded       0 first asked for; 17631 frames
+fm1                          2545 loaded       0 first asked for; 3230 frames
+fm3-off                      2497 loaded       0 first asked for; 3522 frames
+fm3-on                       4153 loaded       0 first asked for; 676 frames
+inner-asis                  10449 loaded       0 first asked for; 17379 frames
+inner-kept                  10033 loaded       0 first asked for; 18428 frames
+plant                        9921 loaded       0 first asked for; 15103 frames
+tally                       10213 loaded       0 first asked for; 20318 frames
+tmp                          3877 loaded       0 first asked for; 5424 frames
+sum 74178 0

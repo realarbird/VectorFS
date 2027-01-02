@@ -1697,7 +1697,10 @@ mod tests {
 
     impl Assets {
         fn new(name: &str) -> Self {
-            let dir = std::env::temp_dir().join(format!("vfs-app-{name}-{}", std::process::id()));
+            // Its own, since each takes its folder away with it while others with the name may still read.
+            static MADE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+            let n = MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let dir = std::env::temp_dir().join(format!("vfs-app-{name}-{}-{n}", std::process::id()));
             let glb = minimal_glb();
             let common = dir.join("airports/common/kit");
             std::fs::create_dir_all(&common).unwrap();

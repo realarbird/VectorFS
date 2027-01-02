@@ -1,0 +1,24 @@
+
+running 1 test
+20846 tiles of heights; the ground is at 1951 m
+1440x900, limit follow, settling: 1300 built, 101 of 420 frames waiting, 176 pieces at most, 0 falls; limit 4000 to 4000, 1300 kept (50 MB); letting go in 0 frames, 0.00 ms in the middle, 0.00 at worst; print 63ecdf5b9668bcc1
+1440x900, limit follow, looking to the side and back: 634 built, 54 of 600 frames waiting, 110 pieces at most, 0 falls; limit 4000 to 4000, 1934 kept (75 MB); letting go in 0 frames, 0.00 ms in the middle, 0.00 at worst; print c5e120de5c8af374
+1440x900, limit follow, 120 frames at the sky, then 180 at the ground, twice: 32 built, 1 of 600 frames waiting, 1 pieces at most, 0 falls; limit 4000 to 4000, 1966 kept (76 MB); letting go in 0 frames, 0.00 ms in the middle, 0.00 at worst; print 1bd1f2765d9336e5
+1440x900, limit follow, flying on for a minute at 120 kt: 608 built, 150 of 3600 frames waiting, 2 pieces at most, 0 falls; limit 4000 to 4000, 2574 kept (100 MB); letting go in 0 frames, 0.00 ms in the middle, 0.00 at worst; print ad0d0b0c10ebe7fd
+3456x2234, limit follow, settling: 4476 built, 366 of 420 frames waiting, 710 pieces at most, 0 falls; limit 4000 to 8952, 4476 kept (174 MB); letting go in 0 frames, 0.00 ms in the middle, 0.00 at worst; print e6504d3621f1d44d
+3456x2234, limit follow, looking to the side and back: 2982 built, 249 of 600 frames waiting, 515 pieces at most, 0 falls; limit 8908 to 9116, 7458 kept (290 MB); letting go in 0 frames, 0.00 ms in the middle, 0.00 at worst; print 83d41ab37ec08774
+3456x2234, limit follow, 120 frames at the sky, then 180 at the ground, twice: 24 built, 1 of 600 frames waiting, 1 pieces at most, 0 falls; limit 8860 to 9092, 7482 kept (291 MB); letting go in 0 frames, 0.00 ms in the middle, 0.00 at worst; print b72b8dd9077d39e5
+3456x2234, limit follow, flying on for a minute at 120 kt: 1932 built, 454 of 3600 frames waiting, 3 pieces at most, 0 falls; limit 8966 to 9276, 9241 kept (360 MB); letting go in 138 frames, 0.51 ms in the middle, 1.45 at worst; print 2c2f772f1e77af0e
+test window_size::pieces_in_use_by_window_size has been running for over 60 seconds
+3840x2160, limit follow, settling: 4564 built, 373 of 420 frames waiting, 727 pieces at most, 0 falls; limit 4000 to 9128, 4564 kept (177 MB); letting go in 0 frames, 0.00 ms in the middle, 0.00 at worst; print d9ebf990c00e425d
+3840x2160, limit follow, looking to the side and back: 2818 built, 236 of 600 frames waiting, 489 pieces at most, 0 falls; limit 9084 to 9332, 7382 kept (287 MB); letting go in 0 frames, 0.00 ms in the middle, 0.00 at worst; print 521523c544b46aa4
+3840x2160, limit follow, 120 frames at the sky, then 180 at the ground, twice: 28 built, 1 of 600 frames waiting, 1 pieces at most, 0 falls; limit 9044 to 9311, 7410 kept (288 MB); letting go in 0 frames, 0.00 ms in the middle, 0.00 at worst; print df0ea2d4013bcfd5
+3840x2160, limit follow, flying on for a minute at 120 kt: 2028 built, 470 of 3600 frames waiting, 3 pieces at most, 0 falls; limit 9119 to 9524, 9434 kept (367 MB); letting go in 9 frames, 0.52 ms in the middle, 0.63 at worst; print 0318f7f1885656e7
+5120x2880, limit follow, settling: 5040 built, 419 of 420 frames waiting, 1162 pieces at most, 0 falls; limit 4000 to 10056, 5040 kept (196 MB); letting go in 0 frames, 0.00 ms in the middle, 0.00 at worst; print a8c06baf363fca59
+5120x2880, limit follow, looking to the side and back: 6726 built, 561 of 600 frames waiting, 933 pieces at most, 0 falls; limit 10012 to 12000, 11766 kept (458 MB); letting go in 0 frames, 0.00 ms in the middle, 0.00 at worst; print 49351dd25b8c4bb4
+5120x2880, limit follow, 120 frames at the sky, then 180 at the ground, twice: 28 built, 1 of 600 frames waiting, 1 pieces at most, 0 falls; limit 12000 to 12000, 11794 kept (459 MB); letting go in 0 frames, 0.00 ms in the middle, 0.00 at worst; print df0ea2d4013bcfd5
+5120x2880, limit follow, flying on for a minute at 120 kt: 2588 built, 596 of 3600 frames waiting, 3 pieces at most, 0 falls; limit 12000 to 12000, 12000 kept (468 MB); letting go in 547 frames, 0.70 ms in the middle, 1.22 at worst; print 501e622ea4d31dd6
+test window_size::pieces_in_use_by_window_size ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 61 filtered out; finished in 98.12s
+

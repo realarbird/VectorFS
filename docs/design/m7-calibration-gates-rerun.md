@@ -330,6 +330,26 @@ On `dc5d0738` (the lane's code with the pin and a test helper), one test program
 **What's asked of the review** (section 6: a failure is ruled on before the reveal): the file as it is, with G6 recorded as failed. None of the nine parameters gives the nose yaw, so no refit would mend it, and a refit for it would be tuning the drag to a spin.
 **The held-out rows stay sealed.** The one evaluation needs the ground fit too, for its take-offs and landings, and that waits for version 2's legs. If the profile changes before then in anything a training row reads, the air fit is run again.
 
+### The six runs again on both files (the lead, 29 December, 03:44 UTC: written before the ground fit has an answer)
+
+**Why:** the ground fit also fits G4, the propeller's extra thrust when it stands or moves slowly (m7-low-speed-thrust.md). It acts only under an advance ratio of 0.42, which means slow and at high power. That note's section 3 asks for these flights again once the fit is frozen.
+
+**What flies:** all of runs 1 to 6 and the first script's 20 entries, on the frozen air with the ground file's G4. That's some 20 minutes, so there's no need to pick. Each output is then compared line by line with runs 22 to 27 and 29, and what moves is listed.
+- *G1 and G2 don't come into it.* They're the tires' and the brakes', and none of these flights has wheels on the ground. The 11 rolls on both files are the ground fit's own output.
+- *The autopilots' flights wait for step 7b.* They fly the app's engine, so they need the airplane built with both files. HH2 to HH6 are already on 7b's list, and the go-around goes with them.
+
+**When and how:** once Antigravity has said that the ground file is frozen, **and before the reveal,** as in section 6, so that a finding here doesn't spend the held-out rows. One commit, one test program, each run once, and all committed before any is read.
+
+**My predictions,** for a G4 of 1.37 to 1.49:
+1. **No verdict changes.** Runs 1 to 5 pass, and gate 7 passes G1 to G5 and fails G6 on P1 to P4.
+2. **Gate 7's four spins don't move by a digit** from the entry to the stop, since the throttle is closed all the way. The stalls' recoveries at full throttle do: they lose a little less height.
+3. **Gate 6's slowest trims need less throttle,** by 0.03 at most, and only under some 60 kt.
+4. **The first script moves most.** Its entries at 3/4 and full power begin in a slow climb, right where G4 acts. They climb steeper, and the count stays within 3 of 6 of 20. Its idle entries don't move.
+
+**If a gate fails that passed on the frozen air,** it goes to review and nothing is refitted for it.
+
+**The fit's G4 is 1.4419** (run 40, 29 December), inside the range these predictions are for, so they stand as written. The code is `4131517a`, and the file is pinned for review in `ce2f6398`, both on `claude/wizardly-heisenberg-lvugku`. Nothing has flown on it.
+
 ## 7. The stall and spin assessment (calibration gate 5)
 
 The plan asks for "stall and spin entry and recovery in both directions with a declared mass, CG and

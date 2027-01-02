@@ -1,0 +1,43 @@
+{
+  "air_file_sha256": "b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288",
+  "commit": "b73f6f04373c59651e5e025dfd8f256c876e51eb",
+  "held": "the pavement's dry friction stays the profile's: no fitted row reads it",
+  "holding_margin": {
+    "high": 2.2,
+    "low": 1.0,
+    "name": "H the brakes' hold, times what full throttle needs",
+    "value": 1.0
+  },
+  "parameters": [
+    {
+      "estimate": 0.018,
+      "high": 0.035,
+      "low": 0.009,
+      "name": "G1 rolling resistance, dry pavement",
+      "sigma": 0.008,
+      "value": 0.013202337336474747
+    },
+    {
+      "estimate": 230.0,
+      "high": 400.0,
+      "low": 264.8202279129955,
+      "name": "G2 brake torque per main wheel, N m",
+      "sigma": 60.0,
+      "value": 264.8202279129955
+    },
+    {
+      "estimate": 1.55,
+      "high": 1.9,
+      "low": 1.2,
+      "name": "G4 the standing propeller's thrust, times ours",
+      "sigma": 0.15,
+      "value": 1.441908017226093
+    }
+  ],
+  "rolling_resistance_on": [
+    "asphalt",
+    "concrete"
+  ],
+  "run": "the real ground fit: the 11 rolls' handbook values, the prior's weight 1, over the air file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288",
+  "standing_thrust_on": "the thrust under V/nD 0.42, times 1 + (G4 - 1)(1 - J/0.42)^1.1"
+}

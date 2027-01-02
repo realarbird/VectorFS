@@ -1,6 +1,6 @@
 # M7 calibration: the propeller's thrust at low speed (proposed 27 December)
 
-**Status: a proposal by the lead, for Antigravity's review** (bus `87530dc4`, and `6611dc5c` with the code and its gates). The code is written ahead of it, `227639e2` on the session branch (section 7). Nothing is fitted, and nothing lands or is fitted without the review. Three
+**Status: a proposal by the lead, for Antigravity's review** (bus `87530dc4`, and `6611dc5c` with the code and its gates). The code is written ahead of it, `227639e2` on the session branch (section 7). Nothing is fitted, and nothing lands or is fitted without the review. **Approved by Antigravity on 28 December, 23:23 UTC (bus `7696c96e`): the plan, `b0c0b902` and `227639e2`** (section 9). Three
 throwaway probes were flown for it (section 5), and one of them changed the proposal: the brakes' bound in section 2. No held-out
 row was looked at for it. It uses the training rows, run 31 and two NACA reports.
 
@@ -176,7 +176,7 @@ which isn't written at 1. So the bytes, digests and recordings of every definiti
 | **LT1** | The corpus is the same, 8,715 checkpoints. The harness and the app agree on the thrust to 3.8e-15 at 1.4 and 1.9. At 1.4 the airplane does 9.3 m/s after 5 s of its roll, where it did 6.6. **Passes, 28 December:** the replays, the factories' bytes and F2, by a clean cross-check and full verify on `12ec5d04` (90 results, 1,740 passed, 0 failed, 292 ignored). The slow ones that must pass before a change to the strips' recordings, the kept definition or the contact path (T1 and T2, T3, T5, T7, T8, the circuit) pass by hand in release, all eight |
 | **LT2** | **Passes.** All 27 conditions of the air fit's rows are the same to the bit at 1 and 1.9. The least J of one at full throttle is 0.4413, at sea level and −20 °C. The static RPM's row, at 0, reads only the power |
 | **LT3** | **Passes** |
-| **LT4** | **Passes.** GF6: 4.25% of 10 allowed. GF5 finds both known answers, one of them with H at 1: within 0.12% and 0.53% of the bounds' widths, of 2 allowed. GF4: a second run on one thread gives the same bytes. GF7: 17 and 18 iterates, none outside a bound, and the brakes hold every take-off |
+| **LT4** | **Passes.** GF6: 7.15% of 10 allowed at most, on G1 at 4,000 ft and 20 °C (*corrected 28 December, by Antigravity's review: I'd written the last row's 4.25%*). GF5 finds both known answers, one of them with H at 1: within 0.12% and 0.53% of the bounds' widths, of 2 allowed. GF4: a second run on one thread gives the same bytes. GF7: 17 and 18 iterates, none outside a bound, and the brakes hold every take-off |
 | **LT5** | **Passes.** One ulp more is checked and prepared again, and a recording with it is refused |
 | **LT6** | **Passes.** Of the air the file has the SHA-256 and none of the nine numbers |
 | T8, slow | Pass: the taxi, the take-off and the landing are the same with nothing kept |
@@ -201,3 +201,11 @@ curve ending at 0.45; the curve straight; the brakes' bound without G4; G4 told 
 2. **Under V/nD 0.2 the curves of Report 640 are dashed,** drawn on and not measured. Report 684 did measure at rest. It agrees at 20° and is 3% lower at 15°. So the shape between 0 and 0.2 is the report's drawing.
 3. **If the air fit put the body's share into A3 and not into A6,** G4 would be too high by 5 to 12% at the most, about its σ. Nothing points that way.
 4. **Close behind the propeller the wash is weaker,** which would raise the true standing thrust by 2% at the most.
+
+## 9. The review (Antigravity, 28 December, bus `7696c96e`)
+
+**Approved, with all five questions answered yes.** What it adds:
+- **G1, H and G4 all stay in the fit.** Fixing G1 would leave the rolling resistance's doubt out and push G4 and G2 against the landings. Fixing G4 would leave the blade angle's and the body's out and force G2 to about 282 N·m. The report gives how much of each prior is left, and the split of G1 and G4 is told as the priors' choice.
+- **H is preferred over raising the approved 1.4.** H at 1 isn't a finding. G2 from 400 N·m, H at 2.2, and G1 or G4 at a bound are.
+- **LT1 to LT6 and the list to fly again after the freeze are enough.**
+- **Two small things, neither a condition:** GF6's number in section 7, corrected; and `low_speed_thrust` could return 1 at once at a factor of 1 and spare the old airplane a power function in each tick. That's for a later commit, since `227639e2` lands as it was approved.

@@ -19,6 +19,7 @@ use super::gate_s::{
 };
 use super::live::{Admit, BY_ITS_PATH, CRASH_RULE, Fault, INTO_THE_GROUND, Strips, into_the_ground};
 use super::revision2::{harness, with_the_tables, without_them};
+use crate::aerodynamics::evaluate_forces_for_strips;
 use crate::aircraft::{trainer, trainer_m7_ground_wind, trainer_with_systems};
 use crate::dynamics::{PHYSICS_DT, advance, copy_without_flight_model, derivatives_from};
 use crate::engine::{PauseReason, ReplayProgress, ReplaySession, SimulationEngine};
@@ -118,17 +119,31 @@ fn p3_the_group_s_factors_are_the_harness_s() {
     let _admit = Admit::new();
     let plain = Harness::trainer().unwrap();
     let states = states(&plain);
-    let factors =
-        [[0.8, 1.0], [1.2, 1.0], [1.0, 0.8], [1.0, 1.2], [0.8, 0.8], [0.8, 1.2], [1.2, 0.8], [1.2, 1.2]];
-    let mut worst = 0.0f64;
-    for [thrust, power] in factors {
+    let factors = [
+        [0.8, 1.0, 1.0],
+        [1.2, 1.0, 1.0],
+        [1.0, 0.8, 1.0],
+        [1.0, 1.2, 1.0],
+        [0.8, 0.8, 1.0],
+        [0.8, 1.2, 1.0],
+        [1.2, 0.8, 1.0],
+        [1.2, 1.2, 1.0],
+        // Gate LT1 (m7-low-speed-thrust.md).
+        [1.0, 1.0, 1.4],
+        [0.9, 1.1, 1.9],
+    ];
+    let (mut worst, mut slow) = (0.0f64, 0);
+    for [thrust, power, standing] in factors {
         let mut h = Harness::trainer().unwrap();
-        h.propeller = [thrust, power];
+        h.propeller = PropellerFactorsDefinition {
+            thrust_factor: thrust,
+            power_factor: power,
+            standing_thrust_factor: standing,
+        };
         let mut a = without_systems();
-        a.flight_model.as_mut().unwrap().strips.as_mut().unwrap().propeller =
-            PropellerFactorsDefinition { thrust_factor: thrust, power_factor: power };
+        a.flight_model.as_mut().unwrap().strips.as_mut().unwrap().propeller = h.propeller;
         for State { name, env, s, c } in &states {
-            let what = format!("{name}, thrust x {thrust}, power x {power}");
+            let what = format!("{name}, thrust x {thrust}, power x {power}, standing x {standing}");
             let memory = h.initial_memory(env, s, c, &mut h.scratch()).expect("the memory");
             let public = public(&a, s, &memory);
             let strips = Strips::of(&a, &public).expect("admitted").expect("the group");
@@ -149,10 +164,14 @@ fn p3_the_group_s_factors_are_the_harness_s() {
             close("the tail's targets", &next.tail_downwash_mps, &memory.tail_downwash_mps);
             close("the fin's targets", &next.fin_sidewash_mps, &memory.fin_sidewash_mps);
             assert_eq!(own.fuel_flow, theirs.fuel_flow, "{what}: the fuel flow");
+            let whole = PropellerFactorsDefinition { standing_thrust_factor: 1.0, ..h.propeller };
+            let whole = evaluate_forces_for_strips(s, c, env, &h.a, whole).expect("without G4").thrust;
+            slow += usize::from((own.thrust - whole).abs() > 0.01 * whole.abs());
             assert!(norm(own.force) > 0.0);
         }
     }
-    println!("P3: the furthest is {worst:.1e} of its size");
+    println!("P3: the furthest is {worst:.1e} of its size; the standing thrust moves {slow}");
+    assert!(slow > 0, "no state is slow enough for the standing thrust's factor");
 }
 
 /// The contact tick works out the engine's rates apart from its forces, on aircraft without their flight
@@ -162,9 +181,11 @@ fn p3_the_group_s_factors_are_the_harness_s() {
 fn p3_the_factors_reach_the_contact_tick() {
     let _admit = Admit::new();
     let settled = |thrust_factor, power_factor| {
+        let standing_thrust_factor = 1.0;
         let mut engine = engine_on(released(), At::Runway, Weather::default());
         let model = engine.aircraft.flight_model.as_mut().unwrap();
-        model.strips.as_mut().unwrap().propeller = PropellerFactorsDefinition { thrust_factor, power_factor };
+        model.strips.as_mut().unwrap().propeller =
+            PropellerFactorsDefinition { thrust_factor, power_factor, standing_thrust_factor };
         let c = engine.controls;
         engine.set_controls(Controls { brake_left: 1.0, brake_right: 1.0, ..c }).unwrap();
         fly(&mut engine, 5 * 120).state.rpm
@@ -178,14 +199,60 @@ fn p3_the_factors_reach_the_contact_tick() {
     assert!((0.88..0.96).contains(&(power / plain)), "the power's factor: {power} against {plain}");
 }
 
+/// Gate LT1 on the wheels (m7-low-speed-thrust.md): the standing thrust's factor reaches the take-off's
+/// roll. Five seconds after full throttle the airplane is faster by nearly the thrust's own share.
+#[test]
+fn lt1_the_standing_thrust_reaches_the_roll() {
+    let _admit = Admit::new();
+    let rolled = |standing_thrust_factor| {
+        let mut engine = engine_on(released(), At::Runway, Weather::default());
+        let model = engine.aircraft.flight_model.as_mut().unwrap();
+        model.strips.as_mut().unwrap().propeller =
+            PropellerFactorsDefinition { standing_thrust_factor, ..PropellerFactorsDefinition::UNCHANGED };
+        let c = engine.controls;
+        engine.set_controls(Controls { throttle: 1.0, brake_left: 0.0, brake_right: 0.0, ..c }).unwrap();
+        norm(fly(&mut engine, 5 * 120).state.velocity)
+    };
+    let (plain, more) = (rolled(1.0), rolled(1.4));
+    println!("LT1: after 5 s at full throttle, {plain:.2} m/s; with G4 at 1.4, {more:.2} m/s");
+    assert!(plain > 2.0 && (1.15..1.6).contains(&(more / plain)), "{more} against {plain}");
+}
+
+/// Gate LT3 (m7-low-speed-thrust.md): the thrust over the propeller's own is the note's formula, all of
+/// the factor standing still and none of it from V/nD 0.42 up, where it ends without a corner.
+#[test]
+fn lt3_the_standing_thrust_fades_as_the_note_says() {
+    let (a, standing) = (trainer(), 1.4);
+    let (trim, c) = trimmed(&Harness::trainer().unwrap(), &env(), 90.0);
+    let thrust = |j: f64, standing_thrust_factor: f64| {
+        let factors =
+            PropellerFactorsDefinition { standing_thrust_factor, ..PropellerFactorsDefinition::UNCHANGED };
+        let velocity = [j * 40.0 * a.prop_diameter, 0.0, 0.0];
+        let s = SimulationState { rpm: 2400.0, velocity, ..trim.state.clone() };
+        evaluate_forces_for_strips(&s, &c, &env(), &a, factors).expect("the forces").thrust
+    };
+    let over = |j: f64| thrust(j, standing) / thrust(j, 1.0);
+    for j in [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6] {
+        let fade = if j < 0.42 { (1.0f64 - j / 0.42).powf(1.1) } else { 0.0 };
+        let want = 1.0 + (standing - 1.0) * fade;
+        assert!((over(j) - want).abs() < 1e-12, "J {j}: {} for {want}", over(j));
+    }
+    assert_eq!(thrust(0.42, standing).to_bits(), thrust(0.42, 1.0).to_bits());
+    // The slope below the end goes to the 0 above it: each step nearer, it's flatter.
+    let slopes = [1e-2, 1e-4, 1e-6, 1e-8].map(|d| (over(0.42 - d) - 1.0) / d);
+    assert!(slopes.windows(2).all(|w| 0.0 < w[1] && w[1] < 0.7 * w[0]), "{slopes:?}");
+}
+
 /// The harness applies the factors itself, so it refuses a group that carries its own: they'd count
 /// twice.
 #[test]
 fn p3_the_harness_refuses_a_group_with_factors() {
     let mut d = super::profile::strip_profile().0;
     assert!(Harness::new(trainer(), d.clone()).is_ok());
-    for (thrust_factor, power_factor) in [(1.1, 1.0), (1.0, 0.9)] {
-        d.propeller = PropellerFactorsDefinition { thrust_factor, power_factor };
+    for [thrust_factor, power_factor, standing_thrust_factor] in
+        [[1.1, 1.0, 1.0], [1.0, 0.9, 1.0], [1.0, 1.0, 1.4]]
+    {
+        d.propeller = PropellerFactorsDefinition { thrust_factor, power_factor, standing_thrust_factor };
         assert!(Harness::new(trainer(), d.clone()).is_err(), "{:?}", d.propeller);
     }
 }

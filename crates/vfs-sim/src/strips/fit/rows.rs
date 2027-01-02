@@ -731,7 +731,7 @@ pub(super) fn steady(
 }
 
 mod tests {
-    use super::super::super::flight::with_legacy_forces;
+    use super::super::super::flight::{LEAST_ADVANCE, with_legacy_forces};
     use super::super::{estimates, overlaid};
     use super::*;
     use crate::aerodynamics::evaluate_forces;
@@ -772,6 +772,39 @@ mod tests {
         &[2625.3528612116916, 8.849707661981817],
         &[2463.530790225911, 7.7389814478626135],
     ];
+
+    /// Gate LT2 (m7-low-speed-thrust.md): the air fit's rows, on the frozen air file, don't see the
+    /// standing thrust's factor. Each condition's values with it at 1.9 are those at 1 to the bit, and
+    /// what they flew never came under the V/nD where it starts. The static RPM's row stands still, and
+    /// it reads the propeller's power alone.
+    #[test]
+    #[ignore = "gate LT2: m7-low-speed-thrust.md; by hand, in release"]
+    fn lt2_the_air_s_rows_don_t_see_the_standing_thrust() {
+        use crate::strips::calibrated::{AIR, pinned};
+        let air = pinned(AIR).expect("the frozen air file");
+        println!("{}\nthe rows | the same to the bit | the least V/nD", air.record);
+        let conditions = conditions();
+        let flown = |i: usize| {
+            let (condition, rows) = &conditions[i];
+            let [plain, more] = [1.0, 1.9].map(|standing| {
+                let mut h = pinned(AIR).expect("the frozen air file").harness;
+                h.propeller.standing_thrust_factor = standing;
+                LEAST_ADVANCE.with(|least| least.set(f64::INFINITY));
+                let values = measure(&h, *condition, true).expect("the row flies");
+                let bits: Vec<u64> = values.iter().map(|p| p.value.to_bits()).collect();
+                (bits, LEAST_ADVANCE.with(|least| least.get()))
+            });
+            let moving = !matches!(condition, Condition::StaticRpm);
+            (rows[0].source.clone(), plain.0 == more.0, moving, plain.1.min(more.1))
+        };
+        let all = optimizer::in_order(conditions.len(), optimizer::threads(), flown);
+        for (source, same, _, least) in &all {
+            println!("{source} | {same} | {least:.4}");
+        }
+        let seen: Vec<_> =
+            all.iter().filter(|(_, same, moving, least)| !same || (*moving && *least < 0.42)).collect();
+        assert!(seen.is_empty(), "{seen:?}");
+    }
 
     /// The port flies the acceptance harness's rows: with the legacy's forces in the strips'
     /// place, every stall, climb, cruise, level speed and the glide equal its values to the bit.

@@ -1,0 +1,14 @@
+1. the room doesn't follow what's in use: 1 failed: imagery::tests::the_room_follows_what_is_in_use_up_at_once_and_down_slowly 
+2. the room falls at once: 1 failed: imagery::tests::the_room_follows_what_is_in_use_up_at_once_and_down_slowly 
+3. a wrong row length: 1 failed: imagery::tests::the_gpu_reads_a_compressed_tile_as_it_was_written 
+4. the ends are swapped and the order isn't: 1 failed: bc7::tests::a_compressed_picture_is_near_the_plain_one 
+5. the ends are never swapped: 1 failed: bc7::tests::a_compressed_picture_is_near_the_plain_one 
+6. the smallest copies' last row and column aren't repeated: 1 failed: bc7::tests::a_picture_smaller_than_a_block_fills_one 
+7. the smaller copies stay plain: 2 failed: imagery::tests::a_gpu_that_cannot_read_compressed_pictures_gets_plain_ones imagery::tests::the_gpu_reads_a_compressed_tile_as_it_was_written 
+8. rows and columns of a block are swapped: 3 failed: bc7::tests::a_block_compresses_to_the_same_bytes_everywhere bc7::tests::a_picture_smaller_than_a_block_fills_one bc7::tests::a_compressed_picture_is_near_the_plain_one 
+9. alpha's lowest bits are 0: 3 failed: bc7::tests::a_block_compresses_to_the_same_bytes_everywhere bc7::tests::a_compressed_picture_is_opaque bc7::tests::a_compressed_picture_is_near_the_plain_one 
+10. the device isn't asked for it: 1 failed: imagery::tests::the_gpu_reads_a_compressed_tile_as_it_was_written 
+11. read as plain light: 1 failed: imagery::tests::the_gpu_reads_a_compressed_tile_as_it_was_written 
+12. one color is not halved right: 2 failed: bc7::tests::a_block_compresses_to_the_same_bytes_everywhere bc7::tests::a_compressed_picture_is_near_the_plain_one 
+13. the room comes down by the frame: 1 failed: imagery::tests::the_room_comes_down_by_time_and_not_by_frames 
+14. a pause counts in full: 1 failed: imagery::tests::the_room_comes_down_by_time_and_not_by_frames 
