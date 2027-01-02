@@ -6,12 +6,14 @@
 //! the ground never shows holes while tiles stream in. Nodes in use are kept, so it never falls back
 //! to a coarser node either.
 
+mod bc7;
 mod imagery;
 mod landcover;
 mod mesh;
+mod room;
 pub mod season;
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::num::NonZeroU64;
@@ -27,6 +29,8 @@ use vfs_render::{
 };
 use vfs_world::tiles::TileKey;
 use vfs_world::{SurfaceSnapshot, WaterFloors, WorldTerrain};
+
+use room::Room;
 
 pub use imagery::ATTRIBUTION;
 
@@ -45,12 +49,17 @@ const DRAW_STRIDE: u64 = 256;
 /// over a second's frames. A capture waiting for the ground to settle can allow more
 /// ([`TerrainLink::set_build_time`]), as its frames come a second apart on a software renderer.
 pub const BUILD_TIME: Duration = Duration::from_millis(6);
-/// Built nodes kept. More are while more are in use: none used in the last two frames is let go.
-const MESH_BUDGET: usize = 4000;
+/// Built nodes kept: twice those in use, within these limits (docs/design/m8-ground-pieces.md). None used
+/// in the last two frames is let go, so more are kept while more are in use.
+const ROOM: std::ops::RangeInclusive<usize> = 4000..=12_000;
+const TIMES: f32 = 2.0;
 /// Polar radius: the horizon test uses the smallest sphere inside the ellipsoid.
 const OCCLUDER_RADIUS: f64 = 6_356_752.0;
 /// Heights every terrain surface lies between, metres above the ellipsoid.
 const ANY_HEIGHT: (f64, f64) = (-500.0, 9000.0);
+/// Most spheres kept at [`ANY_HEIGHT`] before they're all dropped: as many as a map holds in 0.4 MB. One
+/// more and it takes twice that.
+const MAX_WIDE: usize = 7_168;
 /// Ground the camera doesn't draw casts at this many shadow texels per grid cell, coarser than the
 /// view's own detail: it is never a receiver, and its shadows reach the view from far off.
 const CASTER_SPLIT_TEXELS: f64 = 32.0;
@@ -211,6 +220,9 @@ struct Mesh {
     centre: DVec3,
     min_height: f32,
     max_height: f32,
+    /// The sphere round it between those heights ([`Terrain::bounds_between`]), kept since the choosing
+    /// asks for it several times a frame (docs/design/m8-kept-bounds.md).
+    bounds: (DVec3, f64),
     sources: mesh::Sources,
     /// The water floors it read, with their hashes.
     floors: Vec<(TileKey, Option<u64>)>,
@@ -219,6 +231,22 @@ struct Mesh {
     /// How far drawing it coarse into a shadow map would move its surface, metres
     /// (`mesh::coarse_error`).
     coarse_error: f32,
+    /// The last of the ground's [`Changes`] it was compared with, or built after.
+    compared: Cell<u64>,
+    outdated: Cell<bool>,
+    /// The runways it was built with, for the check in [`Terrain::outdated`].
+    #[cfg(debug_assertions)]
+    runways: String,
+}
+
+/// How often the ground has changed, and at which of the changes its runways, its elevation and the
+/// water floors did last.
+#[derive(Default)]
+struct Changes {
+    count: u64,
+    runways: u64,
+    elevation: u64,
+    floors: u64,
 }
 
 struct DrawItem {
@@ -341,19 +369,26 @@ pub struct Terrain {
     imagery: imagery::Imagery,
     cover: landcover::LandCover,
     meshes: HashMap<TileKey, Mesh>,
-    /// Meshes built before deeper elevation arrived. They are rebuilt when next drawn.
-    stale: HashSet<TileKey>,
+    /// The spheres round nodes at [`ANY_HEIGHT`], which never change, by node.
+    wide: RefCell<HashMap<TileKey, (DVec3, f64)>>,
+    /// How many built nodes this frame has used so far, but those it built.
+    used: Cell<usize>,
+    room: Room,
     draws: Vec<DrawItem>,
     /// Per terrain cascade, the nodes drawn into it and their uniform slots.
     casters: [CascadeCasters; 3],
     /// Nodes the last frame's cascades wanted built, behind the camera's own.
     caster_builds: Vec<TileKey>,
+    /// The ground this frame draws. A node built on what has changed since is built again when it's
+    /// next drawn ([`Self::outdated`]).
+    surface: Arc<SurfaceSnapshot>,
     surface_revision: Option<u64>,
-    /// Runway patches the meshes were built with. Changing airport changes heights without
+    /// Runway patches of the ground this frame draws. Changing airport changes heights without
     /// changing any elevation tile, so every mesh is rebuilt.
     patch_hash: String,
-    /// The water floors' revision when the nodes were last checked against them.
+    /// The water floors' revision when they were last looked at.
     floors_revision: u64,
+    changes: Changes,
     frame: u64,
 }
 
@@ -432,6 +467,7 @@ impl Terrain {
         });
         gpu.queue.write_buffer(&coarse_index_buffer, 0, bytemuck::cast_slice(&coarse_indices));
 
+        let surface = link.world.snapshot();
         let mut terrain = Self {
             link,
             pipelines,
@@ -442,17 +478,20 @@ impl Terrain {
             imagery,
             cover,
             meshes: HashMap::new(),
-            stale: HashSet::new(),
+            wide: RefCell::default(),
+            used: Cell::new(0),
+            room: Room::new(TIMES, ROOM, Instant::now()),
             draws: Vec::new(),
             casters: Default::default(),
             caster_builds: Vec::new(),
+            surface: Arc::clone(&surface),
             surface_revision: None,
             patch_hash: String::new(),
             floors_revision: 0,
+            changes: Changes::default(),
             frame: 0,
         };
         // The roots must always be able to draw, so the ground is never missing.
-        let surface = terrain.link.world.snapshot();
         for key in roots() {
             terrain.build(gpu, &surface, key);
         }
@@ -474,7 +513,6 @@ impl Terrain {
             mapped_at_creation: false,
         });
         gpu.queue.write_buffer(&buffer, 0, bytemuck::cast_slice(&built.vertices));
-        self.stale.remove(&key);
         self.meshes.insert(
             key,
             Mesh {
@@ -482,12 +520,88 @@ impl Terrain {
                 centre: built.centre,
                 min_height: built.min_height,
                 max_height: built.max_height,
+                bounds: Self::bounds_between(key, (f64::from(built.min_height), f64::from(built.max_height))),
                 sources: built.sources,
                 floors: built.floors,
                 last_used: Cell::new(self.frame),
                 coarse_error: built.coarse_error,
+                compared: Cell::new(self.changes.count),
+                outdated: Cell::new(false),
+                #[cfg(debug_assertions)]
+                runways: surface.patch_hash().to_owned(),
             },
         );
+    }
+
+    /// Takes note of what of the ground has changed since the last frame.
+    fn note_changes(&mut self) {
+        self.surface = self.link.world.snapshot();
+        let next = self.changes.count + 1;
+        if self.surface_revision != Some(self.surface.revision) {
+            self.surface_revision = Some(self.surface.revision);
+            self.changes.elevation = next;
+            if self.patch_hash != self.surface.patch_hash() {
+                self.surface.patch_hash().clone_into(&mut self.patch_hash);
+                self.changes.runways = next;
+            }
+        }
+        let floors = self.link.floors.revision();
+        if self.floors_revision != floors {
+            self.floors_revision = floors;
+            self.changes.floors = next;
+        }
+        self.changes.count = self.changes.elevation.max(self.changes.floors);
+    }
+
+    /// Whether the ground has changed under a node since it was built. It's compared when it's asked
+    /// for, and once for each change: with the many kept out of view, comparing them all took 6 ms of a
+    /// frame (docs/design/m8-ground-pieces.md).
+    fn outdated(&self, key: TileKey, mesh: &Mesh) -> bool {
+        let last = mesh.compared.replace(self.changes.count);
+        if last < self.changes.count && !mesh.outdated.get() {
+            let floors_moved = || mesh.floors.iter().any(|&(tile, hash)| self.link.floors.hash(tile) != hash);
+            mesh.outdated.set(
+                last < self.changes.runways
+                    || last < self.changes.elevation && mesh::outdated(&self.surface, key, &mesh.sources)
+                    || last < self.changes.floors && floors_moved(),
+            );
+        }
+        #[cfg(debug_assertions)]
+        if !mesh.outdated.get() {
+            self.check_current(key, mesh);
+        }
+        mesh.outdated.get()
+    }
+
+    /// That a node said to be as the ground is now really is, compared again from the start.
+    #[cfg(debug_assertions)]
+    fn check_current(&self, key: TileKey, mesh: &Mesh) {
+        assert_eq!(mesh.runways, self.surface.patch_hash(), "{key:?}: another airport's runways");
+        assert!(!mesh::outdated(&self.surface, key, &mesh.sources), "{key:?}: other elevation");
+        let same = mesh.floors.iter().all(|&(tile, hash)| self.link.floors.hash(tile) == hash);
+        // The scenery may have changed them since the frame began, and then the next frame sees it.
+        let changed_since = self.link.floors.revision() != self.floors_revision;
+        assert!(same || changed_since, "{key:?}: other water floors");
+    }
+
+    /// The mesh of the node at `key`, if it's built. Asking for it counts as using it.
+    fn used_mesh(&self, key: TileKey) -> Option<&Mesh> {
+        let mesh = self.meshes.get(&key)?;
+        if mesh.last_used.replace(self.frame) != self.frame {
+            self.used.set(self.used.get() + 1);
+        }
+        Some(mesh)
+    }
+
+    /// At a frame's end, lets go what there's no room for.
+    fn tidy(&mut self, now: Instant) {
+        let room = self.room.next(self.used.take(), now);
+        if self.meshes.len() > room {
+            let built = self.meshes.iter().map(|(key, mesh)| (*key, mesh.last_used.get()));
+            for key in let_go(built, self.frame, self.meshes.len() - room) {
+                self.meshes.remove(&key);
+            }
+        }
     }
 
     /// Height range for culling a node: its own mesh, else its nearest built ancestor's.
@@ -592,27 +706,45 @@ trait Pieces {
     fn current(&self, key: TileKey) -> bool;
     /// The sphere round a node, by its own heights if it's built, else its nearest built ancestor's.
     fn bounds(&self, key: TileKey) -> (DVec3, f64);
+    /// The sphere round a node at any height there is ([`ANY_HEIGHT`]).
+    fn widest(&self, key: TileKey) -> (DVec3, f64) {
+        Terrain::bounds_between(key, ANY_HEIGHT)
+    }
 }
 
 impl Pieces for Terrain {
     fn built(&self, key: TileKey) -> bool {
-        self.meshes.get(&key).inspect(|mesh| mesh.last_used.set(self.frame)).is_some()
+        self.used_mesh(key).is_some()
     }
 
     fn current(&self, key: TileKey) -> bool {
-        let mesh = self.meshes.get(&key).inspect(|mesh| mesh.last_used.set(self.frame));
-        heights_current(mesh.map(|mesh| &mesh.sources), self.stale.contains(&key))
+        let mesh = self.used_mesh(key);
+        let outdated = mesh.is_some_and(|mesh| self.outdated(key, mesh));
+        heights_current(mesh.map(|mesh| &mesh.sources), outdated)
     }
 
     fn bounds(&self, key: TileKey) -> (DVec3, f64) {
-        Self::bounds_between(key, self.height_range(key))
+        let Some(mesh) = self.meshes.get(&key) else {
+            return Self::bounds_between(key, self.height_range(key));
+        };
+        debug_assert_eq!(mesh.bounds, Self::bounds_between(key, self.height_range(key)), "{key:?}");
+        mesh.bounds
+    }
+
+    fn widest(&self, key: TileKey) -> (DVec3, f64) {
+        let mut wide = self.wide.borrow_mut();
+        if wide.len() >= MAX_WIDE && !wide.contains_key(&key) {
+            wide.clear();
+        }
+        let bounds = *wide.entry(key).or_insert_with(|| Self::bounds_between(key, ANY_HEIGHT));
+        debug_assert_eq!(bounds, Self::bounds_between(key, ANY_HEIGHT), "{key:?}");
+        bounds
     }
 }
 
 /// Whether the node at `key` is in view: by its own `bounds`, or at any height where they may be wrong.
 fn in_sight(pieces: &impl Pieces, key: TileKey, bounds: (DVec3, f64), camera: &Camera) -> bool {
-    let (centre, radius) =
-        if pieces.current(key) { bounds } else { Terrain::bounds_between(key, ANY_HEIGHT) };
+    let (centre, radius) = if pieces.current(key) { bounds } else { pieces.widest(key) };
     camera.sees(centre, radius)
 }
 
@@ -645,7 +777,7 @@ fn visit(pieces: &impl Pieces, key: TileKey, camera: &Camera, out: &mut Visit) {
             }
             // Out of sight only if it would be at any terrain height: an ancestor's heights may
             // predate its elevation.
-            let (centre, radius) = Terrain::bounds_between(child, ANY_HEIGHT);
+            let (centre, radius) = pieces.widest(child);
             let list = if camera.sees(centre, radius) { &mut out.builds } else { &mut out.beside };
             list.push((child, pixels));
         }
@@ -719,8 +851,7 @@ struct CasterNode {
 
 fn caster_node(pieces: &impl Pieces, key: TileKey) -> CasterNode {
     let current = pieces.current(key);
-    let (centre, radius) =
-        if current { pieces.bounds(key) } else { Terrain::bounds_between(key, ANY_HEIGHT) };
+    let (centre, radius) = if current { pieces.bounds(key) } else { pieces.widest(key) };
     CasterNode { current, centre, radius }
 }
 
@@ -920,29 +1051,7 @@ impl GeometryPass for Terrain {
 
     fn prepare(&mut self, gpu: &Gpu, view: &FrameView) {
         self.frame += 1;
-        let surface = self.link.world.snapshot();
-        if self.surface_revision != Some(surface.revision) {
-            self.surface_revision = Some(surface.revision);
-            let repatched = self.patch_hash != surface.patch_hash();
-            if repatched {
-                surface.patch_hash().clone_into(&mut self.patch_hash);
-            }
-            for (key, mesh) in &self.meshes {
-                if repatched || mesh::outdated(&surface, *key, &mesh.sources) {
-                    self.stale.insert(*key);
-                }
-            }
-        }
-        // A node whose water floors changed is built again; others aren't.
-        let floors = self.link.floors.revision();
-        if self.floors_revision != floors {
-            self.floors_revision = floors;
-            for (key, mesh) in &self.meshes {
-                if mesh.floors.iter().any(|&(k, hash)| self.link.floors.hash(k) != hash) {
-                    self.stale.insert(*key);
-                }
-            }
-        }
+        self.note_changes();
         self.imagery.pump(gpu, self.frame);
         self.cover.pump(gpu, self.frame);
 
@@ -962,8 +1071,9 @@ impl GeometryPass for Terrain {
 
         // Within a time budget, first refresh drawn meshes whose heights are out of date, since
         // they show the wrong ground, then build the most wanted new nodes.
+        let outdated = |key| self.meshes.get(&key).is_some_and(|mesh| self.outdated(key, mesh));
         let mut work: Vec<(TileKey, f64)> =
-            visit.draws.iter().filter(|(key, _)| self.stale.contains(key)).copied().collect();
+            visit.draws.iter().filter(|(key, _)| outdated(*key)).copied().collect();
         work.sort_by(|a, b| b.1.total_cmp(&a.1));
         visit.builds.sort_by(|a, b| b.1.total_cmp(&a.1));
         visit.builds.dedup_by_key(|b| b.0);
@@ -980,6 +1090,7 @@ impl GeometryPass for Terrain {
         let caster_work: Vec<(TileKey, f64)> =
             caster_builds.iter().filter(|k| !queued.contains(k)).map(|k| (*k, CASTER_PRIORITY)).collect();
         work.extend_from_slice(&caster_work);
+        let surface = Arc::clone(&self.surface);
         let started = Instant::now();
         let budget = Duration::from_micros(self.link.build_time.load(Ordering::Relaxed));
         let mut unbuilt = 0;
@@ -1083,14 +1194,7 @@ impl GeometryPass for Terrain {
         self.select_casters(view, &visit.draws, &mut uniforms);
         self.uniforms.write(gpu, &uniforms);
 
-        if self.meshes.len() > MESH_BUDGET {
-            let excess = self.meshes.len() - MESH_BUDGET;
-            let built = self.meshes.iter().map(|(key, mesh)| (*key, mesh.last_used.get()));
-            for key in let_go(built, self.frame, excess) {
-                self.meshes.remove(&key);
-                self.stale.remove(&key);
-            }
-        }
+        self.tidy(Instant::now());
     }
 
     fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>, target: vfs_render::ShadowTarget) {
@@ -1519,6 +1623,313 @@ mod tests {
         });
     }
 
+    /// 21 in use, the roots with them, make room for 42: of 56 the 14 longest out of use go, once the room
+    /// is down.
+    #[test]
+    fn there_is_room_for_twice_the_nodes_in_use() {
+        use vfs_world::geoid::Geoid;
+        let Some(mut capture) = vfs_render::Capture::for_test(64, 64) else { return };
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm");
+        let geoid = Geoid::parse_pgm(&std::fs::read(path).unwrap()).unwrap();
+        let surface = SurfaceSnapshot::new(Arc::new(geoid));
+        let link = TerrainLink::new(Arc::new(WorldTerrain::new(surface.clone())));
+        capture.add_pass_with(|gpu, layout| {
+            let (imagery, cover) = (imagery::Imagery::offline(gpu), landcover::LandCover::offline(gpu));
+            let mut terrain = Terrain::with(gpu, layout, link, imagery, cover);
+            assert_eq!(terrain.room.limits(), 4_000..=12_000);
+            let start = Instant::now();
+            terrain.room = Room::new(TIMES, 3..=100, start);
+            let keys: Vec<_> = (0..40).map(|x| TileKey { z: 11, x: 392 + x, y: 744 }).collect();
+            for &key in &keys {
+                terrain.build(gpu, &surface, key);
+            }
+            // All of them in one frame, asked for twice each, then the first five for two seconds.
+            let mut kept = Vec::new();
+            for i in 0..20 {
+                terrain.frame += 1;
+                let used = &keys[..if i == 0 { 40 } else { 5 }];
+                for key in roots().chain(used.iter().copied()) {
+                    assert!(terrain.built(key));
+                    terrain.current(key);
+                }
+                terrain.tidy(start + i * Duration::from_millis(100));
+                kept.push(terrain.meshes.len());
+            }
+            assert_eq!((roots().count(), kept[1], kept[19]), (16, 56, 42), "{kept:?}");
+            assert!(keys[..5].iter().all(|&key| terrain.built(key)));
+            Box::new(terrain)
+        });
+    }
+
+    /// The spheres kept in the nodes and by node (docs/design/m8-kept-bounds.md) are the ones their
+    /// heights give, through a node built again, one out of date and another airport.
+    #[test]
+    fn kept_bounds_follow_the_ground() {
+        use vfs_world::geoid::Geoid;
+        use vfs_world::tiles::{TILE_SIZE, TerrainTile};
+        let Some(mut capture) = vfs_render::Capture::for_test(64, 64) else { return };
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm");
+        let geoid = Geoid::parse_pgm(&std::fs::read(path).unwrap()).unwrap();
+        let mut surface = SurfaceSnapshot::new(Arc::new(geoid));
+        let world = Arc::new(WorldTerrain::new(surface.clone()));
+        let link = TerrainLink::new(Arc::clone(&world));
+        capture.add_pass_with(|gpu, layout| {
+            let (imagery, cover) = (imagery::Imagery::offline(gpu), landcover::LandCover::offline(gpu));
+            let mut terrain = Terrain::with(gpu, layout, link, imagery, cover);
+            let flat = |key, height: f32| {
+                Arc::new(TerrainTile::from_heights(key, vec![height; TILE_SIZE * TILE_SIZE]).unwrap())
+            };
+            let own = |terrain: &Terrain, key| Terrain::bounds_between(key, terrain.height_range(key));
+            let wide = |key| Terrain::bounds_between(key, ANY_HEIGHT);
+            let chosen = |terrain: &Terrain, key| {
+                let node = caster_node(terrain, key);
+                (node.centre, node.radius)
+            };
+            let next = |terrain: &mut Terrain, surface: &SurfaceSnapshot| {
+                world.publish(surface.clone());
+                terrain.note_changes();
+            };
+            let [here, beside, ..] = children(TileKey { z: 11, x: 393, y: 746 });
+
+            // On the plain, then a tile comes under it: out of date, and with other bounds once built again.
+            terrain.build(gpu, &surface, here);
+            let plain = terrain.bounds(here);
+            assert_eq!((plain, chosen(&terrain, here)), (own(&terrain, here), wide(here)));
+            let outdated = |terrain: &Terrain, key| terrain.outdated(key, &terrain.meshes[&key]);
+            next(&mut terrain, &surface);
+            assert!(!outdated(&terrain, here), "nothing has changed");
+            surface.insert_tile(flat(here, 2_000.0)).unwrap();
+            next(&mut terrain, &surface);
+            assert!(outdated(&terrain, here), "the tile under it went unnoticed");
+            terrain.build(gpu, &surface, here);
+            assert_ne!(terrain.bounds(here), plain);
+            assert_eq!(terrain.bounds(here), own(&terrain, here));
+            assert_eq!(chosen(&terrain, here), own(&terrain, here), "current, so by its own heights");
+
+            // A tile beside it: out of date again, so by any height until it's built again.
+            surface.insert_tile(flat(beside, 2_600.0)).unwrap();
+            next(&mut terrain, &surface);
+            assert_eq!(chosen(&terrain, here), wide(here));
+            terrain.build(gpu, &surface, here);
+            assert_eq!(chosen(&terrain, here), own(&terrain, here));
+
+            // Another airport: every node is out of date.
+            surface.set_airport(&vfs_world::airports::find_airport("KJAC").unwrap()).unwrap();
+            next(&mut terrain, &surface);
+            assert!(terrain.meshes.keys().all(|&key| outdated(&terrain, key)));
+            assert_eq!(chosen(&terrain, here), wide(here));
+
+            // The spheres by node: each its own, asked for once or again, and never more than the most.
+            for key in roots().flat_map(children).chain(children(here)).chain([here, beside, here]) {
+                assert_eq!(terrain.widest(key), wide(key), "{key:?}");
+            }
+            for x in 0..MAX_WIDE as u32 + 10 {
+                terrain.widest(TileKey { z: 15, x, y: 11_000 });
+                assert!(terrain.wide.borrow().len() <= MAX_WIDE);
+            }
+            assert_eq!(terrain.widest(here), wide(here));
+            Box::new(terrain)
+        });
+    }
+
+    /// docs/design/m8-ground-pieces.md: each way the ground changes, its nodes are compared with it once,
+    /// when they're asked for, however long that is after.
+    #[test]
+    fn a_node_is_compared_with_the_ground_when_its_asked_for() {
+        use vfs_world::geoid::Geoid;
+        use vfs_world::tiles::{TILE_SIZE, TerrainTile};
+        use vfs_world::water_floors::FloorTriangle;
+        let Some(mut capture) = vfs_render::Capture::for_test(64, 64) else { return };
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm");
+        let geoid = Geoid::parse_pgm(&std::fs::read(path).unwrap()).unwrap();
+        let mut surface = SurfaceSnapshot::new(Arc::new(geoid));
+        let [here, beside, ..] = children(TileKey { z: 13, x: 1573, y: 2985 });
+        let tile = |key, height: f32| {
+            Arc::new(TerrainTile::from_heights(key, vec![height; TILE_SIZE * TILE_SIZE]).unwrap())
+        };
+        for key in [here, beside] {
+            surface.insert_tile(tile(key, 2_000.0)).unwrap();
+        }
+        let world = Arc::new(WorldTerrain::new(surface.clone()));
+        let link = TerrainLink::new(Arc::clone(&world));
+        capture.add_pass_with(|gpu, layout| {
+            let (imagery, cover) = (imagery::Imagery::offline(gpu), landcover::LandCover::offline(gpu));
+            let mut terrain = Terrain::with(gpu, layout, Arc::clone(&link), imagery, cover);
+            let next = |terrain: &mut Terrain, surface: &SurfaceSnapshot| {
+                world.publish(surface.clone());
+                terrain.note_changes();
+            };
+            next(&mut terrain, &surface);
+            terrain.build(gpu, &surface, here);
+            terrain.build(gpu, &surface, beside);
+            assert!(terrain.current(here) && terrain.current(beside));
+
+            // The one it lies beside goes. It's told at once, and also when asked only after another change.
+            surface.remove_tile(beside);
+            next(&mut terrain, &surface);
+            assert!(!terrain.current(here), "the tile beside it went unnoticed");
+            assert!(!terrain.current(here), "forgotten once it was told");
+            surface.insert_tile(tile(TileKey { z: 13, x: 100, y: 100 }, 0.0)).unwrap();
+            next(&mut terrain, &surface);
+            assert!(!terrain.current(here) && !terrain.current(beside), "forgotten at the next change");
+
+            // Gone and back while nobody asks: it's still the ground it was built on.
+            surface.insert_tile(tile(beside, 2_000.0)).unwrap();
+            next(&mut terrain, &surface);
+            terrain.build(gpu, &surface, here);
+            assert!(terrain.current(here));
+            surface.remove_tile(beside);
+            next(&mut terrain, &surface);
+            surface.insert_tile(tile(beside, 2_000.0)).unwrap();
+            next(&mut terrain, &surface);
+            assert!(terrain.current(here), "built again for nothing");
+
+            // Water drawn over it.
+            let water = FloorTriangle {
+                xy: [[0.0, 0.0], [4096.0, 0.0], [0.0, 4096.0]],
+                msl: [1_990.0; 3],
+                ocean: false,
+            };
+            link.floors.set(here, vec![water]);
+            next(&mut terrain, &surface);
+            assert!(!terrain.current(here), "the water went unnoticed");
+            terrain.build(gpu, &surface, here);
+            assert!(terrain.current(here));
+
+            // What comes in the middle of a frame is the next one's: the shadows ask about the same ground
+            // as the camera.
+            surface.insert_tile(tile(TileKey { z: 13, x: 102, y: 100 }, 0.0)).unwrap();
+            next(&mut terrain, &surface);
+            let mut later = surface.clone();
+            later.remove_tile(beside);
+            world.publish(later);
+            assert!(terrain.current(here), "one frame, two grounds");
+            terrain.note_changes();
+            assert!(!terrain.current(here));
+            next(&mut terrain, &surface);
+            terrain.build(gpu, &surface, here);
+
+            // Another airport's runways, told only after one more change.
+            surface.set_airport(&vfs_world::airports::find_airport("KJAC").unwrap()).unwrap();
+            next(&mut terrain, &surface);
+            surface.insert_tile(tile(TileKey { z: 13, x: 101, y: 100 }, 0.0)).unwrap();
+            next(&mut terrain, &surface);
+            assert!(!terrain.current(here), "the runways went unnoticed");
+            terrain.build(gpu, &surface, here);
+            assert!(terrain.current(here));
+            Box::new(terrain)
+        });
+    }
+
+    /// The same over 300 frames in which tiles, water and runways come and go, and each frame asks for some
+    /// of the nodes only, as a view that turns does: one that's said to be current is as if it were built
+    /// from the ground there is now, and one that isn't, isn't, or wasn't when it was last asked for.
+    #[test]
+    fn a_node_said_to_be_current_is_as_built_now() {
+        use vfs_world::geoid::Geoid;
+        use vfs_world::tiles::{TILE_SIZE, TerrainTile};
+        use vfs_world::water_floors::FloorTriangle;
+        let Some(mut capture) = vfs_render::Capture::for_test(64, 64) else { return };
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm");
+        let geoid = Geoid::parse_pgm(&std::fs::read(path).unwrap()).unwrap();
+        let mut surface = SurfaceSnapshot::new(Arc::new(geoid));
+        let world = Arc::new(WorldTerrain::new(surface.clone()));
+        let link = TerrainLink::new(Arc::clone(&world));
+        // Jackson Hole's airport and its 16 finest tiles, each at its own height. Those come and go. The
+        // coarser ones under them stay: where one shows beside a finer one, what's under the finer one
+        // reaches the corner between them, and `mesh::outdated` doesn't know of it.
+        let square = |z: u8, x: u32, y: u32, n: u32| {
+            (0..n * n).map(move |i| TileKey { z, x: x + i % n, y: y + i / n }).collect::<Vec<_>>()
+        };
+        let nodes = square(14, 3150, 5980, 4);
+        let tile = |i: usize, key| {
+            let heights = vec![1_900.0 + 10.0 * i as f32; TILE_SIZE * TILE_SIZE];
+            Arc::new(TerrainTile::from_heights(key, heights).unwrap())
+        };
+        for (i, key) in square(13, 1574, 2989, 4).into_iter().enumerate() {
+            surface.insert_tile(tile(20 + i, key)).unwrap();
+        }
+        let airport = vfs_world::airports::find_airport("KJAC").unwrap();
+        capture.add_pass_with(|gpu, layout| {
+            let (imagery, cover) = (imagery::Imagery::offline(gpu), landcover::LandCover::offline(gpu));
+            let mut terrain = Terrain::with(gpu, layout, Arc::clone(&link), imagery, cover);
+            let mut state = 0x2545_F491_4F6C_DD1D_u64;
+            let mut below = |n: usize| {
+                state ^= state << 13;
+                state ^= state >> 7;
+                state ^= state << 17;
+                (state >> 33) as usize % n
+            };
+            let (mut told, mut current, mut again) = (HashSet::new(), 0, 0);
+            let (mut airports, mut built_with) = (0, HashMap::new());
+            for frame in 0..300 {
+                match below(12) {
+                    0..8 => {
+                        let i = below(nodes.len());
+                        if surface.tiles().contains_key(&nodes[i]) {
+                            surface.remove_tile(nodes[i]);
+                        } else {
+                            surface.insert_tile(tile(i, nodes[i])).unwrap();
+                        }
+                    }
+                    8..10 => {
+                        let water = FloorTriangle {
+                            xy: [[0.0, 0.0], [4096.0, 0.0], [0.0, 4096.0]],
+                            msl: [1_800.0 + 5.0 * below(4) as f32; 3],
+                            ocean: false,
+                        };
+                        let water = if below(3) == 0 { vec![] } else { vec![water] };
+                        link.floors.set(nodes[below(nodes.len())], water);
+                    }
+                    10 if frame % 3 == 0 => {
+                        airports += 1;
+                        if surface.patch_hash().is_empty() {
+                            surface.set_airport(&airport).unwrap();
+                        } else {
+                            surface.set_runways(&[]).unwrap();
+                        }
+                    }
+                    _ => {}
+                }
+                world.publish(surface.clone());
+                terrain.note_changes();
+                // A quarter of them in view, and two in three of those that need it built again.
+                let first = below(4);
+                for &key in &nodes[4 * first..4 * first + 4] {
+                    let Some(mesh) = terrain.meshes.get(&key) else { continue };
+                    let now = mesh::build(&surface, &link.floors, key).unwrap();
+                    let same = (now.centre, now.min_height, now.max_height, now.coarse_error)
+                        == (mesh.centre, mesh.min_height, mesh.max_height, mesh.coarse_error)
+                        && now.sources == mesh.sources
+                        && now.floors == mesh.floors;
+                    if terrain.outdated(key, mesh) {
+                        let runways = built_with[&key] != airports;
+                        assert!(
+                            !same || runways || told.contains(&key),
+                            "frame {frame}: {key:?} for nothing"
+                        );
+                        told.insert(key);
+                        again += 1;
+                    } else {
+                        assert!(same, "frame {frame}: {key:?} isn't the ground there is");
+                        assert!(!told.contains(&key), "frame {frame}: {key:?} was out of date");
+                        current += 1;
+                    }
+                }
+                for &key in &nodes[4 * first..4 * first + 4] {
+                    let wanted = terrain.meshes.get(&key).is_none_or(|mesh| terrain.outdated(key, mesh));
+                    if wanted && below(3) > 0 {
+                        terrain.build(gpu, &surface, key);
+                        told.remove(&key);
+                        built_with.insert(key, airports);
+                    }
+                }
+            }
+            assert!(current > 200 && again > 200 && airports > 5, "{current}, {again}, {airports}");
+            Box::new(terrain)
+        });
+    }
+
     /// Gate FS4 of docs/design/m8-ground-full-screen.md: a frame that needs more draws than there's room for
     /// makes room, for those only shadows draw too, and the picture is the one with room from the start.
     #[test]
@@ -1602,7 +2013,7 @@ mod tests {
         use vfs_render::Capture;
         use vfs_world::geoid::Geoid;
         /// Fewer than the view wants.
-        const BUDGET: usize = 6;
+        const ROOM: usize = 6;
         let Some(mut capture) = Capture::for_test(8, 8) else { return };
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm");
         let surface =
@@ -1628,7 +2039,7 @@ mod tests {
         };
         let asked = Arc::new(Mutex::new(Vec::new()));
         capture.add_pass_with(|gpu, layout| {
-            let imagery = imagery::Imagery::made_up(gpu, BUDGET, asked.clone());
+            let imagery = imagery::Imagery::made_up(gpu, ROOM, asked.clone());
             let mut terrain =
                 Terrain::with(gpu, layout, link.clone(), imagery, landcover::LandCover::offline(gpu));
             let (mut quiet, mut waited) = (0, 0);
@@ -1649,7 +2060,7 @@ mod tests {
         });
         let asked = asked.lock().unwrap();
         let different: HashSet<TileKey> = asked.iter().copied().collect();
-        assert!(different.len() > 3 * BUDGET, "{} wanted", different.len());
+        assert!(different.len() > 3 * ROOM, "{} wanted", different.len());
         assert_eq!(asked.len(), different.len(), "some were asked for again");
     }
 
