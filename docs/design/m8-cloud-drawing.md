@@ -375,13 +375,16 @@ shadow map with today's cells (F6).
 
 **F4 in nine skies** (2 January 2027: cover 0.25, 0.45 and 0.75, with one, two and three layers, each at 3.5°, 15° and 60°). 22 of the 27 views are within 1.5 times. The five over it:
 
-| Sky | View | Now, levels of 255 a frame | 99% of the pixels under | Times today's near the horizon |
-| --- | --- | --- | --- | --- |
-| 0.45, three layers | 60° | 0.30 | 4.7 | 1.80 |
-| 0.75, one layer | 3.5° | 0.10 | 2.0 | 2.64 |
-| 0.75, one layer | 60° | 0.25 | 2.7 | 6.27 |
-| 0.75, two layers | 60° | 0.31 | 3.7 | 17.4 |
-| 0.75, three layers | 60° | 0.17 | 1.7 | 18.0 |
+| Sky | View | Finer puffs, levels of 255 a frame (99% of the pixels under) | Today's puffs, the same view | Today's near the horizon, which the gate divides by | Times |
+| --- | --- | --- | --- | --- | --- |
+| 0.45, three layers | 60° | 0.30 (4.7) | 0.11 (1.3) | 0.17 (1.7) | 1.80 |
+| 0.75, one layer | 3.5° | 0.10 (2.0) | 0.04 (0.7) | 0.04 (0.7) | 2.64 |
+| 0.75, one layer | 60° | 0.25 (2.7) | 0.00 (0.0) | 0.04 (0.7) | 6.27 |
+| 0.75, two layers | 60° | 0.31 (3.7) | 0.07 (0.7) | 0.02 (0.3) | 17.4 |
+| 0.75, three layers | 60° | 0.17 (1.7) | 0.05 (0.7) | 0.01 (0.3) | 18.0 |
+| *For comparison: today's puffs 2° to 5° up, "specks OK"* | | | | | |
+| *0.25, one, two and three layers* | *3.5°* | | *0.35, 1.10, 1.19 (4.3, 9.0, 9.0)* | | |
+| *0.45, one, two and three layers* | *3.5°* | | *0.27, 0.35, 0.17 (3.3, 3.7, 1.7)* | | |
 
 - **They're large only as ratios.** Where most of the sky is cloud, today's picture near the horizon has next to no grain, 0.01 to 0.04 levels, and the gate divides by that. In scattered cloud today's has 0.35 to 1.19 levels there, and up to 9.0 in the worst 1%.
   The worst of the five has 0.31.
