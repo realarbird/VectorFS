@@ -204,3 +204,13 @@ At Jackson Hole most of them are in the recording, the pictures and the tiles' a
 - **Left as it is:** if the card is lost for good, a piece that can't get a buffer is built again and again. The window ends by then ("window surface lost"). Nobody has tried it.
 
 The revision's 18 flights are in the air until about 14:30 UTC.
+
+### The full check, and a test that hung (13:35 UTC)
+
+**The full check of `c85bbce4` is clean:** 1,805 passed, 0 failed, 306 ignored, and both cross-checks.
+
+**One of 20 extra runs of the thread's tests failed,** and its log wasn't kept. By the clock that run took about a minute, so a test had waited in vain. The cause was in the tests: some ask the thread only once, right after starting it. It takes the lock for a moment as it starts, and since this revision a frame that finds it taken goes on. The game asks again in the next frame, but those tests didn't. With the lock held for 0.3 ms each time, two of them hang every time.
+
+- **Mended in the tests, not in the code:** they ask again, or first wait until the thread is asleep. With the lock held for 0.3 ms none of 12 runs fails. With 3 ms only the test that counts how fast pieces come falls short, as it should.
+- Two timers started after the thread they were timed against. They start first now.
+- 90 runs pass, three copies side by side. The commit is test code only, on top of `c85bbce4`.
