@@ -242,7 +242,7 @@ OG4 and OG5 pass so far. **OG3 fails as worded again,** by its worst frames. Non
 
 So by the line set in advance, too, revision 1 waits for an explanation. In the air until about 15:15 UTC: the lock timed at 3456 x 2160 and at Jackson Hole.
 
-## Revision 2: a draft, waiting for the timing of the lock (13:55 UTC)
+## Revision 2: a draft, before the timing of the lock (13:55 UTC; the plan is further down)
 
 **If the lock is the cause,** neither the thread nor the frame should go to the allocator for a piece:
 
@@ -271,3 +271,65 @@ So by the line set in advance, too, revision 1 waits for an explanation. In the 
 **The pictures may matter more at that lock than the pieces:** each picture makes a texture and a staging buffer for every level. Claude2 times that too. If so, its cure is one buffer for all levels, and that's Claude2's.
 
 Gates and predictions come with the plan, after Claude2's timing and before any code.
+
+## The lock, timed (Claude2, 15:08 UTC)
+
+**The allocator's lock is the cause.** The frame's waits at it over 20 microseconds, one flight each, with nothing else on the machine:
+
+| | Waits | Together | Frames with over 2 ms of it | The longest |
+| --- | --- | --- | --- | --- |
+| 3456 x 2160, the thread | 1,558 | 548 ms | **93** | 13.2 ms |
+| 3456 x 2160, the frame's own building | 0 | 0 | 0 | |
+| Jackson Hole at 1440 x 900, the thread | 473 | 127 ms | 19 | 7.3 ms |
+
+- **Where:** at 3456 x 2160 the pictures have 468 of the 548 ms. Any part that writes a buffer can meet it.
+- **Why so long:** mostly because a core is missing. The frame sleeps for a moment at the lock and then has to queue for a core.
+- **The allocator gets slower in flight, unlike in my bench.** A call goes through 38 free chunks in the first minute and 971 in the seventh, so its time in a frame at 1440 x 900 grows from 0.05 to 0.55 ms. The frame makes some 58 calls of its own in every frame. The pieces aren't the main customer: the pictures, the kit and the recording are.
+- **It concerns Windows too:** wgpu's DX12 side uses the same allocator. Its Metal side doesn't.
+
+**A correction: "four times as many waits" was mostly the way of counting.** The count took time without a core only in parts where the frame had gone to sleep by itself. Where the system pushed it aside it counted nothing. Counted alike, the frames over 2 ms without a core are 403, 599, 435 with the frame's own building and 417, 585, 467 with the thread at 3456 x 2160, and about the same at Jackson Hole and Kennedy. So:
+
+- **The two lines set in advance (10 and 6) go,** after the result, as they rest on that count. OG19 below takes their place. It can't be argued with, and it doesn't depend on how fast the machine is.
+- **Revision 1 still doesn't land:** 93 frames that wait over 2 ms at a lock, where none did, are real.
+- **The new pair at Jackson Hole:** the middle frame 8.03 to 8.88 ms, so OG3's clause fails as worded there too. Beside it, as a reading after the fact: every part was slower in the thread's flights, also those that never touch the ground. Over those parts the middle frame is 1.571 with the frame's own building and 1.580 on the thread (Kennedy 1.601 and 1.597).
+
+## Revision 2: the plan
+
+**Written on 2 January 2027, 15:25 UTC, before any code of it.** It goes on top of `f5c3b647`.
+
+1. **Pieces live in slabs.** All are of one size, so one buffer holds 32 of them (1.25 MB). A new piece takes a free slot in the fullest slab that has one. A new slab is made only when no slot is free anywhere, and an empty one is let go, all but one. A slot is free again when its piece is dropped, wherever that happens.
+2. **They go up with the frame that draws them.** `GeometryPass` gets `upload(encoder, belt)`. The renderer calls it once the frame's encoder is there and before any pass, and owns the belt (wgpu's `StagingBelt`, chunks of 32 pieces), which hands its buffers back by itself after the submit. Until `upload`, a piece's points wait with the piece. So a frame that's prepared and not drawn loses nothing, and a piece that's replaced before it went up never goes up.
+3. **The thread has nothing of the device.** It only builds, as in `677ee57b`. Closing doesn't wait for anything again.
+4. **From revision 1 stay:** no frame waits at the list, the thread is woken only when there's something to do, and it frees the old ground.
+5. **The most pieces go from 12,000 to 11,968,** so that with the 32 a frame can put in the slabs are 375 at the most, 468.9 MB, inside GN4's 470.
+
+**What a slab could do wrong,** and what stands against it: the frame before may still be drawing from a slot that's written again. wgpu puts a barrier over the whole buffer between the draw and the copy, as both are on one queue (Claude2, from the source). OG22 looks for it all the same.
+
+**Simulated before the gates were set:** with 4,000 pieces in use and 32 replaced in every frame, no slab is made or let go in 2,500 frames. After 11,968 pieces go down to 4,000, 374 slabs come down to 127 within 1,000 frames, where 125 are needed. With any free slot taken, and not the fullest slab's, all 374 would stay.
+
+**Gates.** OG1, 2 and 6 to 13 as they're worded, and OG14, 15 and 16. OG3, 4, 5 and 17 are flown again, three rounds, as they're worded.
+
+| | What | Passes if |
+| --- | --- | --- |
+| **OG18,** new words | A test: closed while the thread builds | it returns at once, and the thread never had anything of the device |
+| **OG19** (Claude2's) | One flight each with the locks timed: Jackson Hole and Kennedy at 1440 x 900, Jackson Hole at 3456 x 2160 | the frame never waits at the allocator's lock |
+| **OG20** | A test: 4,000 pieces, 32 replaced at random in each of 2,000 frames, and then the same with frames under way on the card | no slab is made after the first 125 and one more. The belt has no more buffers than frames under way and one |
+| **OG21** | A test of the slots alone, 200,000 random steps; then 11,968 pieces down to 4,000, and 1,000 frames of 32 replaced | no slot is ever given twice. Never more slabs than the most pieces held at once over 32, rounded up. In the end at most 138 (a tenth over the need) |
+| **OG22** | A test: 200 frames with pieces replaced at random, drawn from and written again in the next frame, and every piece on show read back after each submit | the points are those of `mesh::build`, to the byte |
+| **OG23** | A test: ten frames prepared and not drawn, with pieces put in, replaced and let go, then one that's drawn | every piece there has its own points |
+
+**Told, no gate:** frames over 2 ms in the building's part, each with how much was work. The frames over 2 ms without a core, counted alike for both. The allocator's time a frame, by minute.
+
+**Bugs to plant,** beside revision 1's that still apply: a slot given twice; a slot freed while its piece is on show; any free slot and not the fullest slab's; empty slabs kept for ever; the copies recorded after the first pass; the points written to the slot beside; a replaced piece's points written all the same; the belt not handed back; a prepared frame's points dropped; the draw starts at the slab's first slot.
+
+**What I expect:**
+
+- OG19: none. Nothing but the frame has the device then.
+- OG3's 99%: under 0.1 ms at 1440 x 900, and 0.3 to 0.45 at 3456 x 2160, 0.1 of it the copy. That's closer to its 0.5 than revision 1 was.
+- "At most 2 ms in any" fails again in some flights, by frames without a core. The bench has such waits with a buffer each and with slabs, as soon as other programs are busy. The words stay, and so will the failure.
+- OG3's middle frame at Jackson Hole: inside or outside by the speed of the machine, as until now.
+- OG4, 5 and 17 as in revision 1.
+
+**If OG19 fails,** something else of ours holds the device on another thread, and that's found first. **If OG3's 99% fails at 3456 x 2160,** a frame takes 16 pieces at most and not 32.
+
+**After it, and not in it:** the pictures' levels from one staging buffer (Claude2, its own plan and gates), then the small buffers of every frame through the same belt.
