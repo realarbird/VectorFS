@@ -1,6 +1,6 @@
 # M8: law 3 keeps the wing from the stall with SPD off, and the wings calm
 
-**Status, 2 January 2027: built and flown, and the lead has reviewed the code (`m8-autopilot-law-3-review.md` on the lane). SO2, SO3, SO5, SO6, SO7, SO10 and SO15 pass. SO8 fails as worded and the lead accepts it. SO4 fails in 4 of 80 flights, and the lead accepts that too. SO11 fails as worded in one flight, and the lead accepts it. SO9 fails as worded in 1 of 60 fresh flights, for its gyros' suction at 2,587 ft under the sea, and that's accepted too. SO13 is in SPD's note, and its gate 7(c) fails as worded in 10 of 45. SO1 passes. SO14 passes. Nothing of it has landed, and players stay on law 1.** By the lead's order (28 December, 02:58 and 03:46 UTC): the mend for what law 2 does with the flaps out goes into law 3, which nobody flies yet. It's flight-model code, so the plan and the code go to Antigravity together, with SPD's part of law 3
+**Status, 2 January 2027: built and flown, and the lead has reviewed the code (`m8-autopilot-law-3-review.md` on the lane). SO2, SO3, SO5, SO6, SO7, SO10 and SO15 pass. SO8 fails as worded and the lead accepts it. SO4 fails in 4 of 80 flights, and the lead accepts that too. SO11 fails as worded in one flight, and the lead accepts it. SO9 fails as worded in 1 of 60 fresh flights, for its gyros' suction at 2,587 ft under the sea, and that's accepted too. SO1, SO12 and SO14 pass. SO13 is in SPD's note, and its gate 7(c) fails as worded in 10 of 45. Nothing of it has landed, and players stay on law 1.** By the lead's order (28 December, 02:58 and 03:46 UTC): the mend for what law 2 does with the flaps out goes into law 3, which nobody flies yet. It's flight-model code, so the plan and the code go to Antigravity together, with SPD's part of law 3
 ([m8-autopilot-slow-speed-hold.md](m8-autopilot-slow-speed-hold.md)). Until then the players fly law 1.
 
 ## What's wrong
@@ -328,7 +328,7 @@ It goes at most 15 ft past its altitude, of 100. In the last minute it's within 
 
 - **The full verify passes on `b1484d31`:** 1,800 passed, 0 failed, 327 ignored, 2 January 2027, 06:36 to 08:59 UTC. Since then only the flight on law 2 above and notes have come in.
 - **Both cross-checks are clean on the same commit,** for Windows and for the Mac.
-- **NAV's and APR's gates 4 and 5 pass again in the app on the final code:** twenty localizers, and twenty approaches to 200 ft.
+- **NAV's and APR's gates 4, 5, 7 and 8 pass again in the app on the final code:** 320 flights that join a localizer, 80 approaches to 200 ft, 32 flights over a VOR, and direct to a place 60 NM off. None fails. Gate 14 is with the words beside APR above.
 
 ## The lead's answers
 
