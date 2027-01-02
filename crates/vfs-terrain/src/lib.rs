@@ -1710,8 +1710,23 @@ mod tests {
             surface.insert_tile(flat(beside, 2_600.0)).unwrap();
             next(&mut terrain, &surface);
             assert_eq!(chosen(&terrain, here), wide(here));
+            // A view that looks up from just over a node, so that only ground higher than its own is in it.
+            let over = |(centre, radius): (DVec3, f64)| {
+                let up = centre.normalize();
+                let planes = [up.as_vec3().extend(0.0); 4];
+                Camera {
+                    eye: centre + up * (radius + 100.0),
+                    planes,
+                    pixels_per_radian: 220.0,
+                    horizon: None,
+                }
+            };
+            let bounds = terrain.bounds(here);
+            assert!(in_sight(&terrain, here, bounds, &over(bounds)), "its ground may be higher by now");
             terrain.build(gpu, &surface, here);
             assert_eq!(chosen(&terrain, here), own(&terrain, here));
+            let bounds = terrain.bounds(here);
+            assert!(!in_sight(&terrain, here, bounds, &over(bounds)), "it's known how high it is");
 
             // Another airport: every node is out of date.
             surface.set_airport(&vfs_world::airports::find_airport("KJAC").unwrap()).unwrap();
