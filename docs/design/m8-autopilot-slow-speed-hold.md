@@ -122,6 +122,16 @@ All on law 3, on the players' airplane (Systems), at 2,000 ft and full weight un
 - **It also said that each limit is 5.5° under where today's law lets go. At full flaps that wasn't so:** today's law lets go at 8.7 to 8.9° there, by the same airspeed, so 4° was 4.7 under. What the 4° really rested on was 57 kt at full weight, 6.5 kt over that airspeed.
 - **So the floor is put where it belongs, on the airspeed.** With it the four limits do nothing more on paper: with 10° at every stop nothing lets go in any case tried, at 1,157, 1,027 and 926 kg.
 
+## The engine stopped with SPD on: told, and no gate
+
+**Written on 2 January 2027, before it's flown.** The lead asked for it, as a player can stop the engine with the mixture, the fuel or the ignition. The flights are gate 7(c)'s own 45, with the mixture pulled to idle cut-off at the moment the slower speed is asked for, on law 2 and on law 3, once each. They come after the two fresh sets. No set that's flown covers it: with the throttle held to nothing, the engine still idles.
+
+**What I expect:**
+- **Law 2 lets go in all 45,** within 10 to 40 s, at 50 to 57 kt.
+- **Law 3 lets go in all 45 too, in two ways.** In 15 to 30 of them it's as with the weak engine, at 49 to 56 kt after 10 to 25 s, since the guard waits for the throttle to reach its stop. The others settle at 60 kt and go on down, until the propeller turns too slowly for the pump that drives the gyros. That's after 20 to 200 s, at 55 to 62 kt.
+- **LOW SPD** lights in about half of law 3's flights, 13 to 25 s after the engine stops, and in none of law 2's.
+- **Law 3 is worse in none.** Worse is: it lets go more than 1 s sooner than law 2 in the same flight, or at an airspeed more than 1 kt lower.
+
 ## Sixty fresh flights for the new guard
 
 **Chosen on 28 December 2026 and pushed before any of them is flown.** The guard for no power left was changed after gate 5 had failed on it, and its numbers were found on gate 5's own flights. So the lead asked for at least
