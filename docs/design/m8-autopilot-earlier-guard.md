@@ -1,6 +1,6 @@
 # M8: SPD's guard begins before the throttle is at its stop
 
-**Status, 2 January 2027: a plan, with its gates and predictions fixed. The lead has approved it for code, with EG14 and the one change allowed below added first. No code yet, and nothing of it has been flown.** The lead asked for it, in case Antigravity wants it before law 3's code lands. It builds on law 3 as it is at `791a2021` and changes none of its three commits. It's flight-model code, so the plan and the code go to Antigravity.
+**Status, 2 January 2027: being built. The gates and predictions were fixed before any code, and the lead approved them, with EG14 and the one change allowed below added first. EG9's first part failed as first written on the first build, and the lead has ruled on it: see "EG9 as first written". No full set has been flown yet.** The lead asked for it, in case Antigravity wants it before law 3's code lands. It builds on law 3 as it is at `791a2021` and changes none of its three commits. It's flight-model code, so the plan and the code go to Antigravity.
 
 ## What's wrong
 
@@ -20,7 +20,7 @@ With SPD on, law 3 lowers the nose only when two things are so: the wing is past
 - **With a whole engine the same throttle brings the airspeed back,** so the guard mostly has nothing to do. That's why I add power and don't lower the nose sooner: see "The other way".
 - **SPD's own sums aren't touched.** What's added is on top of them and not part of them.
 - **Nothing else changes:** not the limit, the ceiling's own numbers, the heading's calmer gain, the speed SPD aims for, or anything with SPD off.
-- **A flight whose wing never goes past the limit is the same to the bit as on law 3 today.** So everything at 65 kt and faster in level flight stays law 2's, as the lead's condition asks.
+- **A flight whose wing never goes past the limit is the same to the bit as on law 3 today.** So level flight at 65 kt and faster stays law 2's once the flaps have settled, as the lead's condition asks. *First written without "once the flaps have settled", which was wrong: letting out full flaps at 65 kt isn't law 2 to the bit any more.*
 - **LOW SPD's rule stays as it is.** It lights sooner because the throttle is at its stop sooner.
 - **Two more numbers in the autopilot's memory:** the smoothed angle and the added throttle. They're forgotten at switch-off and with SPD off, and copied with the rest for a tick that's put back.
 
@@ -44,7 +44,8 @@ With SPD on, law 3 lowers the nose only when two things are so: the wing is past
 | **EG6.** The whole engine, slowing: SPD's gate 3, 80 flights, and 60 more from 75 and 65 to 60 kt with the flaps out | Nothing lets go. In each flight it's at most 5 ft lower than as built and at most 0.5 kt slower. With the flaps out to 60 kt, LOW SPD lights in at most 3 of the 60, and goes out again | 79 ft low, 54.2 kt | 58 ft low, 55.6 kt; never lower in any, 0.2 kt slower at most; never lit |
 | **EG7.** The whole engine, slow for ten minutes: the flights of SPD's gate 7(b), 24 | At most 30 ft low. LOW SPD changes at most once in the last nine minutes. After the first 10 s the guard has work for at most 5 s. The throttle moves at most 8 a minute, by its changes from second to second | 18 ft; 1.7 a minute | 20 ft; never at work; 4.6 a minute |
 | **EG8.** The engine weakens for a minute, then is whole again, 40 flights | Nothing lets go, at most 78 kt, and two minutes later it's within 50 ft of its altitude | 69.1 kt, 21 ft | 73.3 kt, 22 ft |
-| **EG9.** The same to the bit | SPD's gate 2a as flown now: law 2's for the whole flight. Its gate 2b's 96: as built until the first tick with the wing past its limit. Ten flights of SO2 with SPD off: as built for the whole flight | | |
+| **EG9.** The same to the bit | SPD's gate 2a as flown now: law 2's ~~for the whole flight~~ **from where the flight has settled** (the lead's ruling, 2 January). Its gate 2b's 96: as built until the first tick with the wing past its limit. Ten flights of SO2 with SPD off: as built for the whole flight | | |
+| **EG9b.** The minute in which gate 2a's flights and approaches settle with the flaps out (the lead's, 2 January) | Beside as built: the slowest airspeed is no slower, the height is never more than 5 ft different, and nothing lets go | | not on paper: it has no flaps moving |
 | **EG10.** Law 3's gates with SPD on | SPD's gates 1, 3, 4, 5, 7(a), 7(b), 7(d) and M7GroundWind's line, as worded. NAV's and APR's gates in the app, and its gate 14 | | gate 4's swings are 1.57, 0.13 and 0.02 kt at 58, where as built they're 0.72, 0.05 and 0.01 |
 | **EG11.** Recordings | A flight with the added throttle at work replays to the bit, also from the middle. Laws 1 and 2 are as they were | | |
 | **EG12.** Cost | At most 0.05 µs a tick more than as built | | |
@@ -56,6 +57,8 @@ With SPD on, law 3 lowers the nose only when two things are so: the wing is past
 - **Seven of the first 48 aren't judged:** 3, 6, 14, 17, 18, 22 and 48. On paper their throttle is at its stop already when the engine weakens, so no guard can begin sooner. Two of them let go on paper: climbs at full power that lose over 80% of it. They're told beside law 3 as built. *If another flight has its throttle there as flown, it's still judged.*
 - **The other 41 pass if at most 2 let go, and none that stays on as built.** I'd like to ask for none, but paper doesn't carry it. Its slowest is 50.9 kt in flight 47, 51.4 in 42, 51.5 in 29 and 51.6 in 11. The autopilot lets go at 50.5, and flights differ from paper by up to 1.6 kt downward. **So I expect 0 to 3 to let go.**
 - **The last 12 are rougher than any gate asks.** They're told beside law 3 as built and not judged.
+
+**EG9 as first written failed, on the first build.** Two of gate 2a's 23 flights and its 8 approaches at 65 kt part from law 2, 6.7 s into the minute in which full flaps settle. The airspeed dips to 58.7 kt as the flaps go out, so the wing is 0.6° past its limit for a moment, and throttle is added. As built, law 3 does nothing there, as the throttle isn't at its stop. It's small: the throttle goes to 1.00 in place of 0.96 at 1,157 kg, and to 0.92 in place of 0.88 at 1,027, the slowest airspeed is 0.1 kt faster, and the height is the same to 1 ft. I asked the lead before I changed the gate or the law. They ruled that EG9 reads from where the flight has settled, with EG9b as a bound on the minute before. For that the added throttle is off in the tests while the flaps settle. The other way was a band past the limit in which nothing is added. It would cost every flight some of the time that the guard gains, so neither of us wanted it.
 
 **EG14 is the lead's,** added before any code. The other gates are all level, turning or climbing. In a descent the throttle starts near idle, where added throttle has the most to push. On paper it's between idle and half there, so it's far from its stop. In turbulence of 0.5 the rates are 2 ft/min apart at most.
 
