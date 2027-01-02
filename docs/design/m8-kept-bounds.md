@@ -119,4 +119,14 @@ Whole warm flights to Jackson Hole at 1440 x 900, two without the kept bounds an
 | Over the city | 8.70 to 0.87 | 7.83 | **pass** | 16.42 to 7.21 |
 
 - **I expected 1.5 ms standing,** and it's 0.8.
-- **"No other part over 0.2 ms more" fails as worded, by 0.04 ms,** in one part and one phase. Taking off, finishing the recorded commands takes 0.24 ms more in the middle. It's the same part as above, and in all the other phases it's under the 0.2.
+- **"No other part over 0.2 ms more" fails as worded, by 0.04 ms,** in one part and one phase. Taking off, finishing the recorded commands takes 0.24 ms more in the middle. It's the same part as above, and in all the other phases it's under the 0.2. **The lead: accepted** (07:37 UTC). The whole frame is 5 to 9 ms shorter in the same seconds.
+
+### KB2 and the planted bugs, 2 January 2027 (07:36 to 08:01 UTC)
+
+**KB2: pass.** The terrain crate's 63 tests pass in a debug build, 416 s, where each kept bound that's used is worked out again and compared. They pass in release too, 408 s. Two tests are left out as always, since they're run by hand.
+
+**No test that measures time runs in debug in this crate.** There's one that does, PG6's in `mesh.rs`. It's run by hand, in release.
+
+**Planted bugs, each in release and in debug** (`plant-bounds.py`, `planted.txt`): the plan's five, one of them in both places where it can be made, and one of my own, that the map is never emptied. **Six of the seven were caught, and one got through:**
+- **The plan's second bug** is that a piece out of date uses its own kept bounds. It was caught where the shadows' pieces are chosen, and not where it's asked what's in view.
+- **The test was too narrow, and now it isn't** (`f7fb6e4b`, a commit of its own, test code only). It looks from just over a piece that's out of date, so that only higher ground is in view. The piece has to count as in view until it's built again. Planted again, the bug is caught in release and debug.

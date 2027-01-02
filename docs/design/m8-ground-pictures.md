@@ -377,3 +377,14 @@ The lead: nothing tested the line that asks the device whether it can read compr
 - **GP1 still fails as worded at 2880 x 1800,** where 2% is allowed. From 3456 x 2234 up it stays at 16%, which the lead accepted, for main too. Which picture goes first when the view will come back is open, and not for now.
 - **GP4 fails as worded at the ceiling, by 0.5 MB.** This card takes 87,552 bytes for a picture of 87,408, and the plain ground colour is one more. So 8,000 pictures are 700.5 MB, where 700 are allowed. That's so at every size that reaches the ceiling, and with four times 2880 x 1800 is one of them. **The lead: accepted, and 8,000 stays.** The gate is there to bound the memory, and it does. 7,990 would only fit the number to this card.
 - **The planted bug** is now three times in place of four.
+
+### GP1's last two flights, 2 January 2027 (07:34 to 07:51 UTC)
+
+With four times what's in use, the second commit alone:
+
+| Window | Pictures asked for | Different ones | Over |
+| --- | --- | --- | --- |
+| 5120 x 2880, Jackson Hole | 41,484 | 32,221 | **28.7%: fails** |
+| 1440 x 900, Kennedy | 6,795 | 6,780 | **0.2%: pass** |
+
+So GP1 passes at 1440 x 900 at both airports and fails at every larger size. The room is at its ceiling from 2880 x 1800 up, and a flight at 5120 x 2880 brings four times as many different pictures as there's room for.

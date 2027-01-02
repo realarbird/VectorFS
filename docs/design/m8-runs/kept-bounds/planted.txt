@@ -1,0 +1,9 @@
+1. a piece built again keeps its old bounds: [--release] 1 failed; assertion `left != right` failed; [--profile=dev] 1 failed; assertion `left == right` failed: TileKey { z: 12, x: 786, y: 1492 }; 
+2. a caster that's out of date uses its own bounds: [--release] 1 failed; assertion `left == right` failed; [--profile=dev] 1 failed; assertion `left == right` failed; 
+3. so does a piece in view: [--release] 0 failed;  [--profile=dev] 0 failed;  
+4. the airport changes and no piece is marked: [--release] 2 failed; assertion failed: terrain.meshes.keys().all(|&key| outdated(&terrain, key));the runways went unnoticed; [--profile=dev] 3 failed; assertion `left == right` failed: TileKey { z: 2, x: 2, y: 0 }: another airport's runways;assertion `left == right` failed: TileKey { z: 14, x: 3146, y: 5970 }: another airport's r;assertion `left == right` failed: TileKey { z: 14, x: 3150, y: 5981 }: another airport's r; 
+5. a tile comes under the plain and the piece isn't marked: [--release] 3 failed; the tile under it went unnoticed;the tile beside it went unnoticed;frame 2: TileKey { z: 14, x: 3152, y: 5982 } isn't the ground there is; [--profile=dev] 3 failed; TileKey { z: 12, x: 786, y: 1492 }: other elevation;TileKey { z: 14, x: 3152, y: 5982 }: other elevation;TileKey { z: 14, x: 3146, y: 5970 }: other elevation; 
+6. the map gives a neighbour's bounds: [--release] 1 failed; assertion `left == right` failed: TileKey { z: 3, x: 1, y: 0 }; [--profile=dev] 1 failed; assertion `left == right` failed: TileKey { z: 3, x: 1, y: 0 }; 
+7. the map is never emptied: [--release] 1 failed; assertion failed: terrain.wide.borrow().len() <= MAX_WIDE; [--profile=dev] 1 failed; assertion failed: terrain.wide.borrow().len() <= MAX_WIDE; 
+planting done
+3 again, with the test added afterwards: [--release] 1 failed; its ground may be higher by now; [--profile=dev] the same
