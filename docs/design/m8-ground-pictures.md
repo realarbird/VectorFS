@@ -322,10 +322,44 @@ Before is the same build without the compression. Nineteen pictures: the gate's 
 | Snow | 50.5% | 1.19 | 11 | none |
 | The airport's three | 1.6 to 9.7% | 1.21 to 1.26 | 54 | 3 to 15, 0.035% at most |
 | The ground's other four | 34.1 to 47.7% | 1.27 to 1.74 | 16 | 0 to 35, 0.007% at most |
-| The valley at low sun | 41.3% | 2.19 | 35 | **1,011, 0.189%** |
+| The valley at low sun, taken again | 36.1% | 1.16 | 10 | none |
+| The same, as first taken | 41.3% | 2.19 | 35 | **1,011, 0.189%** |
 
 The seven by night are the same, but for a few dots off by 1.
 
-**The valley at low sun isn't judged yet.** Its log says it was taken before everything had come: 307 heights and 86 pieces still waiting when its 60 s were up, because another flight ran beside it. The difference shows it: a large area with straight sides shows a coarser picture. I take it again on a quiet machine, together with the other four of its set.
+**GP6: pass,** 0.035% at the worst of the eleven.
+
+**The valley at low sun was first taken too early,** and read 0.189%. Its log says 307 heights and 86 pieces were still waiting when its 60 s were up, because another flight ran beside it. A large area with straight sides showed a coarser picture. I took that set of five again on a quiet machine (06:03 UTC). No piece was waiting then, though 22 heights were, and the area is gone. The other four came out as before, to the dot.
 
 **The seams.** On 49 real pictures, the dots along a picture's edge are off by 0.839 in the middle and those inside by 0.803. So **not passed as worded,** by 0.04 of 255. It isn't the picture's edge: every block of 4 x 4 dots is off by more at its sides. Inside, the first and last columns of the blocks are off by 0.855, which is more than along the edges (`edges.rs`). Made 16 times stronger, the difference on water and snow shows no line where two pictures meet.
+
+**The lead, 05:40 UTC:** has looked at the four views and can't tell any pair apart. The ten pictures are passed, and the seams are **recorded as failed as worded, and accepted:** against the blocks' own sides inside a picture (0.855), its edge (0.839) is no worse.
+
+### GP8 and GP7 with their last pairs, 2 January 2027 (05:35 to 05:57 UTC)
+
+**GP8, warm: pass.** All twelve pairs together, as ruled (`gp8all.py`):
+
+| Pairs | Later by, s | Mean |
+| --- | --- | --- |
+| The first four | 0.20, 1.57, 0.35, -0.05 | 0.52 ± 0.36 |
+| The eight new ones | 0.17, 0.70, 0.31, 0.17, 0.35, -0.18, -0.42, 0.91 | 0.25 ± 0.15 |
+| **All twelve** | | **0.34 ± 0.15**, where 0.5 is allowed |
+
+**GP7 at 1440 x 900: fails as worded, by 0.2% of a frame.** All eight pairs together (`gp7all.py`):
+
+| Longer by | The whole frame, ms | In percent | The ground's part, ms | All the rest, ms |
+| --- | --- | --- | --- | --- |
+| Standing | -0.06 ± 0.47 | -0.4% | 0.29 ± 0.20 | -0.20 ± 0.24 |
+| Taking off | 0.23 ± 0.53 | **1.2%**, where 1% is allowed | 0.23 ± 0.25 | -0.01 ± 0.34 |
+
+- **Both are inside the 0.3 ms.** The percentage is over while taking off. No further pairs are flown.
+- **The pairs of the ground's part:** 0.12, 0.90, 0.12, 0.11, 1.11, -0.53, 0.77, -0.26 standing, and 0.13, 1.18, 0.31, 0.11, 0.84, -0.73, 0.77, -0.78 taking off.
+- **The machine was less steady in the last four.** The same old build took 17.4 ms a frame standing, where it had taken 14.4 in December. The agreement on 0.12 ms that I saw in three of the first four pairs isn't in the new ones.
+
+### Not measured: on Windows with DX12 a picture may take more
+
+The lead's finding from the source and the documentation (2 January). Under DX12 wgpu asks for a texture's room with the default placement, which comes in steps of 64 KB. A compressed picture of 87 KB would then take 128. So 5,600 pictures would be 700 MB there, and 8,000 would be 1.0 GB. Nobody has measured it. Where Windows has a Vulkan driver the game should run on Vulkan, and there it doesn't apply. **For the first run on a real Windows machine:** read GP4's number there.
+
+### One more test, 2 January 2027
+
+The lead: nothing tested the line that asks the device whether it can read compressed pictures. Now GP10's test does. **Planted:** if the answer is always no, it fails. If it's always yes, it passes here, since this machine's software card can read them. Only a card that can't would show that one.

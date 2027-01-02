@@ -135,6 +135,7 @@ and the Linux script are the evidence.
 ## Not in this change
 
 - **A Windows run.** That waits on Actions billing or a lent Windows machine (plan part 7).
+  When there is one, also read what the ground's pictures take under DX12 (`m8-ground-pictures.md`, GP4).
 - **Pressing anything on the First Run screen**, or flying. The smoke reaches the screen and
   leaves. A deeper scripted launch can follow once UI step 2 and part 3 step 2 have landed.
 - **Comparing the screen's pixels.** The UI captures (`ui.rs`'s capture test) already check
