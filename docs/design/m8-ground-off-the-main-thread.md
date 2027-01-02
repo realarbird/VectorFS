@@ -248,6 +248,12 @@ OG4 and OG5 pass so far. **OG3 fails as worded again,** by its worst frames. Non
 - A free slot is always used before a new slab is made, so the memory stays bounded. That needs a test.
 - To measure: the copy from points that another thread has just written, into mapped memory.
 
+**Measured at 14:31 UTC** (`slab-cost-2.py`, 32 pieces a frame):
+
+- **The copy takes 3 microseconds a piece,** 0.10 ms in all and 0.12 to 0.16 in 99%. Four busy programs beside it don't change that.
+- **On a busy machine the waiting is in the submit:** 2.1 to 4.2 ms in 99% of the frames, where everything before it stays under 0.2. So the terrain hands in nothing of its own. Its copies go into the frame's own encoder, and the trait gets a hook for that (`upload`, called once the encoder is there and before any pass). `finish_and_recall_on_submit` takes care of the kept buffers. A frame that's prepared and not handed in can't lose anything then, as both are in the same commands.
+- **The points' memory needn't go back to the thread.** Freeing it in the frame takes 0.012 ms, sending it back 0.010.
+
 **The pictures may matter more at that lock than the pieces:** each picture makes a texture and a staging buffer for every level. Claude2 times that too. If so, its cure is one buffer for all levels, and that's Claude2's.
 
 Gates and predictions come with the plan, after Claude2's timing and before any code.
