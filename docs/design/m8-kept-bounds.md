@@ -105,3 +105,4 @@ The two choosings go from 7.9 ms to about 1.5 at Jackson Hole, standing. A looku
 - **Two frames of 7,762 are over,** by 1.1 and 0.7 ms. The middle is over 0.7 in the first two rounds as well.
 - **The same code without the kept bounds** had 0.61 to 0.64 in the middle and 1.53 at the worst, in the same four rounds.
 - **A frame that lets pieces go is still shorter than before,** since the choosing takes some 20 ms less at this size.
+- **The lead: accepted as failed as worded** (07:18 UTC). Looking only every few frames can follow as a measurement of its own, after Jackson Hole's buildings.
