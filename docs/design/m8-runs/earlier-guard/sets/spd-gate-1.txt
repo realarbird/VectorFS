@@ -1,0 +1,14 @@
+
+running 1 test
+test guided::slow_speed::gate_1_it_holds_60_kt_in_light_turbulence_for_ten_minutes ... Trainer, 1157 kg, flaps 0.00, 58 to 58 kt, seed 172: stays on; slowest 56.3 kt, most 12.3°, 16 ft low and 7 at the end, aims for 64.0 kt at most; last minute 62.2 kt, 6 ft/min
+Trainer, 1157 kg, flaps 0.00, 58 to 58 kt, seed 114650: stays on; slowest 57.0 kt, most 12.0°, 16 ft low and 16 at the end, aims for 64.0 kt at most; last minute 62.1 kt, -3 ft/min
+Trainer, 1157 kg, flaps 0.00, 58 to 58 kt, seed 3123124719: stays on; slowest 58.4 kt, most 12.4°, 16 ft low and 5 at the end, aims for 64.0 kt at most; last minute 62.2 kt, 1 ft/min
+Trainer, 1157 kg, flaps 0.00, 58 to 58 kt, seed 3190065193: stays on; slowest 58.2 kt, most 13.0°, 16 ft low and 5 at the end, aims for 65.8 kt at most; last minute 62.2 kt, -0 ft/min
+Trainer, 1157 kg, flaps 0.00, 60 to 60 kt, seed 172: stays on; slowest 58.3 kt, most 11.8°, 16 ft low and 7 at the end, aims for 64.0 kt at most; last minute 62.2 kt, 6 ft/min
+Trainer, 1157 kg, flaps 0.00, 60 to 60 kt, seed 114650: stays on; slowest 59.0 kt, most 11.6°, 16 ft low and 16 at the end, aims for 64.0 kt at most; last minute 62.1 kt, -3 ft/min
+Trainer, 1157 kg, flaps 0.00, 60 to 60 kt, seed 3123124719: stays on; slowest 59.4 kt, most 11.6°, 16 ft low and 5 at the end, aims for 64.0 kt at most; last minute 62.2 kt, 1 ft/min
+Trainer, 1157 kg, flaps 0.00, 60 to 60 kt, seed 3190065193: stays on; slowest 59.4 kt, most 11.9°, 16 ft low and 5 at the end, aims for 65.8 kt at most; last minute 62.2 kt, -0 ft/min
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 794 filtered out; finished in 194.82s
+

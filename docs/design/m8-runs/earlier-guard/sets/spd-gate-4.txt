@@ -1,0 +1,10 @@
+
+running 1 test
+test guided::slow_speed::gate_4_at_every_speed_its_swings_die_out ... Trainer, 1157 kg, flaps 0.00, 58 to 58 kt, seed 172: [0.99, 0.13, 0.03, 0.00, 0.01, 0.00] kt
+Trainer, 1157 kg, flaps 0.00, 60 to 60 kt, seed 172: [0.99, 0.11, 0.02, 0.00, 0.01, 0.00] kt
+Trainer, 1157 kg, flaps 0.00, 62 to 62 kt, seed 172: [0.72, 0.12, 0.03, 0.00, 0.01, 0.00] kt
+Trainer, 1157 kg, flaps 1.00, 65 to 58 kt, seed 172: [1.55, 0.13, 0.04, 0.01, 0.00, 0.00] kt
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 794 filtered out; finished in 75.48s
+

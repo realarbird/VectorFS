@@ -1,0 +1,103 @@
+
+running 1 test
+test guided::slow_speed::earlier_guard::eg9_in_all_its_flights_it_flies_as_built_until_the_wing_is_past_its_limit has been running for over 60 seconds
+Trainer, 1157 kg, flaps 0.00, 60 to 60 kt, seed 172: parts at 0.00 s, 0.979° past its limit
+Trainer, 1157 kg, flaps 0.00, 60 to 60 kt, seed 114650: parts at 0.00 s, 0.812° past its limit
+Trainer, 1157 kg, flaps 0.00, 60 to 60 kt, seed 3123124719: parts at 0.00 s, 0.924° past its limit
+Trainer, 1157 kg, flaps 0.00, 60 to 60 kt, seed 3190065193: parts at 0.00 s, 1.959° past its limit
+Trainer, 1157 kg, flaps 0.00, 62 to 62 kt, seed 172: parts at 0.00 s, 0.062° past its limit
+Trainer, 1157 kg, flaps 0.00, 62 to 62 kt, seed 114650: parts at 0.04 s, 0.005° past its limit
+Trainer, 1157 kg, flaps 0.00, 62 to 62 kt, seed 3123124719: parts at 0.00 s, 0.009° past its limit
+Trainer, 1157 kg, flaps 0.00, 62 to 62 kt, seed 3190065193: parts at 0.00 s, 1.011° past its limit
+Trainer, 1157 kg, flaps 0.00, 65 to 65 kt, seed 172: parts at 27.92 s, 0.002° past its limit
+Trainer, 1157 kg, flaps 0.00, 65 to 65 kt, seed 114650: parts at 26.04 s, 0.003° past its limit
+Trainer, 1157 kg, flaps 0.00, 65 to 65 kt, seed 3123124719: parts at 11.84 s, 0.000° past its limit
+Trainer, 1157 kg, flaps 0.00, 65 to 65 kt, seed 3190065193: parts at 3.10 s, 0.004° past its limit
+Trainer, 1157 kg, flaps 0.33, 65 to 60 kt, seed 172: parts at 9.21 s, 0.002° past its limit
+Trainer, 1157 kg, flaps 0.33, 65 to 60 kt, seed 114650: parts at 7.55 s, 0.004° past its limit
+Trainer, 1157 kg, flaps 0.33, 65 to 60 kt, seed 3123124719: parts at 10.96 s, 0.005° past its limit
+Trainer, 1157 kg, flaps 0.33, 65 to 60 kt, seed 3190065193: parts at 11.29 s, 0.007° past its limit
+Trainer, 1157 kg, flaps 0.33, 65 to 62 kt, seed 172: parts at 10.97 s, 0.000° past its limit
+Trainer, 1157 kg, flaps 0.33, 65 to 62 kt, seed 114650: parts at 16.16 s, 0.002° past its limit
+Trainer, 1157 kg, flaps 0.33, 65 to 62 kt, seed 3123124719: parts at 12.36 s, 0.001° past its limit
+Trainer, 1157 kg, flaps 0.33, 65 to 62 kt, seed 3190065193: parts at 12.48 s, 0.004° past its limit
+Trainer, 1157 kg, flaps 0.33, 65 to 65 kt, seed 172: never parts, past its limit: false
+Trainer, 1157 kg, flaps 0.33, 65 to 65 kt, seed 114650: never parts, past its limit: false
+Trainer, 1157 kg, flaps 0.33, 65 to 65 kt, seed 3123124719: never parts, past its limit: false
+Trainer, 1157 kg, flaps 0.33, 65 to 65 kt, seed 3190065193: never parts, past its limit: false
+Trainer, 1157 kg, flaps 0.67, 65 to 60 kt, seed 172: parts at 8.92 s, 0.006° past its limit
+Trainer, 1157 kg, flaps 0.67, 65 to 60 kt, seed 114650: parts at 7.16 s, 0.006° past its limit
+Trainer, 1157 kg, flaps 0.67, 65 to 60 kt, seed 3123124719: parts at 4.78 s, 0.000° past its limit
+Trainer, 1157 kg, flaps 0.67, 65 to 60 kt, seed 3190065193: parts at 4.47 s, 0.003° past its limit
+Trainer, 1157 kg, flaps 0.67, 65 to 62 kt, seed 172: parts at 10.37 s, 0.002° past its limit
+Trainer, 1157 kg, flaps 0.67, 65 to 62 kt, seed 114650: parts at 16.13 s, 0.004° past its limit
+Trainer, 1157 kg, flaps 0.67, 65 to 62 kt, seed 3123124719: parts at 12.17 s, 0.002° past its limit
+Trainer, 1157 kg, flaps 0.67, 65 to 62 kt, seed 3190065193: parts at 12.33 s, 0.005° past its limit
+Trainer, 1157 kg, flaps 0.67, 65 to 65 kt, seed 172: never parts, past its limit: false
+Trainer, 1157 kg, flaps 0.67, 65 to 65 kt, seed 114650: never parts, past its limit: false
+Trainer, 1157 kg, flaps 0.67, 65 to 65 kt, seed 3123124719: never parts, past its limit: false
+Trainer, 1157 kg, flaps 0.67, 65 to 65 kt, seed 3190065193: never parts, past its limit: false
+Trainer, 1157 kg, flaps 1.00, 65 to 60 kt, seed 172: parts at -53.34 s, 0.002° past its limit
+Trainer, 1157 kg, flaps 1.00, 65 to 60 kt, seed 114650: parts at -53.34 s, 0.002° past its limit
+Trainer, 1157 kg, flaps 1.00, 65 to 60 kt, seed 3123124719: parts at -53.34 s, 0.002° past its limit
+Trainer, 1157 kg, flaps 1.00, 65 to 60 kt, seed 3190065193: parts at -53.34 s, 0.002° past its limit
+Trainer, 1157 kg, flaps 1.00, 65 to 62 kt, seed 172: parts at -53.34 s, 0.002° past its limit
+Trainer, 1157 kg, flaps 1.00, 65 to 62 kt, seed 114650: parts at -53.34 s, 0.002° past its limit
+Trainer, 1157 kg, flaps 1.00, 65 to 62 kt, seed 3123124719: parts at -53.34 s, 0.002° past its limit
+Trainer, 1157 kg, flaps 1.00, 65 to 62 kt, seed 3190065193: parts at -53.34 s, 0.002° past its limit
+Trainer, 1157 kg, flaps 1.00, 65 to 65 kt, seed 172: parts at -53.34 s, 0.002° past its limit
+Trainer, 1157 kg, flaps 1.00, 65 to 65 kt, seed 114650: parts at -53.34 s, 0.002° past its limit
+Trainer, 1157 kg, flaps 1.00, 65 to 65 kt, seed 3123124719: parts at -53.34 s, 0.002° past its limit
+Trainer, 1157 kg, flaps 1.00, 65 to 65 kt, seed 3190065193: parts at -53.34 s, 0.002° past its limit
+Trainer, 1027 kg, flaps 0.00, 60 to 60 kt, seed 172: parts at 0.01 s, 0.018° past its limit
+Trainer, 1027 kg, flaps 0.00, 60 to 60 kt, seed 114650: parts at 0.01 s, 0.011° past its limit
+Trainer, 1027 kg, flaps 0.00, 60 to 60 kt, seed 3123124719: parts at 1.27 s, 0.003° past its limit
+Trainer, 1027 kg, flaps 0.00, 60 to 60 kt, seed 3190065193: parts at 0.00 s, 0.330° past its limit
+Trainer, 1027 kg, flaps 0.00, 62 to 62 kt, seed 172: parts at 8.71 s, 0.000° past its limit
+Trainer, 1027 kg, flaps 0.00, 62 to 62 kt, seed 114650: parts at 6.91 s, 0.000° past its limit
+Trainer, 1027 kg, flaps 0.00, 62 to 62 kt, seed 3123124719: parts at 28.49 s, 0.001° past its limit
+Trainer, 1027 kg, flaps 0.00, 62 to 62 kt, seed 3190065193: parts at 2.95 s, 0.001° past its limit
+Trainer, 1027 kg, flaps 0.00, 65 to 65 kt, seed 172: never parts, past its limit: false
+Trainer, 1027 kg, flaps 0.00, 65 to 65 kt, seed 114650: never parts, past its limit: false
+Trainer, 1027 kg, flaps 0.00, 65 to 65 kt, seed 3123124719: never parts, past its limit: false
+Trainer, 1027 kg, flaps 0.00, 65 to 65 kt, seed 3190065193: never parts, past its limit: false
+Trainer, 1027 kg, flaps 0.33, 65 to 60 kt, seed 172: parts at 9.16 s, 0.000° past its limit
+Trainer, 1027 kg, flaps 0.33, 65 to 60 kt, seed 114650: parts at 7.51 s, 0.003° past its limit
+Trainer, 1027 kg, flaps 0.33, 65 to 60 kt, seed 3123124719: parts at 10.89 s, 0.005° past its limit
+Trainer, 1027 kg, flaps 0.33, 65 to 60 kt, seed 3190065193: parts at 11.22 s, 0.006° past its limit
+Trainer, 1027 kg, flaps 0.33, 65 to 62 kt, seed 172: parts at 18.22 s, 0.004° past its limit
+Trainer, 1027 kg, flaps 0.33, 65 to 62 kt, seed 114650: parts at 16.14 s, 0.001° past its limit
+Trainer, 1027 kg, flaps 0.33, 65 to 62 kt, seed 3123124719: parts at 12.38 s, 0.003° past its limit
+Trainer, 1027 kg, flaps 0.33, 65 to 62 kt, seed 3190065193: parts at 12.49 s, 0.003° past its limit
+Trainer, 1027 kg, flaps 0.33, 65 to 65 kt, seed 172: never parts, past its limit: false
+Trainer, 1027 kg, flaps 0.33, 65 to 65 kt, seed 114650: never parts, past its limit: false
+Trainer, 1027 kg, flaps 0.33, 65 to 65 kt, seed 3123124719: never parts, past its limit: false
+Trainer, 1027 kg, flaps 0.33, 65 to 65 kt, seed 3190065193: never parts, past its limit: false
+Trainer, 1027 kg, flaps 0.67, 65 to 60 kt, seed 172: parts at 9.03 s, 0.002° past its limit
+Trainer, 1027 kg, flaps 0.67, 65 to 60 kt, seed 114650: parts at 7.30 s, 0.004° past its limit
+Trainer, 1027 kg, flaps 0.67, 65 to 60 kt, seed 3123124719: parts at 10.83 s, 0.001° past its limit
+Trainer, 1027 kg, flaps 0.67, 65 to 60 kt, seed 3190065193: parts at 4.71 s, 0.002° past its limit
+Trainer, 1027 kg, flaps 0.67, 65 to 62 kt, seed 172: parts at 10.81 s, 0.000° past its limit
+Trainer, 1027 kg, flaps 0.67, 65 to 62 kt, seed 114650: parts at 16.20 s, 0.004° past its limit
+Trainer, 1027 kg, flaps 0.67, 65 to 62 kt, seed 3123124719: parts at 12.34 s, 0.001° past its limit
+Trainer, 1027 kg, flaps 0.67, 65 to 62 kt, seed 3190065193: parts at 12.47 s, 0.002° past its limit
+Trainer, 1027 kg, flaps 0.67, 65 to 65 kt, seed 172: never parts, past its limit: false
+Trainer, 1027 kg, flaps 0.67, 65 to 65 kt, seed 114650: never parts, past its limit: false
+Trainer, 1027 kg, flaps 0.67, 65 to 65 kt, seed 3123124719: never parts, past its limit: false
+Trainer, 1027 kg, flaps 0.67, 65 to 65 kt, seed 3190065193: never parts, past its limit: false
+Trainer, 1027 kg, flaps 1.00, 65 to 60 kt, seed 172: parts at -53.32 s, 0.002° past its limit
+Trainer, 1027 kg, flaps 1.00, 65 to 60 kt, seed 114650: parts at -53.32 s, 0.002° past its limit
+Trainer, 1027 kg, flaps 1.00, 65 to 60 kt, seed 3123124719: parts at -53.32 s, 0.002° past its limit
+Trainer, 1027 kg, flaps 1.00, 65 to 60 kt, seed 3190065193: parts at -53.32 s, 0.002° past its limit
+Trainer, 1027 kg, flaps 1.00, 65 to 62 kt, seed 172: parts at -53.32 s, 0.002° past its limit
+Trainer, 1027 kg, flaps 1.00, 65 to 62 kt, seed 114650: parts at -53.32 s, 0.002° past its limit
+Trainer, 1027 kg, flaps 1.00, 65 to 62 kt, seed 3123124719: parts at -53.32 s, 0.002° past its limit
+Trainer, 1027 kg, flaps 1.00, 65 to 62 kt, seed 3190065193: parts at -53.32 s, 0.002° past its limit
+Trainer, 1027 kg, flaps 1.00, 65 to 65 kt, seed 172: parts at -53.32 s, 0.002° past its limit
+Trainer, 1027 kg, flaps 1.00, 65 to 65 kt, seed 114650: parts at -53.32 s, 0.002° past its limit
+Trainer, 1027 kg, flaps 1.00, 65 to 65 kt, seed 3123124719: parts at -53.32 s, 0.002° past its limit
+Trainer, 1027 kg, flaps 1.00, 65 to 65 kt, seed 3190065193: parts at -53.32 s, 0.002° past its limit
+test guided::slow_speed::earlier_guard::eg9_in_all_its_flights_it_flies_as_built_until_the_wing_is_past_its_limit ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 795 filtered out; finished in 808.98s
+

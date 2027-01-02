@@ -1,0 +1,135 @@
+
+running 1 test
+test guided::slow_speed::earlier_guard::pressed_while_the_guard_holds_the_nose_spd_lets_nothing_go has been running for over 60 seconds
+Trainer, 1157 kg, flaps 0.00, 65 to 65 kt, still, SPD at the speed of the moment after 60 s: throttle 1.00 at once, 8.9 s at its stop, 58.9 to 69.1 kt, 278 ft low
+    as built: throttle 0.53 at once, 0.0 s at its stop, 58.8 to 65.7 kt, 282 ft low
+Trainer, 1157 kg, flaps 0.00, 65 to 65 kt, still, SPD at 65 kt after 60 s: throttle 1.00 at once, 8.9 s at its stop, 61.6 to 69.1 kt, 278 ft low
+    as built: throttle 0.62 at once, 0.0 s at its stop, 61.7 to 68.0 kt, 280 ft low
+Trainer, 1157 kg, flaps 0.00, 65 to 65 kt, still, SPD at 75 kt after 60 s: throttle 1.00 at once, 8.7 s at its stop, 62.4 to 78.3 kt, 278 ft low
+    as built: throttle 0.98 at once, 4.7 s at its stop, 62.4 to 78.3 kt, 277 ft low
+Trainer, 1157 kg, flaps 0.00, 65 to 65 kt, still, SPD at the speed of the moment after 20 s: throttle 1.00 at once, 4.7 s at its stop, 60.1 to 68.3 kt, 81 ft low
+    as built: throttle 0.56 at once, 0.0 s at its stop, 61.3 to 63.1 kt, 85 ft low
+Trainer, 1157 kg, flaps 0.00, 65 to 65 kt, seed 172, SPD at the speed of the moment after 60 s: throttle 1.00 at once, 8.1 s at its stop, 58.5 to 71.2 kt, 274 ft low
+    as built: throttle 0.53 at once, 0.0 s at its stop, 59.6 to 69.4 kt, 279 ft low
+Trainer, 1157 kg, flaps 0.00, 65 to 65 kt, seed 172, SPD at 65 kt after 60 s: throttle 1.00 at once, 8.1 s at its stop, 59.0 to 71.2 kt, 274 ft low
+    as built: throttle 0.54 at once, 0.0 s at its stop, 60.0 to 69.7 kt, 278 ft low
+Trainer, 1157 kg, flaps 0.00, 65 to 65 kt, seed 172, SPD at 75 kt after 60 s: throttle 1.00 at once, 7.6 s at its stop, 64.6 to 79.8 kt, 274 ft low
+    as built: throttle 0.90 at once, 6.0 s at its stop, 64.6 to 79.8 kt, 274 ft low
+Trainer, 1157 kg, flaps 0.00, 65 to 65 kt, seed 172, SPD at the speed of the moment after 20 s: throttle 1.00 at once, 4.6 s at its stop, 57.3 to 70.1 kt, 83 ft low
+    as built: throttle 0.62 at once, 0.0 s at its stop, 59.1 to 65.2 kt, 86 ft low
+Trainer, 1157 kg, flaps 0.33, 65 to 65 kt, still, SPD at the speed of the moment after 60 s: throttle 1.00 at once, 8.8 s at its stop, 56.9 to 65.4 kt, 288 ft low
+    as built: throttle 0.54 at once, 1.9 s at its stop, 56.1 to 63.6 kt, 292 ft low
+Trainer, 1157 kg, flaps 0.33, 65 to 65 kt, still, SPD at 65 kt after 60 s: throttle 1.00 at once, 8.6 s at its stop, 60.0 to 67.1 kt, 288 ft low
+    as built: throttle 0.72 at once, 0.0 s at its stop, 60.0 to 68.2 kt, 289 ft low
+Trainer, 1157 kg, flaps 0.33, 65 to 65 kt, still, SPD at 75 kt after 60 s: throttle 1.00 at once, 8.5 s at its stop, 60.0 to 78.1 kt, 289 ft low
+    as built: throttle 1.00 at once, 8.5 s at its stop, 60.0 to 78.1 kt, 289 ft low
+Trainer, 1157 kg, flaps 0.33, 65 to 65 kt, still, SPD at the speed of the moment after 20 s: throttle 1.00 at once, 3.2 s at its stop, 58.4 to 64.4 kt, 83 ft low
+    as built: throttle 0.56 at once, 0.0 s at its stop, 58.8 to 61.1 kt, 86 ft low
+Trainer, 1157 kg, flaps 0.33, 65 to 65 kt, seed 172, SPD at the speed of the moment after 60 s: throttle 1.00 at once, 9.7 s at its stop, 57.1 to 67.4 kt, 283 ft low
+    as built: throttle 0.53 at once, 1.8 s at its stop, 57.5 to 67.1 kt, 288 ft low
+Trainer, 1157 kg, flaps 0.33, 65 to 65 kt, seed 172, SPD at 65 kt after 60 s: throttle 1.00 at once, 6.6 s at its stop, 60.5 to 69.0 kt, 283 ft low
+    as built: throttle 0.62 at once, 1.5 s at its stop, 59.6 to 69.6 kt, 284 ft low
+Trainer, 1157 kg, flaps 0.33, 65 to 65 kt, seed 172, SPD at 75 kt after 60 s: throttle 1.00 at once, 9.8 s at its stop, 62.5 to 79.3 kt, 285 ft low
+    as built: throttle 0.98 at once, 9.8 s at its stop, 62.5 to 79.3 kt, 285 ft low
+Trainer, 1157 kg, flaps 0.33, 65 to 65 kt, seed 172, SPD at the speed of the moment after 20 s: throttle 1.00 at once, 3.2 s at its stop, 55.7 to 66.8 kt, 85 ft low
+    as built: throttle 0.65 at once, 0.0 s at its stop, 56.5 to 62.9 kt, 88 ft low
+Trainer, 1157 kg, flaps 0.67, 65 to 65 kt, still, SPD at the speed of the moment after 60 s: throttle 1.00 at once, 10.0 s at its stop, 56.8 to 65.4 kt, 308 ft low
+    as built: throttle 0.57 at once, 8.3 s at its stop, 55.8 to 63.1 kt, 313 ft low
+Trainer, 1157 kg, flaps 0.67, 65 to 65 kt, still, SPD at 65 kt after 60 s: throttle 1.00 at once, 9.5 s at its stop, 60.0 to 67.4 kt, 308 ft low
+    as built: throttle 0.75 at once, 4.1 s at its stop, 60.0 to 67.9 kt, 309 ft low
+Trainer, 1157 kg, flaps 0.67, 65 to 65 kt, still, SPD at 75 kt after 60 s: throttle 1.00 at once, 13.9 s at its stop, 60.0 to 77.5 kt, 309 ft low
+    as built: throttle 1.00 at once, 13.9 s at its stop, 60.0 to 77.5 kt, 309 ft low
+Trainer, 1157 kg, flaps 0.67, 65 to 65 kt, still, SPD at the speed of the moment after 20 s: throttle 1.00 at once, 3.6 s at its stop, 58.4 to 64.6 kt, 96 ft low
+    as built: throttle 0.59 at once, 0.0 s at its stop, 58.5 to 61.2 kt, 99 ft low
+Trainer, 1157 kg, flaps 0.67, 65 to 65 kt, seed 172, SPD at the speed of the moment after 60 s: throttle 1.00 at once, 11.3 s at its stop, 56.9 to 67.4 kt, 302 ft low
+    as built: throttle 0.56 at once, 5.0 s at its stop, 57.0 to 66.9 kt, 309 ft low
+Trainer, 1157 kg, flaps 0.67, 65 to 65 kt, seed 172, SPD at 65 kt after 60 s: throttle 1.00 at once, 7.8 s at its stop, 60.0 to 69.1 kt, 302 ft low
+    as built: throttle 0.65 at once, 5.6 s at its stop, 59.4 to 69.1 kt, 306 ft low
+Trainer, 1157 kg, flaps 0.67, 65 to 65 kt, seed 172, SPD at 75 kt after 60 s: throttle 1.00 at once, 15.2 s at its stop, 62.5 to 78.9 kt, 306 ft low
+    as built: throttle 1.00 at once, 15.2 s at its stop, 62.5 to 78.9 kt, 306 ft low
+Trainer, 1157 kg, flaps 0.67, 65 to 65 kt, seed 172, SPD at the speed of the moment after 20 s: throttle 1.00 at once, 3.0 s at its stop, 55.9 to 66.6 kt, 98 ft low
+    as built: throttle 0.68 at once, 0.0 s at its stop, 56.2 to 63.1 kt, 100 ft low
+Trainer, 1157 kg, flaps 1.00, 65 to 65 kt, still, SPD at the speed of the moment after 60 s: throttle 1.00 at once, 35.7 s at its stop, 56.1 to 65.4 kt, 370 ft low
+    as built: throttle 0.62 at once, 26.8 s at its stop, 55.2 to 62.5 kt, 375 ft low
+Trainer, 1157 kg, flaps 1.00, 65 to 65 kt, still, SPD at 65 kt after 60 s: throttle 1.00 at once, 24.1 s at its stop, 60.0 to 67.2 kt, 370 ft low
+    as built: throttle 0.80 at once, 24.0 s at its stop, 60.0 to 67.2 kt, 371 ft low
+Trainer, 1157 kg, flaps 1.00, 65 to 65 kt, still, SPD at 75 kt after 60 s: throttle 1.00 at once, 35.5 s at its stop, 60.0 to 76.6 kt, 370 ft low
+    as built: throttle 1.00 at once, 35.6 s at its stop, 60.0 to 76.6 kt, 371 ft low
+Trainer, 1157 kg, flaps 1.00, 65 to 65 kt, still, SPD at the speed of the moment after 20 s: throttle 1.00 at once, 4.3 s at its stop, 58.2 to 64.8 kt, 119 ft low
+    as built: throttle 0.65 at once, 0.0 s at its stop, 58.0 to 61.5 kt, 123 ft low
+Trainer, 1157 kg, flaps 1.00, 65 to 65 kt, seed 172, SPD at the speed of the moment after 60 s: throttle 1.00 at once, 25.8 s at its stop, 55.8 to 67.5 kt, 365 ft low
+    as built: throttle 0.62 at once, 18.0 s at its stop, 55.8 to 66.4 kt, 374 ft low
+Trainer, 1157 kg, flaps 1.00, 65 to 65 kt, seed 172, SPD at 65 kt after 60 s: throttle 1.00 at once, 22.9 s at its stop, 58.6 to 68.7 kt, 365 ft low
+    as built: throttle 0.70 at once, 21.6 s at its stop, 58.4 to 68.7 kt, 371 ft low
+Trainer, 1157 kg, flaps 1.00, 65 to 65 kt, seed 172, SPD at 75 kt after 60 s: throttle 1.00 at once, 36.3 s at its stop, 62.6 to 78.2 kt, 371 ft low
+    as built: throttle 1.00 at once, 36.4 s at its stop, 62.6 to 78.2 kt, 372 ft low
+Trainer, 1157 kg, flaps 1.00, 65 to 65 kt, seed 172, SPD at the speed of the moment after 20 s: throttle 1.00 at once, 7.2 s at its stop, 55.9 to 66.6 kt, 121 ft low
+    as built: throttle 0.74 at once, 0.0 s at its stop, 55.8 to 63.3 kt, 123 ft low
+Trainer, 1027 kg, flaps 0.00, 65 to 65 kt, still, SPD at the speed of the moment after 60 s: throttle 1.00 at once, 5.7 s at its stop, 56.9 to 66.7 kt, 206 ft low
+    as built: throttle 0.47 at once, 0.0 s at its stop, 57.3 to 62.3 kt, 210 ft low
+Trainer, 1027 kg, flaps 0.00, 65 to 65 kt, still, SPD at 65 kt after 60 s: throttle 1.00 at once, 5.7 s at its stop, 60.0 to 66.7 kt, 206 ft low
+    as built: throttle 0.65 at once, 0.0 s at its stop, 60.0 to 67.1 kt, 208 ft low
+Trainer, 1027 kg, flaps 0.00, 65 to 65 kt, still, SPD at 75 kt after 60 s: throttle 1.00 at once, 0.7 s at its stop, 60.0 to 79.0 kt, 212 ft low
+    as built: throttle 1.00 at once, 0.7 s at its stop, 60.0 to 79.0 kt, 212 ft low
+Trainer, 1027 kg, flaps 0.00, 65 to 65 kt, still, SPD at the speed of the moment after 20 s: throttle 1.00 at once, 2.7 s at its stop, 58.4 to 65.1 kt, 46 ft low
+    as built: throttle 0.50 at once, 0.0 s at its stop, 59.2 to 60.5 kt, 49 ft low
+Trainer, 1027 kg, flaps 0.00, 65 to 65 kt, seed 172, SPD at the speed of the moment after 60 s: throttle 1.00 at once, 5.4 s at its stop, 57.1 to 68.3 kt, 202 ft low
+    as built: throttle 0.47 at once, 0.0 s at its stop, 58.0 to 66.1 kt, 204 ft low
+Trainer, 1027 kg, flaps 0.00, 65 to 65 kt, seed 172, SPD at 65 kt after 60 s: throttle 1.00 at once, 5.4 s at its stop, 61.3 to 68.4 kt, 202 ft low
+    as built: throttle 0.56 at once, 0.0 s at its stop, 60.0 to 69.0 kt, 202 ft low
+Trainer, 1027 kg, flaps 0.00, 65 to 65 kt, seed 172, SPD at 75 kt after 60 s: throttle 1.00 at once, 1.1 s at its stop, 62.2 to 80.3 kt, 208 ft low
+    as built: throttle 0.92 at once, 1.1 s at its stop, 62.2 to 80.3 kt, 208 ft low
+Trainer, 1027 kg, flaps 0.00, 65 to 65 kt, seed 172, SPD at the speed of the moment after 20 s: throttle 1.00 at once, 2.9 s at its stop, 55.6 to 67.8 kt, 52 ft low
+    as built: throttle 0.56 at once, 0.0 s at its stop, 57.5 to 62.7 kt, 53 ft low
+Trainer, 1027 kg, flaps 0.33, 65 to 65 kt, still, SPD at the speed of the moment after 60 s: throttle 1.00 at once, 6.0 s at its stop, 56.9 to 66.8 kt, 229 ft low
+    as built: throttle 0.49 at once, 0.0 s at its stop, 57.1 to 62.5 kt, 232 ft low
+Trainer, 1027 kg, flaps 0.33, 65 to 65 kt, still, SPD at 65 kt after 60 s: throttle 1.00 at once, 6.0 s at its stop, 60.0 to 66.8 kt, 229 ft low
+    as built: throttle 0.67 at once, 0.0 s at its stop, 60.0 to 67.2 kt, 230 ft low
+Trainer, 1027 kg, flaps 0.33, 65 to 65 kt, still, SPD at 75 kt after 60 s: throttle 1.00 at once, 1.6 s at its stop, 60.0 to 78.6 kt, 234 ft low
+    as built: throttle 1.00 at once, 1.6 s at its stop, 60.0 to 78.6 kt, 234 ft low
+Trainer, 1027 kg, flaps 0.33, 65 to 65 kt, still, SPD at the speed of the moment after 20 s: throttle 1.00 at once, 2.5 s at its stop, 58.5 to 65.2 kt, 59 ft low
+    as built: throttle 0.51 at once, 0.0 s at its stop, 59.3 to 60.6 kt, 62 ft low
+Trainer, 1027 kg, flaps 0.33, 65 to 65 kt, seed 172, SPD at the speed of the moment after 60 s: throttle 1.00 at once, 5.6 s at its stop, 57.0 to 68.5 kt, 223 ft low
+    as built: throttle 0.48 at once, 0.0 s at its stop, 57.8 to 66.3 kt, 226 ft low
+Trainer, 1027 kg, flaps 0.33, 65 to 65 kt, seed 172, SPD at 65 kt after 60 s: throttle 1.00 at once, 5.6 s at its stop, 61.0 to 68.6 kt, 223 ft low
+    as built: throttle 0.58 at once, 0.0 s at its stop, 60.2 to 69.0 kt, 223 ft low
+Trainer, 1027 kg, flaps 0.33, 65 to 65 kt, seed 172, SPD at 75 kt after 60 s: throttle 1.00 at once, 2.1 s at its stop, 62.2 to 79.9 kt, 229 ft low
+    as built: throttle 0.94 at once, 2.2 s at its stop, 62.2 to 79.9 kt, 229 ft low
+Trainer, 1027 kg, flaps 0.33, 65 to 65 kt, seed 172, SPD at the speed of the moment after 20 s: throttle 1.00 at once, 2.5 s at its stop, 55.8 to 67.3 kt, 62 ft low
+    as built: throttle 0.59 at once, 0.0 s at its stop, 57.0 to 62.6 kt, 64 ft low
+Trainer, 1027 kg, flaps 0.67, 65 to 65 kt, still, SPD at the speed of the moment after 60 s: throttle 1.00 at once, 6.6 s at its stop, 56.8 to 66.7 kt, 249 ft low
+    as built: throttle 0.53 at once, 0.0 s at its stop, 56.9 to 62.6 kt, 252 ft low
+Trainer, 1027 kg, flaps 0.67, 65 to 65 kt, still, SPD at 65 kt after 60 s: throttle 1.00 at once, 6.6 s at its stop, 60.0 to 66.7 kt, 249 ft low
+    as built: throttle 0.71 at once, 0.0 s at its stop, 60.0 to 67.2 kt, 250 ft low
+Trainer, 1027 kg, flaps 0.67, 65 to 65 kt, still, SPD at 75 kt after 60 s: throttle 1.00 at once, 4.1 s at its stop, 60.0 to 77.8 kt, 253 ft low
+    as built: throttle 1.00 at once, 4.1 s at its stop, 60.0 to 77.8 kt, 253 ft low
+Trainer, 1027 kg, flaps 0.67, 65 to 65 kt, still, SPD at the speed of the moment after 20 s: throttle 1.00 at once, 2.8 s at its stop, 58.5 to 65.3 kt, 70 ft low
+    as built: throttle 0.55 at once, 0.0 s at its stop, 59.2 to 60.7 kt, 72 ft low
+Trainer, 1027 kg, flaps 0.67, 65 to 65 kt, seed 172, SPD at the speed of the moment after 60 s: throttle 1.00 at once, 5.9 s at its stop, 57.0 to 68.5 kt, 243 ft low
+    as built: throttle 0.52 at once, 0.0 s at its stop, 57.8 to 66.4 kt, 248 ft low
+Trainer, 1027 kg, flaps 0.67, 65 to 65 kt, seed 172, SPD at 65 kt after 60 s: throttle 1.00 at once, 5.9 s at its stop, 60.7 to 68.6 kt, 243 ft low
+    as built: throttle 0.62 at once, 0.0 s at its stop, 60.5 to 68.9 kt, 244 ft low
+Trainer, 1027 kg, flaps 0.67, 65 to 65 kt, seed 172, SPD at 75 kt after 60 s: throttle 1.00 at once, 5.2 s at its stop, 62.2 to 79.2 kt, 250 ft low
+    as built: throttle 0.98 at once, 5.1 s at its stop, 62.2 to 79.2 kt, 250 ft low
+Trainer, 1027 kg, flaps 0.67, 65 to 65 kt, seed 172, SPD at the speed of the moment after 20 s: throttle 1.00 at once, 2.7 s at its stop, 56.0 to 67.3 kt, 72 ft low
+    as built: throttle 0.63 at once, 0.0 s at its stop, 56.9 to 62.7 kt, 74 ft low
+Trainer, 1027 kg, flaps 1.00, 65 to 65 kt, still, SPD at the speed of the moment after 60 s: throttle 1.00 at once, 9.2 s at its stop, 56.2 to 66.7 kt, 317 ft low
+    as built: throttle 0.60 at once, 3.2 s at its stop, 56.1 to 62.8 kt, 322 ft low
+Trainer, 1027 kg, flaps 1.00, 65 to 65 kt, still, SPD at 65 kt after 60 s: throttle 1.00 at once, 9.2 s at its stop, 60.0 to 66.9 kt, 317 ft low
+    as built: throttle 0.78 at once, 1.2 s at its stop, 60.0 to 67.4 kt, 319 ft low
+Trainer, 1027 kg, flaps 1.00, 65 to 65 kt, still, SPD at 75 kt after 60 s: throttle 1.00 at once, 15.5 s at its stop, 60.0 to 76.8 kt, 318 ft low
+    as built: throttle 1.00 at once, 15.5 s at its stop, 60.0 to 76.8 kt, 319 ft low
+Trainer, 1027 kg, flaps 1.00, 65 to 65 kt, still, SPD at the speed of the moment after 20 s: throttle 1.00 at once, 3.4 s at its stop, 58.4 to 65.6 kt, 93 ft low
+    as built: throttle 0.63 at once, 0.0 s at its stop, 58.8 to 61.0 kt, 97 ft low
+Trainer, 1027 kg, flaps 1.00, 65 to 65 kt, seed 172, SPD at the speed of the moment after 60 s: throttle 1.00 at once, 11.3 s at its stop, 56.7 to 68.7 kt, 312 ft low
+    as built: throttle 0.59 at once, 3.8 s at its stop, 57.2 to 66.5 kt, 320 ft low
+Trainer, 1027 kg, flaps 1.00, 65 to 65 kt, seed 172, SPD at 65 kt after 60 s: throttle 1.00 at once, 7.3 s at its stop, 59.9 to 68.8 kt, 312 ft low
+    as built: throttle 0.68 at once, 4.3 s at its stop, 60.0 to 68.8 kt, 317 ft low
+Trainer, 1027 kg, flaps 1.00, 65 to 65 kt, seed 172, SPD at 75 kt after 60 s: throttle 1.00 at once, 17.3 s at its stop, 62.4 to 78.3 kt, 316 ft low
+    as built: throttle 1.00 at once, 17.3 s at its stop, 62.4 to 78.3 kt, 317 ft low
+Trainer, 1027 kg, flaps 1.00, 65 to 65 kt, seed 172, SPD at the speed of the moment after 20 s: throttle 1.00 at once, 3.0 s at its stop, 56.1 to 67.4 kt, 95 ft low
+    as built: throttle 0.71 at once, 0.0 s at its stop, 56.7 to 63.0 kt, 97 ft low
+test guided::slow_speed::earlier_guard::pressed_while_the_guard_holds_the_nose_spd_lets_nothing_go ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 796 filtered out; finished in 1811.98s
+

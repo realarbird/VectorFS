@@ -1,0 +1,136 @@
+
+running 3 tests
+test guided::slow_speed::gate_2_every_approach_with_full_flaps_is_flown_as_the_second_law_did ... 1157 kg, 90 kt, seed 172: the same, slowest 87.3 kt, 200 ft over the runway at the end
+1157 kg, 65 kt, seed 172: the same, slowest 61.3 kt, 200 ft over the runway at the end
+1157 kg, 65 kt, seed 114650: the same, slowest 61.3 kt, 200 ft over the runway at the end
+1157 kg, 65 kt, seed 3123124719: the same, slowest 61.3 kt, 200 ft over the runway at the end
+1157 kg, 65 kt, seed 3190065193: the same, slowest 61.2 kt, 200 ft over the runway at the end
+1027 kg, 65 kt, seed 172: the same, slowest 61.8 kt, 200 ft over the runway at the end
+1027 kg, 65 kt, seed 114650: the same, slowest 61.8 kt, 200 ft over the runway at the end
+1027 kg, 65 kt, seed 3123124719: the same, slowest 61.6 kt, 200 ft over the runway at the end
+1027 kg, 65 kt, seed 3190065193: the same, slowest 61.6 kt, 200 ft over the runway at the end
+ok
+test guided::slow_speed::gate_2_in_all_its_flights_from_65_kt_it_flies_as_the_second_law_did ... Trainer, 1157 kg, flaps 0.00, 65 to 65 kt, still: parts never; under 60 kt or over 10° never; slowest till then 65.0 kt
+Trainer, 1157 kg, flaps 0.00, 75 to 75 kt, still: parts never; under 60 kt or over 10° never; slowest till then 75.0 kt
+Trainer, 1157 kg, flaps 0.00, 90 to 90 kt, still: parts never; under 60 kt or over 10° never; slowest till then 90.0 kt
+Trainer, 1157 kg, flaps 0.00, 110 to 110 kt, still: parts never; under 60 kt or over 10° never; slowest till then 110.0 kt
+Trainer, 1157 kg, flaps 0.00, 75 to 75 kt, seed 172: parts never; under 60 kt or over 10° never; slowest till then 72.6 kt
+Trainer, 1157 kg, flaps 0.00, 75 to 75 kt, seed 114650: parts never; under 60 kt or over 10° never; slowest till then 72.5 kt
+Trainer, 1157 kg, flaps 0.00, 75 to 75 kt, seed 3123124719: parts never; under 60 kt or over 10° never; slowest till then 72.6 kt
+Trainer, 1157 kg, flaps 0.00, 75 to 75 kt, seed 3190065193: parts never; under 60 kt or over 10° never; slowest till then 72.5 kt
+Trainer, 1157 kg, flaps 0.00, 90 to 90 kt, seed 172: parts never; under 60 kt or over 10° never; slowest till then 87.7 kt
+Trainer, 1157 kg, flaps 0.00, 90 to 90 kt, seed 114650: parts never; under 60 kt or over 10° never; slowest till then 87.7 kt
+Trainer, 1157 kg, flaps 0.00, 90 to 90 kt, seed 3123124719: parts never; under 60 kt or over 10° never; slowest till then 87.7 kt
+Trainer, 1157 kg, flaps 0.00, 90 to 90 kt, seed 3190065193: parts never; under 60 kt or over 10° never; slowest till then 87.7 kt
+Trainer, 1157 kg, flaps 0.00, 110 to 110 kt, seed 172: parts never; under 60 kt or over 10° never; slowest till then 107.8 kt
+Trainer, 1157 kg, flaps 0.00, 110 to 110 kt, seed 114650: parts never; under 60 kt or over 10° never; slowest till then 107.8 kt
+Trainer, 1157 kg, flaps 0.00, 110 to 110 kt, seed 3123124719: parts never; under 60 kt or over 10° never; slowest till then 107.8 kt
+Trainer, 1157 kg, flaps 0.00, 110 to 110 kt, seed 3190065193: parts never; under 60 kt or over 10° never; slowest till then 107.8 kt
+Trainer, 1157 kg, flaps 0.33, 65 to 65 kt, still: parts never; under 60 kt or over 10° never; slowest till then 62.7 kt
+Trainer, 1157 kg, flaps 0.67, 65 to 65 kt, still: parts never; under 60 kt or over 10° never; slowest till then 60.5 kt
+Trainer, 1157 kg, flaps 1.00, 65 to 65 kt, still: parts never; under 60 kt or over 10° never; slowest till then 58.7 kt
+Trainer, 1027 kg, flaps 0.33, 65 to 65 kt, still: parts never; under 60 kt or over 10° never; slowest till then 62.7 kt
+Trainer, 1027 kg, flaps 0.67, 65 to 65 kt, still: parts never; under 60 kt or over 10° never; slowest till then 60.6 kt
+Trainer, 1027 kg, flaps 1.00, 65 to 65 kt, still: parts never; under 60 kt or over 10° never; slowest till then 58.9 kt
+Trainer, 1157 kg, flaps 0.00, 75 to 75 kt, still, VS 500: parts never; under 60 kt or over 10° never; slowest till then 71.6 kt
+ok
+test guided::slow_speed::gate_2_it_flies_as_the_second_law_did_until_under_60_kt_or_over_10_degrees ... Trainer, 1157 kg, flaps 0.00, 60 to 60 kt, seed 172: parts at 0.00 s; under 60 kt or over 10° at -0.01 s; slowest till then 60.0 kt
+Trainer, 1157 kg, flaps 0.00, 60 to 60 kt, seed 114650: parts at 0.00 s; under 60 kt or over 10° at -0.01 s; slowest till then 60.0 kt
+Trainer, 1157 kg, flaps 0.00, 60 to 60 kt, seed 3123124719: parts at 0.00 s; under 60 kt or over 10° at -0.01 s; slowest till then 60.0 kt
+Trainer, 1157 kg, flaps 0.00, 60 to 60 kt, seed 3190065193: parts at 0.00 s; under 60 kt or over 10° at -0.01 s; slowest till then 60.0 kt
+Trainer, 1157 kg, flaps 0.00, 62 to 62 kt, seed 172: parts at 0.00 s; under 60 kt or over 10° at -0.01 s; slowest till then 62.0 kt
+Trainer, 1157 kg, flaps 0.00, 62 to 62 kt, seed 114650: parts at 0.04 s; under 60 kt or over 10° at 0.03 s; slowest till then 61.0 kt
+Trainer, 1157 kg, flaps 0.00, 62 to 62 kt, seed 3123124719: parts at 0.00 s; under 60 kt or over 10° at -0.01 s; slowest till then 62.0 kt
+Trainer, 1157 kg, flaps 0.00, 62 to 62 kt, seed 3190065193: parts at 0.00 s; under 60 kt or over 10° at -0.01 s; slowest till then 62.0 kt
+Trainer, 1157 kg, flaps 0.00, 65 to 65 kt, seed 172: parts at 27.92 s; under 60 kt or over 10° at 27.91 s; slowest till then 62.7 kt
+Trainer, 1157 kg, flaps 0.00, 65 to 65 kt, seed 114650: parts at 26.04 s; under 60 kt or over 10° at 26.03 s; slowest till then 62.8 kt
+Trainer, 1157 kg, flaps 0.00, 65 to 65 kt, seed 3123124719: parts at 11.84 s; under 60 kt or over 10° at 11.83 s; slowest till then 63.0 kt
+Trainer, 1157 kg, flaps 0.00, 65 to 65 kt, seed 3190065193: parts at 3.10 s; under 60 kt or over 10° at 3.09 s; slowest till then 62.9 kt
+Trainer, 1157 kg, flaps 0.33, 65 to 60 kt, seed 172: parts at 9.21 s; under 60 kt or over 10° at 8.89 s; slowest till then 59.5 kt
+Trainer, 1157 kg, flaps 0.33, 65 to 60 kt, seed 114650: parts at 7.55 s; under 60 kt or over 10° at 7.22 s; slowest till then 59.6 kt
+Trainer, 1157 kg, flaps 0.33, 65 to 60 kt, seed 3123124719: parts at 10.96 s; under 60 kt or over 10° at 10.65 s; slowest till then 59.5 kt
+Trainer, 1157 kg, flaps 0.33, 65 to 60 kt, seed 3190065193: parts at 11.29 s; under 60 kt or over 10° at 4.81 s; slowest till then 59.4 kt
+Trainer, 1157 kg, flaps 0.33, 65 to 62 kt, seed 172: parts at 10.97 s; under 60 kt or over 10° at 10.51 s; slowest till then 59.9 kt
+Trainer, 1157 kg, flaps 0.33, 65 to 62 kt, seed 114650: parts at 16.16 s; under 60 kt or over 10° at 15.85 s; slowest till then 59.6 kt
+Trainer, 1157 kg, flaps 0.33, 65 to 62 kt, seed 3123124719: parts at 12.36 s; under 60 kt or over 10° at 12.03 s; slowest till then 59.7 kt
+Trainer, 1157 kg, flaps 0.33, 65 to 62 kt, seed 3190065193: parts at 12.48 s; under 60 kt or over 10° at 12.14 s; slowest till then 59.6 kt
+Trainer, 1157 kg, flaps 0.33, 65 to 65 kt, seed 172: parts never; under 60 kt or over 10° never; slowest till then 62.5 kt
+Trainer, 1157 kg, flaps 0.33, 65 to 65 kt, seed 114650: parts never; under 60 kt or over 10° never; slowest till then 62.5 kt
+Trainer, 1157 kg, flaps 0.33, 65 to 65 kt, seed 3123124719: parts never; under 60 kt or over 10° never; slowest till then 62.5 kt
+Trainer, 1157 kg, flaps 0.33, 65 to 65 kt, seed 3190065193: parts never; under 60 kt or over 10° never; slowest till then 62.5 kt
+Trainer, 1157 kg, flaps 0.67, 65 to 60 kt, seed 172: parts at 8.92 s; under 60 kt or over 10° at 8.60 s; slowest till then 59.5 kt
+Trainer, 1157 kg, flaps 0.67, 65 to 60 kt, seed 114650: parts at 7.16 s; under 60 kt or over 10° at 6.83 s; slowest till then 59.5 kt
+Trainer, 1157 kg, flaps 0.67, 65 to 60 kt, seed 3123124719: parts at 4.78 s; under 60 kt or over 10° at 4.36 s; slowest till then 59.9 kt
+Trainer, 1157 kg, flaps 0.67, 65 to 60 kt, seed 3190065193: parts at 4.47 s; under 60 kt or over 10° at 4.14 s; slowest till then 59.6 kt
+Trainer, 1157 kg, flaps 0.67, 65 to 62 kt, seed 172: parts at 10.37 s; under 60 kt or over 10° at 10.01 s; slowest till then 59.8 kt
+Trainer, 1157 kg, flaps 0.67, 65 to 62 kt, seed 114650: parts at 16.13 s; under 60 kt or over 10° at 15.82 s; slowest till then 59.6 kt
+Trainer, 1157 kg, flaps 0.67, 65 to 62 kt, seed 3123124719: parts at 12.17 s; under 60 kt or over 10° at 11.84 s; slowest till then 59.7 kt
+Trainer, 1157 kg, flaps 0.67, 65 to 62 kt, seed 3190065193: parts at 12.33 s; under 60 kt or over 10° at 11.99 s; slowest till then 59.6 kt
+Trainer, 1157 kg, flaps 0.67, 65 to 65 kt, seed 172: parts never; under 60 kt or over 10° never; slowest till then 60.5 kt
+Trainer, 1157 kg, flaps 0.67, 65 to 65 kt, seed 114650: parts never; under 60 kt or over 10° never; slowest till then 60.5 kt
+Trainer, 1157 kg, flaps 0.67, 65 to 65 kt, seed 3123124719: parts never; under 60 kt or over 10° never; slowest till then 60.5 kt
+Trainer, 1157 kg, flaps 0.67, 65 to 65 kt, seed 3190065193: parts never; under 60 kt or over 10° never; slowest till then 60.5 kt
+Trainer, 1157 kg, flaps 1.00, 65 to 60 kt, seed 172: parts at 8.69 s; under 60 kt or over 10° at 8.38 s; slowest till then 58.7 kt
+Trainer, 1157 kg, flaps 1.00, 65 to 60 kt, seed 114650: parts at 6.89 s; under 60 kt or over 10° at 6.57 s; slowest till then 58.7 kt
+Trainer, 1157 kg, flaps 1.00, 65 to 60 kt, seed 3123124719: parts at 4.08 s; under 60 kt or over 10° at 3.73 s; slowest till then 58.7 kt
+Trainer, 1157 kg, flaps 1.00, 65 to 60 kt, seed 3190065193: parts at 4.16 s; under 60 kt or over 10° at 3.83 s; slowest till then 58.7 kt
+Trainer, 1157 kg, flaps 1.00, 65 to 62 kt, seed 172: parts at 10.03 s; under 60 kt or over 10° at 9.69 s; slowest till then 58.7 kt
+Trainer, 1157 kg, flaps 1.00, 65 to 62 kt, seed 114650: parts at 8.18 s; under 60 kt or over 10° at 7.81 s; slowest till then 58.7 kt
+Trainer, 1157 kg, flaps 1.00, 65 to 62 kt, seed 3123124719: parts at 11.99 s; under 60 kt or over 10° at 11.67 s; slowest till then 58.7 kt
+Trainer, 1157 kg, flaps 1.00, 65 to 62 kt, seed 3190065193: parts at 12.17 s; under 60 kt or over 10° at 11.84 s; slowest till then 58.7 kt
+Trainer, 1157 kg, flaps 1.00, 65 to 65 kt, seed 172: parts never; under 60 kt or over 10° never; slowest till then 58.7 kt
+Trainer, 1157 kg, flaps 1.00, 65 to 65 kt, seed 114650: parts never; under 60 kt or over 10° never; slowest till then 58.7 kt
+Trainer, 1157 kg, flaps 1.00, 65 to 65 kt, seed 3123124719: parts never; under 60 kt or over 10° never; slowest till then 58.7 kt
+Trainer, 1157 kg, flaps 1.00, 65 to 65 kt, seed 3190065193: parts never; under 60 kt or over 10° never; slowest till then 58.7 kt
+Trainer, 1027 kg, flaps 0.00, 60 to 60 kt, seed 172: parts at 0.01 s; under 60 kt or over 10° at -0.01 s; slowest till then 58.4 kt
+Trainer, 1027 kg, flaps 0.00, 60 to 60 kt, seed 114650: parts at 0.01 s; under 60 kt or over 10° at -0.01 s; slowest till then 59.0 kt
+Trainer, 1027 kg, flaps 0.00, 60 to 60 kt, seed 3123124719: parts at 1.27 s; under 60 kt or over 10° at 0.98 s; slowest till then 59.7 kt
+Trainer, 1027 kg, flaps 0.00, 60 to 60 kt, seed 3190065193: parts at 0.00 s; under 60 kt or over 10° at -0.01 s; slowest till then 60.0 kt
+Trainer, 1027 kg, flaps 0.00, 62 to 62 kt, seed 172: parts at 8.71 s; under 60 kt or over 10° at 8.35 s; slowest till then 59.8 kt
+Trainer, 1027 kg, flaps 0.00, 62 to 62 kt, seed 114650: parts at 6.91 s; under 60 kt or over 10° at 6.51 s; slowest till then 59.9 kt
+Trainer, 1027 kg, flaps 0.00, 62 to 62 kt, seed 3123124719: parts at 28.49 s; under 60 kt or over 10° at 10.98 s; slowest till then 59.7 kt
+Trainer, 1027 kg, flaps 0.00, 62 to 62 kt, seed 3190065193: parts at 2.95 s; under 60 kt or over 10° at 2.53 s; slowest till then 59.9 kt
+Trainer, 1027 kg, flaps 0.00, 65 to 65 kt, seed 172: parts never; under 60 kt or over 10° never; slowest till then 62.5 kt
+Trainer, 1027 kg, flaps 0.00, 65 to 65 kt, seed 114650: parts never; under 60 kt or over 10° never; slowest till then 62.5 kt
+Trainer, 1027 kg, flaps 0.00, 65 to 65 kt, seed 3123124719: parts never; under 60 kt or over 10° never; slowest till then 62.5 kt
+Trainer, 1027 kg, flaps 0.00, 65 to 65 kt, seed 3190065193: parts never; under 60 kt or over 10° never; slowest till then 62.5 kt
+Trainer, 1027 kg, flaps 0.33, 65 to 60 kt, seed 172: parts at 9.16 s; under 60 kt or over 10° at 8.85 s; slowest till then 59.5 kt
+Trainer, 1027 kg, flaps 0.33, 65 to 60 kt, seed 114650: parts at 7.51 s; under 60 kt or over 10° at 7.18 s; slowest till then 59.6 kt
+Trainer, 1027 kg, flaps 0.33, 65 to 60 kt, seed 3123124719: parts at 10.89 s; under 60 kt or over 10° at 10.58 s; slowest till then 59.5 kt
+Trainer, 1027 kg, flaps 0.33, 65 to 60 kt, seed 3190065193: parts at 11.22 s; under 60 kt or over 10° at 4.80 s; slowest till then 59.4 kt
+Trainer, 1027 kg, flaps 0.33, 65 to 62 kt, seed 172: parts at 18.22 s; under 60 kt or over 10° at 10.55 s; slowest till then 59.5 kt
+Trainer, 1027 kg, flaps 0.33, 65 to 62 kt, seed 114650: parts at 16.14 s; under 60 kt or over 10° at 15.83 s; slowest till then 59.6 kt
+Trainer, 1027 kg, flaps 0.33, 65 to 62 kt, seed 3123124719: parts at 12.38 s; under 60 kt or over 10° at 12.04 s; slowest till then 59.7 kt
+Trainer, 1027 kg, flaps 0.33, 65 to 62 kt, seed 3190065193: parts at 12.49 s; under 60 kt or over 10° at 12.15 s; slowest till then 59.6 kt
+Trainer, 1027 kg, flaps 0.33, 65 to 65 kt, seed 172: parts never; under 60 kt or over 10° never; slowest till then 62.5 kt
+Trainer, 1027 kg, flaps 0.33, 65 to 65 kt, seed 114650: parts never; under 60 kt or over 10° never; slowest till then 62.5 kt
+Trainer, 1027 kg, flaps 0.33, 65 to 65 kt, seed 3123124719: parts never; under 60 kt or over 10° never; slowest till then 62.5 kt
+Trainer, 1027 kg, flaps 0.33, 65 to 65 kt, seed 3190065193: parts never; under 60 kt or over 10° never; slowest till then 62.6 kt
+Trainer, 1027 kg, flaps 0.67, 65 to 60 kt, seed 172: parts at 9.03 s; under 60 kt or over 10° at 8.71 s; slowest till then 59.5 kt
+Trainer, 1027 kg, flaps 0.67, 65 to 60 kt, seed 114650: parts at 7.30 s; under 60 kt or over 10° at 6.97 s; slowest till then 59.6 kt
+Trainer, 1027 kg, flaps 0.67, 65 to 60 kt, seed 3123124719: parts at 10.83 s; under 60 kt or over 10° at 10.53 s; slowest till then 59.5 kt
+Trainer, 1027 kg, flaps 0.67, 65 to 60 kt, seed 3190065193: parts at 4.71 s; under 60 kt or over 10° at 4.36 s; slowest till then 59.7 kt
+Trainer, 1027 kg, flaps 0.67, 65 to 62 kt, seed 172: parts at 10.81 s; under 60 kt or over 10° at 10.38 s; slowest till then 59.9 kt
+Trainer, 1027 kg, flaps 0.67, 65 to 62 kt, seed 114650: parts at 16.20 s; under 60 kt or over 10° at 15.88 s; slowest till then 59.6 kt
+Trainer, 1027 kg, flaps 0.67, 65 to 62 kt, seed 3123124719: parts at 12.34 s; under 60 kt or over 10° at 12.01 s; slowest till then 59.7 kt
+Trainer, 1027 kg, flaps 0.67, 65 to 62 kt, seed 3190065193: parts at 12.47 s; under 60 kt or over 10° at 12.12 s; slowest till then 59.6 kt
+Trainer, 1027 kg, flaps 0.67, 65 to 65 kt, seed 172: parts never; under 60 kt or over 10° never; slowest till then 60.6 kt
+Trainer, 1027 kg, flaps 0.67, 65 to 65 kt, seed 114650: parts never; under 60 kt or over 10° never; slowest till then 60.6 kt
+Trainer, 1027 kg, flaps 0.67, 65 to 65 kt, seed 3123124719: parts never; under 60 kt or over 10° never; slowest till then 60.6 kt
+Trainer, 1027 kg, flaps 0.67, 65 to 65 kt, seed 3190065193: parts never; under 60 kt or over 10° never; slowest till then 60.6 kt
+Trainer, 1027 kg, flaps 1.00, 65 to 60 kt, seed 172: parts at 8.94 s; under 60 kt or over 10° at 8.63 s; slowest till then 58.9 kt
+Trainer, 1027 kg, flaps 1.00, 65 to 60 kt, seed 114650: parts at 7.16 s; under 60 kt or over 10° at 6.83 s; slowest till then 58.9 kt
+Trainer, 1027 kg, flaps 1.00, 65 to 60 kt, seed 3123124719: parts at 4.95 s; under 60 kt or over 10° at 4.47 s; slowest till then 58.9 kt
+Trainer, 1027 kg, flaps 1.00, 65 to 60 kt, seed 3190065193: parts at 4.47 s; under 60 kt or over 10° at 4.13 s; slowest till then 58.9 kt
+Trainer, 1027 kg, flaps 1.00, 65 to 62 kt, seed 172: parts at 10.78 s; under 60 kt or over 10° at 10.33 s; slowest till then 58.9 kt
+Trainer, 1027 kg, flaps 1.00, 65 to 62 kt, seed 114650: parts at 16.25 s; under 60 kt or over 10° at 15.93 s; slowest till then 58.9 kt
+Trainer, 1027 kg, flaps 1.00, 65 to 62 kt, seed 3123124719: parts at 12.34 s; under 60 kt or over 10° at 12.01 s; slowest till then 58.9 kt
+Trainer, 1027 kg, flaps 1.00, 65 to 62 kt, seed 3190065193: parts at 12.47 s; under 60 kt or over 10° at 12.12 s; slowest till then 58.9 kt
+Trainer, 1027 kg, flaps 1.00, 65 to 65 kt, seed 172: parts never; under 60 kt or over 10° never; slowest till then 58.9 kt
+Trainer, 1027 kg, flaps 1.00, 65 to 65 kt, seed 114650: parts never; under 60 kt or over 10° never; slowest till then 58.9 kt
+Trainer, 1027 kg, flaps 1.00, 65 to 65 kt, seed 3123124719: parts never; under 60 kt or over 10° never; slowest till then 58.9 kt
+Trainer, 1027 kg, flaps 1.00, 65 to 65 kt, seed 3190065193: parts never; under 60 kt or over 10° never; slowest till then 58.9 kt
+ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 792 filtered out; finished in 1411.63s
+

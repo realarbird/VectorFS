@@ -1,0 +1,200 @@
+
+running 1 test
+test guided::slow_speed::earlier_guard::eg3_level_as_the_engine_weakens_nothing_lets_go ... 1. Trainer, 1157 kg, flaps 0.00, 60 to 60 kt, seed 172, keeps 0.30 from 0 s: stays on; 56.5 to 65.0 kt, most 12.3°, 584 ft low and 584 at the end; the guard from 3 s, 110 s after the first 10; the throttle moves 0.4
+    as built: LETS GO at 10.8 s, 57.3 kt, 14.0°, stall 0.82; 55.4 to 60.6 kt, most 14.0°, 53 ft low and 53 at the end; the guard from no s, 0 s after the first 10; the throttle moves 0.4
+2. Trainer, 1157 kg, flaps 0.00, 60 to 60 kt, seed 114650, keeps 0.30 from 0 s: stays on; 56.3 to 64.9 kt, most 12.4°, 581 ft low and 581 at the end; the guard from 5 s, 110 s after the first 10; the throttle moves 0.4
+    as built: stays on; 54.5 to 63.5 kt, most 13.9°, 588 ft low and 588 at the end; the guard from 12 s, 108 s after the first 10; the throttle moves 1.0
+3. Trainer, 1157 kg, flaps 0.00, 60 to 60 kt, seed 3123124719, keeps 0.30 from 0 s: stays on; 56.6 to 64.9 kt, most 12.0°, 582 ft low and 582 at the end; the guard from 3 s, 110 s after the first 10; the throttle moves 0.4
+    as built: stays on; 55.3 to 63.4 kt, most 13.1°, 588 ft low and 588 at the end; the guard from 11 s, 109 s after the first 10; the throttle moves 1.0
+4. Trainer, 1157 kg, flaps 0.00, 60 to 60 kt, seed 3190065193, keeps 0.30 from 0 s: stays on; 56.2 to 64.9 kt, most 12.3°, 582 ft low and 582 at the end; the guard from 2 s, 110 s after the first 10; the throttle moves 0.3
+    as built: stays on; 55.2 to 63.4 kt, most 13.2°, 587 ft low and 587 at the end; the guard from 10 s, 110 s after the first 10; the throttle moves 0.9
+5. Trainer, 1157 kg, flaps 0.33, 60 to 60 kt, seed 172, keeps 0.30 from 0 s: stays on; 53.8 to 62.7 kt, most 11.1°, 610 ft low and 610 at the end; the guard from 9 s, 110 s after the first 10; the throttle moves 0.9
+    as built: stays on; 51.8 to 61.0 kt, most 12.5°, 634 ft low and 634 at the end; the guard from 11 s, 109 s after the first 10; the throttle moves 2.4
+6. Trainer, 1157 kg, flaps 0.33, 60 to 60 kt, seed 114650, keeps 0.30 from 0 s: stays on; 54.5 to 62.6 kt, most 10.8°, 604 ft low and 604 at the end; the guard from 7 s, 110 s after the first 10; the throttle moves 0.7
+    as built: LETS GO at 10.8 s, 56.1 kt, 12.9°, stall 0.83; 53.9 to 59.3 kt, most 12.9°, 60 ft low and 60 at the end; the guard from no s, 0 s after the first 10; the throttle moves 0.4
+7. Trainer, 1157 kg, flaps 0.33, 60 to 60 kt, seed 3123124719, keeps 0.30 from 0 s: stays on; 55.7 to 62.6 kt, most 10.3°, 599 ft low and 599 at the end; the guard from 4 s, 110 s after the first 10; the throttle moves 0.6
+    as built: stays on; 52.2 to 61.2 kt, most 12.1°, 628 ft low and 628 at the end; the guard from 12 s, 108 s after the first 10; the throttle moves 2.6
+8. Trainer, 1157 kg, flaps 0.33, 60 to 60 kt, seed 3190065193, keeps 0.30 from 0 s: stays on; 55.2 to 62.6 kt, most 10.4°, 599 ft low and 599 at the end; the guard from 4 s, 110 s after the first 10; the throttle moves 0.6
+    as built: stays on; 52.2 to 61.0 kt, most 11.8°, 624 ft low and 624 at the end; the guard from 12 s, 108 s after the first 10; the throttle moves 2.6
+9. Trainer, 1157 kg, flaps 0.67, 60 to 60 kt, seed 172, keeps 0.33 from 0 s: stays on; 53.7 to 62.7 kt, most 8.3°, 631 ft low and 631 at the end; the guard from 8 s, 110 s after the first 10; the throttle moves 0.8
+    as built: stays on; 52.4 to 61.0 kt, most 9.4°, 655 ft low and 655 at the end; the guard from 10 s, 110 s after the first 10; the throttle moves 2.4
+10. Trainer, 1157 kg, flaps 0.67, 60 to 60 kt, seed 114650, keeps 0.33 from 0 s: stays on; 54.4 to 62.6 kt, most 7.9°, 626 ft low and 626 at the end; the guard from 7 s, 110 s after the first 10; the throttle moves 0.6
+    as built: stays on; 51.6 to 61.0 kt, most 9.7°, 647 ft low and 647 at the end; the guard from 9 s, 108 s after the first 10; the throttle moves 2.3
+11. Trainer, 1157 kg, flaps 0.67, 60 to 60 kt, seed 3123124719, keeps 0.33 from 0 s: stays on; 55.3 to 62.6 kt, most 7.5°, 623 ft low and 623 at the end; the guard from 4 s, 110 s after the first 10; the throttle moves 0.6
+    as built: stays on; 52.0 to 61.0 kt, most 9.4°, 647 ft low and 647 at the end; the guard from 11 s, 109 s after the first 10; the throttle moves 2.5
+12. Trainer, 1157 kg, flaps 0.67, 60 to 60 kt, seed 3190065193, keeps 0.33 from 0 s: stays on; 54.8 to 62.6 kt, most 7.6°, 624 ft low and 624 at the end; the guard from 4 s, 110 s after the first 10; the throttle moves 0.6
+    as built: stays on; 51.9 to 61.0 kt, most 9.3°, 645 ft low and 645 at the end; the guard from 11 s, 109 s after the first 10; the throttle moves 2.5
+13. Trainer, 1157 kg, flaps 1.00, 60 to 60 kt, seed 172, keeps 0.35 from 0 s: stays on; 55.7 to 62.6 kt, most 4.4°, 731 ft low and 731 at the end; the guard from 2 s, 110 s after the first 10; the throttle moves 0.3
+    as built: stays on; 52.3 to 60.9 kt, most 6.4°, 750 ft low and 750 at the end; the guard from 9 s, 110 s after the first 10; the throttle moves 2.3
+14. Trainer, 1157 kg, flaps 1.00, 60 to 60 kt, seed 114650, keeps 0.35 from 0 s: stays on; 54.5 to 62.6 kt, most 5.0°, 725 ft low and 725 at the end; the guard from 6 s, 110 s after the first 10; the throttle moves 0.4
+    as built: stays on; 52.2 to 61.0 kt, most 6.4°, 743 ft low and 743 at the end; the guard from 8 s, 110 s after the first 10; the throttle moves 2.3
+15. Trainer, 1157 kg, flaps 1.00, 60 to 60 kt, seed 3123124719, keeps 0.35 from 0 s: stays on; 54.2 to 62.6 kt, most 4.8°, 727 ft low and 727 at the end; the guard from 3 s, 110 s after the first 10; the throttle moves 0.5
+    as built: stays on; 51.5 to 61.0 kt, most 6.9°, 741 ft low and 741 at the end; the guard from 10 s, 110 s after the first 10; the throttle moves 2.4
+16. Trainer, 1157 kg, flaps 1.00, 60 to 60 kt, seed 3190065193, keeps 0.35 from 0 s: stays on; 53.7 to 62.5 kt, most 4.9°, 728 ft low and 728 at the end; the guard from 3 s, 110 s after the first 10; the throttle moves 0.5
+    as built: stays on; 51.4 to 61.0 kt, most 6.7°, 740 ft low and 740 at the end; the guard from 10 s, 110 s after the first 10; the throttle moves 2.4
+17. Trainer, 1027 kg, flaps 0.00, 60 to 60 kt, seed 172, keeps 0.30 from 0 s: stays on; 54.3 to 62.8 kt, most 11.8°, 472 ft low and 472 at the end; the guard from 8 s, 110 s after the first 10; the throttle moves 0.8
+    as built: stays on; 52.6 to 61.2 kt, most 12.8°, 491 ft low and 491 at the end; the guard from 16 s, 104 s after the first 10; the throttle moves 1.9
+18. Trainer, 1027 kg, flaps 0.00, 60 to 60 kt, seed 114650, keeps 0.30 from 0 s: stays on; 55.2 to 62.7 kt, most 11.7°, 462 ft low and 462 at the end; the guard from 7 s, 110 s after the first 10; the throttle moves 0.6
+    as built: stays on; 52.7 to 61.1 kt, most 12.6°, 478 ft low and 478 at the end; the guard from 15 s, 105 s after the first 10; the throttle moves 1.8
+19. Trainer, 1027 kg, flaps 0.00, 60 to 60 kt, seed 3123124719, keeps 0.30 from 0 s: stays on; 54.2 to 62.9 kt, most 11.7°, 470 ft low and 470 at the end; the guard from 10 s, 110 s after the first 10; the throttle moves 0.9
+    as built: stays on; 52.5 to 61.2 kt, most 12.9°, 484 ft low and 484 at the end; the guard from 18 s, 102 s after the first 10; the throttle moves 1.8
+20. Trainer, 1027 kg, flaps 0.00, 60 to 60 kt, seed 3190065193, keeps 0.30 from 0 s: stays on; 54.5 to 62.8 kt, most 11.7°, 467 ft low and 467 at the end; the guard from 10 s, 110 s after the first 10; the throttle moves 0.9
+    as built: stays on; 52.0 to 61.5 kt, most 13.4°, 482 ft low and 482 at the end; the guard from 17 s, 103 s after the first 10; the throttle moves 1.8
+21. Trainer, 1027 kg, flaps 0.33, 60 to 60 kt, seed 172, keeps 0.30 from 0 s: stays on; 54.2 to 62.6 kt, most 9.1°, 500 ft low and 500 at the end; the guard from 9 s, 110 s after the first 10; the throttle moves 0.9
+    as built: stays on; 51.4 to 60.8 kt, most 10.9°, 520 ft low and 520 at the end; the guard from 17 s, 103 s after the first 10; the throttle moves 2.2
+22. Trainer, 1027 kg, flaps 0.33, 60 to 60 kt, seed 114650, keeps 0.30 from 0 s: stays on; 54.8 to 62.5 kt, most 8.8°, 493 ft low and 493 at the end; the guard from 7 s, 110 s after the first 10; the throttle moves 0.7
+    as built: stays on; 51.7 to 60.9 kt, most 10.6°, 516 ft low and 516 at the end; the guard from 15 s, 105 s after the first 10; the throttle moves 2.3
+23. Trainer, 1027 kg, flaps 0.33, 60 to 60 kt, seed 3123124719, keeps 0.30 from 0 s: stays on; 55.4 to 62.5 kt, most 8.5°, 489 ft low and 489 at the end; the guard from 5 s, 110 s after the first 10; the throttle moves 0.6
+    as built: stays on; 52.1 to 61.4 kt, most 10.5°, 511 ft low and 511 at the end; the guard from 13 s, 106 s after the first 10; the throttle moves 2.4
+24. Trainer, 1027 kg, flaps 0.33, 60 to 60 kt, seed 3190065193, keeps 0.30 from 0 s: stays on; 55.1 to 62.5 kt, most 8.7°, 490 ft low and 490 at the end; the guard from 5 s, 110 s after the first 10; the throttle moves 0.6
+    as built: stays on; 52.3 to 61.2 kt, most 10.1°, 510 ft low and 510 at the end; the guard from 13 s, 106 s after the first 10; the throttle moves 2.3
+25. Trainer, 1027 kg, flaps 0.67, 60 to 60 kt, seed 172, keeps 0.33 from 0 s: stays on; 54.2 to 62.6 kt, most 6.3°, 525 ft low and 525 at the end; the guard from 9 s, 110 s after the first 10; the throttle moves 0.9
+    as built: stays on; 52.0 to 60.8 kt, most 7.8°, 540 ft low and 540 at the end; the guard from 11 s, 106 s after the first 10; the throttle moves 2.2
+26. Trainer, 1027 kg, flaps 0.67, 60 to 60 kt, seed 114650, keeps 0.33 from 0 s: stays on; 54.8 to 62.5 kt, most 5.9°, 519 ft low and 519 at the end; the guard from 7 s, 110 s after the first 10; the throttle moves 0.6
+    as built: stays on; 51.6 to 60.8 kt, most 7.9°, 536 ft low and 536 at the end; the guard from 15 s, 105 s after the first 10; the throttle moves 2.2
+27. Trainer, 1027 kg, flaps 0.67, 60 to 60 kt, seed 3123124719, keeps 0.33 from 0 s: stays on; 54.9 to 62.5 kt, most 6.0°, 517 ft low and 517 at the end; the guard from 4 s, 110 s after the first 10; the throttle moves 0.6
+    as built: stays on; 52.5 to 61.1 kt, most 7.4°, 534 ft low and 534 at the end; the guard from 12 s, 108 s after the first 10; the throttle moves 2.3
+28. Trainer, 1027 kg, flaps 0.67, 60 to 60 kt, seed 3190065193, keeps 0.33 from 0 s: stays on; 54.4 to 62.5 kt, most 5.8°, 518 ft low and 518 at the end; the guard from 4 s, 110 s after the first 10; the throttle moves 0.6
+    as built: stays on; 52.5 to 60.9 kt, most 7.1°, 533 ft low and 533 at the end; the guard from 12 s, 108 s after the first 10; the throttle moves 2.3
+29. Trainer, 1027 kg, flaps 1.00, 60 to 60 kt, seed 172, keeps 0.35 from 0 s: stays on; 55.8 to 62.5 kt, most 2.7°, 648 ft low and 648 at the end; the guard from 3 s, 110 s after the first 10; the throttle moves 0.4
+    as built: stays on; 52.5 to 60.8 kt, most 4.5°, 649 ft low and 649 at the end; the guard from 10 s, 110 s after the first 10; the throttle moves 2.1
+30. Trainer, 1027 kg, flaps 1.00, 60 to 60 kt, seed 114650, keeps 0.35 from 0 s: stays on; 54.7 to 62.5 kt, most 3.1°, 644 ft low and 644 at the end; the guard from 6 s, 110 s after the first 10; the throttle moves 0.4
+    as built: stays on; 52.0 to 60.8 kt, most 4.7°, 642 ft low and 642 at the end; the guard from 9 s, 108 s after the first 10; the throttle moves 2.0
+31. Trainer, 1027 kg, flaps 1.00, 60 to 60 kt, seed 3123124719, keeps 0.35 from 0 s: stays on; 54.2 to 62.5 kt, most 3.3°, 645 ft low and 645 at the end; the guard from 4 s, 110 s after the first 10; the throttle moves 0.6
+    as built: stays on; 52.1 to 60.8 kt, most 4.6°, 641 ft low and 641 at the end; the guard from 11 s, 109 s after the first 10; the throttle moves 2.2
+32. Trainer, 1027 kg, flaps 1.00, 60 to 60 kt, seed 3190065193, keeps 0.35 from 0 s: stays on; 53.6 to 62.4 kt, most 3.0°, 646 ft low and 646 at the end; the guard from 4 s, 110 s after the first 10; the throttle moves 0.6
+    as built: stays on; 52.1 to 60.8 kt, most 4.6°, 641 ft low and 641 at the end; the guard from 11 s, 109 s after the first 10; the throttle moves 2.2
+33. Trainer, 1157 kg, flaps 0.00, 65 to 65 kt, seed 172, keeps 0.30 from 0 s: stays on; 58.7 to 64.8 kt, most 11.6°, 570 ft low and 570 at the end; the guard from 9 s, 110 s after the first 10; the throttle moves 0.6
+    as built: stays on; 56.8 to 64.7 kt, most 12.2°, 575 ft low and 575 at the end; the guard from 15 s, 105 s after the first 10; the throttle moves 0.9
+34. Trainer, 1157 kg, flaps 0.00, 65 to 65 kt, seed 114650, keeps 0.30 from 0 s: stays on; 58.7 to 65.2 kt, most 11.9°, 561 ft low and 561 at the end; the guard from 8 s, 108 s after the first 10; the throttle moves 0.5
+    as built: stays on; 57.2 to 65.2 kt, most 11.9°, 569 ft low and 569 at the end; the guard from 14 s, 106 s after the first 10; the throttle moves 0.9
+35. Trainer, 1157 kg, flaps 0.00, 65 to 65 kt, seed 3123124719, keeps 0.30 from 0 s: stays on; 58.3 to 66.2 kt, most 11.4°, 568 ft low and 568 at the end; the guard from 11 s, 109 s after the first 10; the throttle moves 0.6
+    as built: stays on; 56.5 to 66.2 kt, most 12.1°, 571 ft low and 571 at the end; the guard from 17 s, 103 s after the first 10; the throttle moves 0.8
+36. Trainer, 1157 kg, flaps 0.00, 65 to 65 kt, seed 3190065193, keeps 0.30 from 0 s: stays on; 58.2 to 66.5 kt, most 11.4°, 567 ft low and 567 at the end; the guard from 11 s, 109 s after the first 10; the throttle moves 0.6
+    as built: stays on; 57.4 to 66.5 kt, most 11.8°, 571 ft low and 571 at the end; the guard from 12 s, 108 s after the first 10; the throttle moves 0.9
+37. Trainer, 1157 kg, flaps 0.33, 65 to 65 kt, seed 172, keeps 0.30 from 0 s: stays on; 57.2 to 64.9 kt, most 9.4°, 592 ft low and 592 at the end; the guard from 10 s, 110 s after the first 10; the throttle moves 0.5
+    as built: stays on; 56.5 to 64.9 kt, most 9.6°, 592 ft low and 592 at the end; the guard from 11 s, 106 s after the first 10; the throttle moves 0.6
+38. Trainer, 1157 kg, flaps 0.33, 65 to 65 kt, seed 114650, keeps 0.30 from 0 s: stays on; 57.3 to 64.2 kt, most 9.5°, 585 ft low and 585 at the end; the guard from 9 s, 109 s after the first 10; the throttle moves 0.5
+    as built: stays on; 56.3 to 64.2 kt, most 9.8°, 588 ft low and 588 at the end; the guard from 14 s, 106 s after the first 10; the throttle moves 0.6
+39. Trainer, 1157 kg, flaps 0.33, 65 to 65 kt, seed 3123124719, keeps 0.30 from 0 s: stays on; 57.2 to 66.4 kt, most 9.5°, 586 ft low and 586 at the end; the guard from 12 s, 108 s after the first 10; the throttle moves 0.7
+    as built: stays on; 56.7 to 66.4 kt, most 9.6°, 587 ft low and 587 at the end; the guard from 12 s, 107 s after the first 10; the throttle moves 0.8
+40. Trainer, 1157 kg, flaps 0.33, 65 to 65 kt, seed 3190065193, keeps 0.30 from 0 s: stays on; 57.2 to 66.2 kt, most 9.4°, 585 ft low and 585 at the end; the guard from 12 s, 108 s after the first 10; the throttle moves 0.6
+    as built: stays on; 56.6 to 66.2 kt, most 9.8°, 586 ft low and 586 at the end; the guard from 12 s, 107 s after the first 10; the throttle moves 0.7
+41. Trainer, 1157 kg, flaps 0.67, 65 to 65 kt, seed 172, keeps 0.33 from 0 s: stays on; 57.3 to 64.5 kt, most 6.6°, 620 ft low and 620 at the end; the guard from 9 s, 110 s after the first 10; the throttle moves 0.5
+    as built: stays on; 56.7 to 64.5 kt, most 6.7°, 621 ft low and 621 at the end; the guard from 10 s, 109 s after the first 10; the throttle moves 0.6
+42. Trainer, 1157 kg, flaps 0.67, 65 to 65 kt, seed 114650, keeps 0.33 from 0 s: stays on; 57.3 to 63.6 kt, most 6.6°, 613 ft low and 613 at the end; the guard from 8 s, 110 s after the first 10; the throttle moves 0.4
+    as built: stays on; 56.2 to 63.6 kt, most 7.0°, 613 ft low and 613 at the end; the guard from 9 s, 106 s after the first 10; the throttle moves 0.5
+43. Trainer, 1157 kg, flaps 0.67, 65 to 65 kt, seed 3123124719, keeps 0.33 from 0 s: stays on; 56.9 to 66.0 kt, most 6.8°, 613 ft low and 613 at the end; the guard from 11 s, 109 s after the first 10; the throttle moves 0.6
+    as built: stays on; 56.6 to 66.0 kt, most 6.8°, 613 ft low and 613 at the end; the guard from 11 s, 109 s after the first 10; the throttle moves 0.7
+44. Trainer, 1157 kg, flaps 0.67, 65 to 65 kt, seed 3190065193, keeps 0.33 from 0 s: stays on; 57.0 to 65.7 kt, most 6.6°, 613 ft low and 613 at the end; the guard from 11 s, 109 s after the first 10; the throttle moves 0.7
+    as built: stays on; 56.7 to 65.7 kt, most 6.9°, 613 ft low and 613 at the end; the guard from 11 s, 109 s after the first 10; the throttle moves 0.7
+45. Trainer, 1157 kg, flaps 1.00, 65 to 65 kt, seed 172, keeps 0.35 from 0 s: stays on; 57.2 to 64.3 kt, most 3.9°, 730 ft low and 730 at the end; the guard from 9 s, 110 s after the first 10; the throttle moves 0.4
+    as built: stays on; 56.5 to 64.2 kt, most 3.9°, 731 ft low and 731 at the end; the guard from 9 s, 110 s after the first 10; the throttle moves 0.5
+46. Trainer, 1157 kg, flaps 1.00, 65 to 65 kt, seed 114650, keeps 0.35 from 0 s: stays on; 57.4 to 63.0 kt, most 3.8°, 725 ft low and 725 at the end; the guard from 7 s, 110 s after the first 10; the throttle moves 0.3
+    as built: stays on; 56.5 to 63.0 kt, most 3.9°, 725 ft low and 725 at the end; the guard from 7 s, 109 s after the first 10; the throttle moves 0.5
+47. Trainer, 1157 kg, flaps 1.00, 65 to 65 kt, seed 3123124719, keeps 0.35 from 0 s: stays on; 57.3 to 65.7 kt, most 3.7°, 722 ft low and 722 at the end; the guard from 5 s, 110 s after the first 10; the throttle moves 0.4
+    as built: stays on; 56.4 to 65.7 kt, most 4.1°, 723 ft low and 723 at the end; the guard from 10 s, 110 s after the first 10; the throttle moves 0.5
+48. Trainer, 1157 kg, flaps 1.00, 65 to 65 kt, seed 3190065193, keeps 0.35 from 0 s: stays on; 57.3 to 65.5 kt, most 3.7°, 723 ft low and 723 at the end; the guard from 5 s, 110 s after the first 10; the throttle moves 0.4
+    as built: stays on; 56.4 to 65.5 kt, most 3.9°, 723 ft low and 723 at the end; the guard from 11 s, 109 s after the first 10; the throttle moves 0.5
+49. Trainer, 1027 kg, flaps 0.00, 65 to 65 kt, seed 172, keeps 0.30 from 0 s: stays on; 57.3 to 64.5 kt, most 10.5°, 456 ft low and 456 at the end; the guard from 16 s, 104 s after the first 10; the throttle moves 0.8
+    as built: stays on; 56.9 to 64.5 kt, most 10.7°, 458 ft low and 458 at the end; the guard from 16 s, 104 s after the first 10; the throttle moves 0.8
+50. Trainer, 1027 kg, flaps 0.00, 65 to 65 kt, seed 114650, keeps 0.30 from 0 s: stays on; 57.6 to 65.2 kt, most 10.5°, 449 ft low and 449 at the end; the guard from 14 s, 106 s after the first 10; the throttle moves 0.7
+    as built: stays on; 57.2 to 65.2 kt, most 10.6°, 451 ft low and 451 at the end; the guard from 15 s, 104 s after the first 10; the throttle moves 0.8
+51. Trainer, 1027 kg, flaps 0.00, 65 to 65 kt, seed 3123124719, keeps 0.30 from 0 s: stays on; 57.6 to 66.2 kt, most 10.5°, 452 ft low and 452 at the end; the guard from 12 s, 108 s after the first 10; the throttle moves 0.6
+    as built: stays on; 57.0 to 66.2 kt, most 10.6°, 456 ft low and 456 at the end; the guard from 18 s, 102 s after the first 10; the throttle moves 0.8
+52. Trainer, 1027 kg, flaps 0.00, 65 to 65 kt, seed 3190065193, keeps 0.30 from 0 s: stays on; 57.6 to 66.5 kt, most 10.5°, 451 ft low and 451 at the end; the guard from 12 s, 108 s after the first 10; the throttle moves 0.6
+    as built: stays on; 56.7 to 66.5 kt, most 11.0°, 453 ft low and 453 at the end; the guard from 18 s, 102 s after the first 10; the throttle moves 0.8
+53. Trainer, 1027 kg, flaps 0.33, 65 to 65 kt, seed 172, keeps 0.30 from 0 s: stays on; 57.4 to 65.1 kt, most 7.7°, 487 ft low and 487 at the end; the guard from 11 s, 109 s after the first 10; the throttle moves 0.6
+    as built: stays on; 56.6 to 65.1 kt, most 8.1°, 489 ft low and 489 at the end; the guard from 17 s, 103 s after the first 10; the throttle moves 0.7
+54. Trainer, 1027 kg, flaps 0.33, 65 to 65 kt, seed 114650, keeps 0.30 from 0 s: stays on; 56.9 to 64.3 kt, most 7.9°, 484 ft low and 484 at the end; the guard from 15 s, 105 s after the first 10; the throttle moves 0.8
+    as built: stays on; 56.9 to 64.3 kt, most 7.9°, 485 ft low and 485 at the end; the guard from 15 s, 105 s after the first 10; the throttle moves 0.7
+55. Trainer, 1027 kg, flaps 0.33, 65 to 65 kt, seed 3123124719, keeps 0.30 from 0 s: stays on; 57.4 to 66.6 kt, most 7.7°, 483 ft low and 483 at the end; the guard from 12 s, 108 s after the first 10; the throttle moves 0.7
+    as built: stays on; 57.1 to 66.6 kt, most 8.0°, 483 ft low and 483 at the end; the guard from 13 s, 104 s after the first 10; the throttle moves 0.9
+56. Trainer, 1027 kg, flaps 0.33, 65 to 65 kt, seed 3190065193, keeps 0.30 from 0 s: stays on; 57.4 to 66.4 kt, most 7.7°, 483 ft low and 483 at the end; the guard from 12 s, 108 s after the first 10; the throttle moves 0.7
+    as built: stays on; 57.0 to 66.4 kt, most 7.9°, 483 ft low and 483 at the end; the guard from 13 s, 104 s after the first 10; the throttle moves 0.8
+57. Trainer, 1027 kg, flaps 0.67, 65 to 65 kt, seed 172, keeps 0.33 from 0 s: stays on; 57.4 to 64.9 kt, most 4.9°, 519 ft low and 519 at the end; the guard from 10 s, 110 s after the first 10; the throttle moves 0.5
+    as built: stays on; 57.1 to 64.9 kt, most 5.1°, 519 ft low and 519 at the end; the guard from 11 s, 106 s after the first 10; the throttle moves 0.7
+58. Trainer, 1027 kg, flaps 0.67, 65 to 65 kt, seed 114650, keeps 0.33 from 0 s: stays on; 57.5 to 63.9 kt, most 4.9°, 512 ft low and 512 at the end; the guard from 9 s, 110 s after the first 10; the throttle moves 0.5
+    as built: stays on; 56.8 to 63.9 kt, most 5.2°, 513 ft low and 513 at the end; the guard from 14 s, 106 s after the first 10; the throttle moves 0.6
+59. Trainer, 1027 kg, flaps 0.67, 65 to 65 kt, seed 3123124719, keeps 0.33 from 0 s: stays on; 57.4 to 66.3 kt, most 4.9°, 514 ft low and 514 at the end; the guard from 12 s, 108 s after the first 10; the throttle moves 0.7
+    as built: stays on; 57.2 to 66.3 kt, most 5.0°, 514 ft low and 514 at the end; the guard from 12 s, 107 s after the first 10; the throttle moves 0.8
+60. Trainer, 1027 kg, flaps 0.67, 65 to 65 kt, seed 3190065193, keeps 0.33 from 0 s: stays on; 57.5 to 66.1 kt, most 4.9°, 514 ft low and 514 at the end; the guard from 12 s, 108 s after the first 10; the throttle moves 0.7
+    as built: stays on; 57.0 to 66.1 kt, most 5.1°, 514 ft low and 514 at the end; the guard from 12 s, 107 s after the first 10; the throttle moves 0.7
+61. Trainer, 1027 kg, flaps 1.00, 65 to 65 kt, seed 172, keeps 0.35 from 0 s: stays on; 57.5 to 64.8 kt, most 2.1°, 644 ft low and 644 at the end; the guard from 9 s, 110 s after the first 10; the throttle moves 0.4
+    as built: stays on; 56.8 to 64.7 kt, most 2.1°, 644 ft low and 644 at the end; the guard from 9 s, 110 s after the first 10; the throttle moves 0.5
+62. Trainer, 1027 kg, flaps 1.00, 65 to 65 kt, seed 114650, keeps 0.35 from 0 s: stays on; 57.5 to 63.3 kt, most 2.1°, 638 ft low and 638 at the end; the guard from 8 s, 110 s after the first 10; the throttle moves 0.4
+    as built: stays on; 57.0 to 63.3 kt, most 2.2°, 638 ft low and 638 at the end; the guard from 8 s, 108 s after the first 10; the throttle moves 0.5
+63. Trainer, 1027 kg, flaps 1.00, 65 to 65 kt, seed 3123124719, keeps 0.35 from 0 s: stays on; 57.0 to 66.2 kt, most 2.2°, 637 ft low and 637 at the end; the guard from 11 s, 109 s after the first 10; the throttle moves 0.6
+    as built: stays on; 56.9 to 66.2 kt, most 2.3°, 637 ft low and 637 at the end; the guard from 11 s, 109 s after the first 10; the throttle moves 0.6
+64. Trainer, 1027 kg, flaps 1.00, 65 to 65 kt, seed 3190065193, keeps 0.35 from 0 s: stays on; 57.1 to 66.0 kt, most 2.1°, 637 ft low and 637 at the end; the guard from 11 s, 109 s after the first 10; the throttle moves 0.7
+    as built: stays on; 57.0 to 65.9 kt, most 2.2°, 638 ft low and 638 at the end; the guard from 11 s, 109 s after the first 10; the throttle moves 0.6
+65. Trainer, 1157 kg, flaps 0.00, 75 to 75 kt, seed 172, keeps 0.30 from 0 s: stays on; 59.5 to 74.1 kt, most 10.9°, 518 ft low and 518 at the end; the guard from 46 s, 70 s after the first 10; the throttle moves 0.6
+    as built: stays on; 59.5 to 74.1 kt, most 10.9°, 518 ft low and 518 at the end; the guard from 46 s, 70 s after the first 10; the throttle moves 0.6
+66. Trainer, 1157 kg, flaps 0.00, 75 to 75 kt, seed 114650, keeps 0.30 from 0 s: stays on; 59.9 to 75.1 kt, most 10.9°, 513 ft low and 513 at the end; the guard from 44 s, 69 s after the first 10; the throttle moves 0.6
+    as built: stays on; 59.9 to 75.1 kt, most 10.9°, 513 ft low and 513 at the end; the guard from 44 s, 69 s after the first 10; the throttle moves 0.6
+67. Trainer, 1157 kg, flaps 0.00, 75 to 75 kt, seed 3123124719, keeps 0.30 from 0 s: stays on; 59.7 to 76.2 kt, most 10.9°, 515 ft low and 515 at the end; the guard from 41 s, 69 s after the first 10; the throttle moves 0.6
+    as built: stays on; 59.7 to 76.2 kt, most 10.9°, 515 ft low and 515 at the end; the guard from 41 s, 69 s after the first 10; the throttle moves 0.6
+68. Trainer, 1157 kg, flaps 0.00, 75 to 75 kt, seed 3190065193, keeps 0.30 from 0 s: stays on; 59.9 to 76.5 kt, most 10.9°, 514 ft low and 514 at the end; the guard from 40 s, 70 s after the first 10; the throttle moves 0.6
+    as built: stays on; 59.9 to 76.5 kt, most 10.9°, 514 ft low and 514 at the end; the guard from 40 s, 70 s after the first 10; the throttle moves 0.6
+69. Trainer, 1157 kg, flaps 0.33, 75 to 75 kt, seed 172, keeps 0.30 from 0 s: stays on; 57.7 to 75.1 kt, most 9.2°, 538 ft low and 538 at the end; the guard from 54 s, 58 s after the first 10; the throttle moves 0.5
+    as built: stays on; 57.7 to 75.1 kt, most 9.2°, 538 ft low and 538 at the end; the guard from 54 s, 58 s after the first 10; the throttle moves 0.5
+70. Trainer, 1157 kg, flaps 0.33, 75 to 75 kt, seed 114650, keeps 0.30 from 0 s: stays on; 57.6 to 74.0 kt, most 9.3°, 532 ft low and 532 at the end; the guard from 60 s, 59 s after the first 10; the throttle moves 0.5
+    as built: stays on; 57.6 to 74.0 kt, most 9.3°, 532 ft low and 532 at the end; the guard from 60 s, 59 s after the first 10; the throttle moves 0.5
+71. Trainer, 1157 kg, flaps 0.33, 75 to 75 kt, seed 3123124719, keeps 0.30 from 0 s: stays on; 57.7 to 76.6 kt, most 9.3°, 531 ft low and 531 at the end; the guard from 56 s, 58 s after the first 10; the throttle moves 0.6
+    as built: stays on; 57.7 to 76.6 kt, most 9.3°, 531 ft low and 531 at the end; the guard from 56 s, 58 s after the first 10; the throttle moves 0.6
+72. Trainer, 1157 kg, flaps 0.33, 75 to 75 kt, seed 3190065193, keeps 0.30 from 0 s: stays on; 57.7 to 76.5 kt, most 9.3°, 531 ft low and 531 at the end; the guard from 56 s, 58 s after the first 10; the throttle moves 0.6
+    as built: stays on; 57.7 to 76.5 kt, most 9.3°, 531 ft low and 531 at the end; the guard from 56 s, 58 s after the first 10; the throttle moves 0.6
+73. Trainer, 1157 kg, flaps 0.67, 75 to 75 kt, seed 172, keeps 0.33 from 0 s: stays on; 57.5 to 74.6 kt, most 6.5°, 567 ft low and 567 at the end; the guard from 53 s, 65 s after the first 10; the throttle moves 0.4
+    as built: stays on; 57.5 to 74.6 kt, most 6.5°, 567 ft low and 567 at the end; the guard from 53 s, 65 s after the first 10; the throttle moves 0.4
+74. Trainer, 1157 kg, flaps 0.67, 75 to 75 kt, seed 114650, keeps 0.33 from 0 s: stays on; 57.6 to 72.8 kt, most 6.5°, 561 ft low and 561 at the end; the guard from 51 s, 65 s after the first 10; the throttle moves 0.4
+    as built: stays on; 57.6 to 72.8 kt, most 6.5°, 561 ft low and 561 at the end; the guard from 51 s, 65 s after the first 10; the throttle moves 0.4
+75. Trainer, 1157 kg, flaps 0.67, 75 to 75 kt, seed 3123124719, keeps 0.33 from 0 s: stays on; 57.4 to 76.2 kt, most 6.6°, 559 ft low and 559 at the end; the guard from 55 s, 65 s after the first 10; the throttle moves 0.5
+    as built: stays on; 57.4 to 76.2 kt, most 6.6°, 559 ft low and 559 at the end; the guard from 55 s, 65 s after the first 10; the throttle moves 0.5
+76. Trainer, 1157 kg, flaps 0.67, 75 to 75 kt, seed 3190065193, keeps 0.33 from 0 s: stays on; 57.4 to 76.0 kt, most 6.6°, 558 ft low and 558 at the end; the guard from 56 s, 64 s after the first 10; the throttle moves 0.5
+    as built: stays on; 57.4 to 76.0 kt, most 6.6°, 558 ft low and 558 at the end; the guard from 56 s, 64 s after the first 10; the throttle moves 0.5
+77. Trainer, 1157 kg, flaps 1.00, 75 to 75 kt, seed 172, keeps 0.35 from 0 s: stays on; 57.4 to 74.3 kt, most 3.7°, 687 ft low and 687 at the end; the guard from 37 s, 76 s after the first 10; the throttle moves 0.3
+    as built: stays on; 57.4 to 74.3 kt, most 3.7°, 687 ft low and 687 at the end; the guard from 37 s, 76 s after the first 10; the throttle moves 0.3
+78. Trainer, 1157 kg, flaps 1.00, 75 to 75 kt, seed 114650, keeps 0.35 from 0 s: stays on; 57.4 to 72.1 kt, most 3.7°, 682 ft low and 682 at the end; the guard from 42 s, 78 s after the first 10; the throttle moves 0.2
+    as built: stays on; 57.4 to 72.1 kt, most 3.7°, 682 ft low and 682 at the end; the guard from 42 s, 78 s after the first 10; the throttle moves 0.2
+79. Trainer, 1157 kg, flaps 1.00, 75 to 75 kt, seed 3123124719, keeps 0.35 from 0 s: stays on; 57.4 to 75.8 kt, most 3.7°, 682 ft low and 682 at the end; the guard from 39 s, 80 s after the first 10; the throttle moves 0.4
+    as built: stays on; 57.4 to 75.8 kt, most 3.7°, 682 ft low and 682 at the end; the guard from 39 s, 80 s after the first 10; the throttle moves 0.4
+80. Trainer, 1157 kg, flaps 1.00, 75 to 75 kt, seed 3190065193, keeps 0.35 from 0 s: stays on; 57.3 to 75.6 kt, most 3.7°, 682 ft low and 682 at the end; the guard from 39 s, 80 s after the first 10; the throttle moves 0.3
+    as built: stays on; 57.3 to 75.6 kt, most 3.7°, 682 ft low and 682 at the end; the guard from 39 s, 80 s after the first 10; the throttle moves 0.3
+81. Trainer, 1027 kg, flaps 0.00, 75 to 75 kt, seed 172, keeps 0.30 from 0 s: stays on; 58.5 to 73.9 kt, most 10.1°, 418 ft low and 418 at the end; the guard from 70 s, 42 s after the first 10; the throttle moves 0.6
+    as built: stays on; 58.5 to 73.9 kt, most 10.1°, 418 ft low and 418 at the end; the guard from 70 s, 42 s after the first 10; the throttle moves 0.6
+82. Trainer, 1027 kg, flaps 0.00, 75 to 75 kt, seed 114650, keeps 0.30 from 0 s: stays on; 58.4 to 75.0 kt, most 10.2°, 410 ft low and 410 at the end; the guard from 71 s, 40 s after the first 10; the throttle moves 0.6
+    as built: stays on; 58.4 to 75.0 kt, most 10.2°, 410 ft low and 410 at the end; the guard from 71 s, 40 s after the first 10; the throttle moves 0.6
+83. Trainer, 1027 kg, flaps 0.00, 75 to 75 kt, seed 3123124719, keeps 0.30 from 0 s: stays on; 58.4 to 76.2 kt, most 10.2°, 416 ft low and 416 at the end; the guard from 72 s, 41 s after the first 10; the throttle moves 0.6
+    as built: stays on; 58.4 to 76.2 kt, most 10.2°, 416 ft low and 416 at the end; the guard from 72 s, 41 s after the first 10; the throttle moves 0.6
+84. Trainer, 1027 kg, flaps 0.00, 75 to 75 kt, seed 3190065193, keeps 0.30 from 0 s: stays on; 58.5 to 76.5 kt, most 10.1°, 414 ft low and 414 at the end; the guard from 72 s, 40 s after the first 10; the throttle moves 0.7
+    as built: stays on; 58.5 to 76.5 kt, most 10.1°, 414 ft low and 414 at the end; the guard from 72 s, 40 s after the first 10; the throttle moves 0.7
+85. Trainer, 1027 kg, flaps 0.33, 75 to 75 kt, seed 172, keeps 0.30 from 0 s: stays on; 58.2 to 75.2 kt, most 7.4°, 450 ft low and 450 at the end; the guard from 63 s, 46 s after the first 10; the throttle moves 0.6
+    as built: stays on; 58.2 to 75.2 kt, most 7.4°, 450 ft low and 450 at the end; the guard from 63 s, 46 s after the first 10; the throttle moves 0.6
+86. Trainer, 1027 kg, flaps 0.33, 75 to 75 kt, seed 114650, keeps 0.30 from 0 s: stays on; 58.2 to 73.5 kt, most 7.4°, 444 ft low and 444 at the end; the guard from 69 s, 46 s after the first 10; the throttle moves 0.5
+    as built: stays on; 58.2 to 73.5 kt, most 7.4°, 444 ft low and 444 at the end; the guard from 69 s, 46 s after the first 10; the throttle moves 0.5
+87. Trainer, 1027 kg, flaps 0.33, 75 to 75 kt, seed 3123124719, keeps 0.30 from 0 s: stays on; 58.2 to 76.8 kt, most 7.4°, 444 ft low and 444 at the end; the guard from 65 s, 46 s after the first 10; the throttle moves 0.7
+    as built: stays on; 58.2 to 76.8 kt, most 7.4°, 444 ft low and 444 at the end; the guard from 65 s, 46 s after the first 10; the throttle moves 0.7
+88. Trainer, 1027 kg, flaps 0.33, 75 to 75 kt, seed 3190065193, keeps 0.30 from 0 s: stays on; 58.2 to 76.6 kt, most 7.4°, 444 ft low and 444 at the end; the guard from 66 s, 46 s after the first 10; the throttle moves 0.7
+    as built: stays on; 58.2 to 76.6 kt, most 7.4°, 444 ft low and 444 at the end; the guard from 66 s, 46 s after the first 10; the throttle moves 0.7
+89. Trainer, 1027 kg, flaps 0.67, 75 to 75 kt, seed 172, keeps 0.33 from 0 s: stays on; 57.9 to 75.0 kt, most 4.7°, 488 ft low and 488 at the end; the guard from 62 s, 55 s after the first 10; the throttle moves 0.5
+    as built: stays on; 57.9 to 75.0 kt, most 4.7°, 488 ft low and 488 at the end; the guard from 62 s, 55 s after the first 10; the throttle moves 0.5
+90. Trainer, 1027 kg, flaps 0.67, 75 to 75 kt, seed 114650, keeps 0.33 from 0 s: stays on; 58.0 to 72.8 kt, most 4.7°, 483 ft low and 483 at the end; the guard from 60 s, 55 s after the first 10; the throttle moves 0.4
+    as built: stays on; 58.0 to 72.8 kt, most 4.7°, 483 ft low and 483 at the end; the guard from 60 s, 55 s after the first 10; the throttle moves 0.4
+91. Trainer, 1027 kg, flaps 0.67, 75 to 75 kt, seed 3123124719, keeps 0.33 from 0 s: stays on; 58.1 to 76.5 kt, most 4.7°, 483 ft low and 483 at the end; the guard from 57 s, 55 s after the first 10; the throttle moves 0.6
+    as built: stays on; 58.1 to 76.5 kt, most 4.7°, 483 ft low and 483 at the end; the guard from 57 s, 55 s after the first 10; the throttle moves 0.6
+92. Trainer, 1027 kg, flaps 0.67, 75 to 75 kt, seed 3190065193, keeps 0.33 from 0 s: stays on; 58.0 to 76.3 kt, most 4.7°, 483 ft low and 483 at the end; the guard from 57 s, 55 s after the first 10; the throttle moves 0.6
+    as built: stays on; 58.0 to 76.3 kt, most 4.7°, 483 ft low and 483 at the end; the guard from 57 s, 55 s after the first 10; the throttle moves 0.6
+93. Trainer, 1027 kg, flaps 1.00, 75 to 75 kt, seed 172, keeps 0.35 from 0 s: stays on; 57.5 to 74.7 kt, most 2.1°, 618 ft low and 618 at the end; the guard from 45 s, 75 s after the first 10; the throttle moves 0.3
+    as built: stays on; 57.5 to 74.7 kt, most 2.1°, 618 ft low and 618 at the end; the guard from 45 s, 75 s after the first 10; the throttle moves 0.3
+94. Trainer, 1027 kg, flaps 1.00, 75 to 75 kt, seed 114650, keeps 0.35 from 0 s: stays on; 57.5 to 72.5 kt, most 2.1°, 614 ft low and 614 at the end; the guard from 43 s, 76 s after the first 10; the throttle moves 0.3
+    as built: stays on; 57.5 to 72.5 kt, most 2.1°, 614 ft low and 614 at the end; the guard from 43 s, 76 s after the first 10; the throttle moves 0.3
+95. Trainer, 1027 kg, flaps 1.00, 75 to 75 kt, seed 3123124719, keeps 0.35 from 0 s: stays on; 57.4 to 76.2 kt, most 2.0°, 612 ft low and 612 at the end; the guard from 47 s, 73 s after the first 10; the throttle moves 0.4
+    as built: stays on; 57.4 to 76.2 kt, most 2.0°, 612 ft low and 612 at the end; the guard from 47 s, 73 s after the first 10; the throttle moves 0.4
+96. Trainer, 1027 kg, flaps 1.00, 75 to 75 kt, seed 3190065193, keeps 0.35 from 0 s: stays on; 57.4 to 76.0 kt, most 2.1°, 613 ft low and 613 at the end; the guard from 47 s, 73 s after the first 10; the throttle moves 0.4
+    as built: stays on; 57.4 to 76.0 kt, most 2.1°, 613 ft low and 613 at the end; the guard from 47 s, 73 s after the first 10; the throttle moves 0.4
+as planned: 0 of 96 let go, 0 for the gyros; 53.6 to 76.8 kt, 12.4° at most; 731 ft low at most, 731 at the end; the guard begins in 96, after 2 to 72 s, and has work for 110 s at most after the first 10; the throttle moves 0.3 a minute
+as built: 2 of 96 let go, 0 for the gyros; 51.4 to 76.8 kt, 14.0° at most; 750 ft low at most, 750 at the end; the guard begins in 94, after 7 to 72 s, and has work for 110 s at most after the first 10; the throttle moves 0.5 a minute
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 794 filtered out; finished in 683.27s
+

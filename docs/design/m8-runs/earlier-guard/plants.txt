@@ -1,0 +1,37 @@
+none: 0 fail, 22 pass 
+no throttle added: 5 fail, 17 pass  
+    tests::the_heading_s_gain_is_halved_only_while_the_third_law_s_guard_is_at_work 
+    tests::the_throttle_added_is_forgotten_with_the_airspeed_let_go 
+    tests::throttle_is_added_for_the_wing_past_its_limit_and_all_of_it_while_the_ceiling_holds 
+    slow_speed::earlier_guard::eg11_a_flight_with_throttle_added_replays_and_resumes 
+    slow_speed::earlier_guard::eg1_3_4_6_and_8_the_guard_begins_before_the_throttle_is_at_its_stop
+three times as strong: 6 fail, 16 pass  
+    tests::the_heading_s_gain_is_halved_only_while_the_third_law_s_guard_is_at_work 
+    tests::the_throttle_added_is_forgotten_with_the_airspeed_let_go 
+    tests::throttle_is_added_for_the_wing_past_its_limit_and_all_of_it_while_the_ceiling_holds 
+    slow_speed::gate_1_it_holds_60_kt_in_light_turbulence 
+    slow_speed::gate_4_its_swings_die_out 
+    slow_speed::gates_3_and_5_slowed_down_and_with_no_power_left_it_stays_on
+not smoothed: 2 fail, 20 pass  
+    tests::a_climb_gives_way_to_60_kt_and_the_heading_s_gain_is_calmer_only_under_the_ceiling 
+    tests::throttle_is_added_for_the_wing_past_its_limit_and_all_of_it_while_the_ceiling_holds
+taken back at once: 1 fail, 21 pass  
+    tests::throttle_is_added_for_the_wing_past_its_limit_and_all_of_it_while_the_ceiling_holds
+not held at the stop while the ceiling holds: 1 fail, 21 pass  
+    tests::throttle_is_added_for_the_wing_past_its_limit_and_all_of_it_while_the_ceiling_holds
+added inside the limit too: 2 fail, 20 pass  
+    slow_speed::earlier_guard::eg9_it_flies_as_built_until_the_wing_is_past_its_limit_and_with_spd_off 
+    slow_speed::gate_2_an_approach_with_full_flaps_is_flown_as_the_second_law_did
+added on law 2: 1 fail, 21 pass  
+    tests::the_throttle_added_is_forgotten_with_the_airspeed_let_go
+added with SPD off: 2 fail, 20 pass  
+    tests::the_throttle_added_is_forgotten_with_the_airspeed_let_go 
+    slow_speed::earlier_guard::eg9_it_flies_as_built_until_the_wing_is_past_its_limit_and_with_spd_off
+kept with SPD off: 1 fail, 21 pass  
+    tests::the_throttle_added_is_forgotten_with_the_airspeed_let_go
+kept over a switch-off: 1 fail, 21 pass  
+    tests::the_throttle_added_is_forgotten_with_the_airspeed_let_go
+calmer with SPD on whatever the throttle: 3 fail, 19 pass  
+    tests::a_climb_gives_way_to_60_kt_and_the_heading_s_gain_is_calmer_only_under_the_ceiling 
+    tests::the_heading_s_gain_is_halved_only_while_the_third_law_s_guard_is_at_work 
+    slow_speed::gate_2_from_65_kt_it_flies_as_the_second_law_did

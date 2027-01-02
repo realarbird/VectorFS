@@ -1,0 +1,14 @@
+
+running 1 test
+test panel::coupled::low_speed::speed_held::told_an_approach_whose_engine_weakens_at_1_000_ft ... 0: 55.8 kt at the slowest; on the course and the slope, LOW SPD false 0.0 s after, at 1000 ft; on the course and the slope, LOW SPD true 13.7 s after, at 912 ft; it let go 136 s after, at 200 ft
+1: 55.9 kt at the slowest; on the course and the slope, LOW SPD false 0.0 s after, at 1000 ft; on the course and the slope, LOW SPD true 12.6 s after, at 920 ft; it let go 136 s after, at 200 ft
+2: 56.0 kt at the slowest; on the course and the slope, LOW SPD false 0.0 s after, at 1000 ft; on the course and the slope, LOW SPD true 16.1 s after, at 904 ft; it let go 137 s after, at 200 ft
+3: 55.7 kt at the slowest; on the course and the slope, LOW SPD false 0.0 s after, at 1000 ft; on the course and the slope, LOW SPD true 12.4 s after, at 921 ft; it let go 136 s after, at 200 ft
+4: 56.3 kt at the slowest; on the course and the slope, LOW SPD false 0.0 s after, at 1000 ft; on the course and the slope, LOW SPD true 13.9 s after, at 910 ft; it let go 146 s after, at 200 ft
+5: 56.0 kt at the slowest; on the course and the slope, LOW SPD false 0.0 s after, at 1000 ft; on the course and the slope, LOW SPD true 17.4 s after, at 895 ft; it let go 146 s after, at 200 ft
+6: 56.1 kt at the slowest; on the course and the slope, LOW SPD false 0.0 s after, at 1000 ft; on the course and the slope, LOW SPD true 16.1 s after, at 903 ft; it let go 146 s after, at 200 ft
+7: 55.8 kt at the slowest; on the course and the slope, LOW SPD false 0.0 s after, at 1000 ft; on the course and the slope, LOW SPD true 17.0 s after, at 896 ft; it let go 146 s after, at 200 ft
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 281 filtered out; finished in 73.81s
+

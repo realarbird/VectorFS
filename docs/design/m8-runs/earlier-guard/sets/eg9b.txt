@@ -1,0 +1,21 @@
+
+running 1 test
+test guided::slow_speed::earlier_guard::eg9b_as_the_flaps_go_out_in_every_flight_it_gets_no_slower ... Trainer, 1157 kg, flaps 0.33, 65 to 65 kt, still: 62.68 kt and as built 62.68, 0.0 ft apart at most, 0.00 of throttle added
+Trainer, 1157 kg, flaps 0.67, 65 to 65 kt, still: 60.46 kt and as built 60.46, 0.0 ft apart at most, 0.00 of throttle added
+Trainer, 1157 kg, flaps 1.00, 65 to 65 kt, still: 58.84 kt and as built 58.74, 1.7 ft apart at most, 0.08 of throttle added
+Trainer, 1027 kg, flaps 0.33, 65 to 65 kt, still: 62.74 kt and as built 62.74, 0.0 ft apart at most, 0.00 of throttle added
+Trainer, 1027 kg, flaps 0.67, 65 to 65 kt, still: 60.58 kt and as built 60.58, 0.0 ft apart at most, 0.00 of throttle added
+Trainer, 1027 kg, flaps 1.00, 65 to 65 kt, still: 59.00 kt and as built 58.93, 1.2 ft apart at most, 0.06 of throttle added
+approach, 251 kg aboard, 90 kt, seed 172: 82.37 kt and as built 82.37, 0.0 ft apart at most, 0.00 of throttle added
+approach, 251 kg aboard, 65 kt, seed 172: 58.87 kt and as built 58.78, 1.7 ft apart at most, 0.08 of throttle added
+approach, 251 kg aboard, 65 kt, seed 114650: 58.87 kt and as built 58.78, 1.7 ft apart at most, 0.08 of throttle added
+approach, 251 kg aboard, 65 kt, seed 3123124719: 58.87 kt and as built 58.78, 1.7 ft apart at most, 0.08 of throttle added
+approach, 251 kg aboard, 65 kt, seed 3190065193: 58.87 kt and as built 58.78, 1.7 ft apart at most, 0.08 of throttle added
+approach, 121 kg aboard, 65 kt, seed 172: 59.04 kt and as built 58.97, 1.4 ft apart at most, 0.06 of throttle added
+approach, 121 kg aboard, 65 kt, seed 114650: 59.04 kt and as built 58.97, 1.4 ft apart at most, 0.06 of throttle added
+approach, 121 kg aboard, 65 kt, seed 3123124719: 59.04 kt and as built 58.97, 1.4 ft apart at most, 0.06 of throttle added
+approach, 121 kg aboard, 65 kt, seed 3190065193: 59.04 kt and as built 58.97, 1.4 ft apart at most, 0.06 of throttle added
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 794 filtered out; finished in 100.78s
+

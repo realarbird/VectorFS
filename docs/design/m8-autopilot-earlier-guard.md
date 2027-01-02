@@ -1,6 +1,6 @@
 # M8: SPD's guard begins before the throttle is at its stop
 
-**Status, 2 January 2027: being built. The gates and predictions were fixed before any code, and the lead approved them, with EG14 and the one change allowed below added first. EG9's first part failed as first written on the first build, and the lead has ruled on it: see "EG9 as first written". No full set has been flown yet.** The lead asked for it, in case Antigravity wants it before law 3's code lands. It builds on law 3 as it is at `791a2021` and changes none of its three commits. It's flight-model code, so the plan and the code go to Antigravity.
+**Status, 2 January 2027: built and flown, at 0.2 a degree as planned. It hasn't landed, and players stay on law 1.** The gates and predictions were fixed before any code. **EG7 and EG9's first part fail as first written, and the lead has ruled on both. EG5 passes at its limit.** The lead read the code, found a case that wasn't in the plan (SPD pressed while the guard holds the nose already), and ruled that it stays. All of it is under "As run". Still flying: NAV's and APR's gates in the app. Then it goes to Antigravity, as it's flight-model code. The user decides on the sound. It builds on law 3 as it is at `791a2021` and changes none of its three commits.
 
 ## What's wrong
 
@@ -109,3 +109,67 @@ With SPD on, law 3 lowers the nose only when two things are so: the wing is past
 3. **The throttle moves more near 60 kt in turbulence, and it's heard.** *It goes to the user with the next batch, with two short sound recordings at 60 kt in light turbulence, as built and as planned. Nothing of it reaches players before they get law 3.*
 
 **When:** after the finer clouds' check, in commits of its own on top of law 3's. If the answer to law 3's request changes something under it, it stops there and the lead hears of it. It goes to Antigravity as one request, with the plan, the code and the flights.
+
+## As run, 2 January 2027
+
+**The law is as planned, at 0.2 a degree.** Each gate as first written, then what was ruled. The sets' output is in `m8-runs/earlier-guard/sets/`. A flight that lets go before its first second has "(none)" there as its slowest airspeed.
+
+| | As planned | As built | |
+| --- | --- | --- | --- |
+| **EG1**, 45 | none lets go, 52.9 kt at the slowest. The guard begins after 6 to 16 s | 2, 50.5 kt, 13 to 23 s | pass |
+| **EG2**, the sign in those 45 | lit in time in all. 40 get 100 ft low, and it's lit at least 3.2 s before | not met in 10 | pass |
+| **EG3**, 96 | none, 53.6 kt | 2, 51.4 kt | pass |
+| **EG4**, 40 | none, 53.5 kt | 7, 50.3 kt | pass |
+| **EG5**, the sixty | flown once, on the final law. **2 of the 41 judged let go** (27 and 42), where 2 are allowed, and both do as built too | 20 | **pass, at its limit** |
+| **EG6**, 140 | none lets go; 65 ft low at most, 54.6 kt. In the same flight 3 ft lower at most, and 0.3 kt slower. LOW SPD lights in 2 of the 60 and goes out again | 86 ft, 53.2 kt | pass |
+| **EG7**, 24 | **32 ft low at most, where 30 is allowed.** The throttle moves up to 4.9 a minute, and the guard has no work after the first 10 s. After the first minute LOW SPD changes at most once. | 39 ft, 2.2 a minute | **fails as first written, in 4 of 24.** Passes as the lead then ruled, below |
+| **EG8**, 40 | none lets go, 71.5 kt at most, 23 ft off at most two minutes later | 2 let go | pass |
+| **EG9** | the same to the bit: 23 flights and 9 approaches from where they've settled, and with SPD off. Of the 96, 76 part once they're past the limit and 20 never do | | **its first part fails as first written,** above. Passes as the lead then ruled |
+| **EG9b**, 15 | never slower, 1.7 ft apart at most, none lets go | | pass |
+| **EG10** | SPD's gates 1, 2, 3, 4, 5, 7(a), 7(b) and 7(d) pass. Gate 4's swings are 1.55, 0.13 and 0.04 kt at their most. M7GroundWind stays on wherever law 2 does: law 3 lets go in 12 of its 81 flights and law 2 in 77. The flights beyond the gates and the older fresh sixty pass. NAV's and APR's gates are still flying | M7GroundWind: law 3 let go in 40 | pass so far |
+| **EG11** | a flight with throttle added replays to the bit, also from the middle. On law 2 the flight whose end is written down ends as it did | | pass |
+| **EG12** | 0.007 µs a tick, of 0.05 allowed | | pass |
+| **EG13** | the full verify on `8e6b2965`: 1,818 passed, 0 failed, 345 ignored. Both cross-checks are clean, on `5d2bae25`, which has the same law | | pass |
+| **EG14**, 40 | none lets go; 501 to 509 ft/min, 7 apart at most in the same flight. The guard is never at work | 502 to 515 | pass |
+
+**EG7 failed as first written.** The four flights at 59 kt with full flaps and 1,157 kg got 31, 32, 30 and 31 ft low (the third by less than a foot over). As built the same four get 38, 38, 38 and 39. The other 20 got 16 to 19 ft low. **The 30 ft was my mistake:** I took it from paper's 18 and 20 ft, where those four start at 60 kt. They're flown from 65, as in SPD's gate 7(b), and slow down with full flaps first. As built they'd fail it too.
+
+**What the lead ruled, and it was chosen after the result was known:** EG7 stays on record as failed. Those four are read beside as built, at most 5 ft lower in the same flight, and the other 20 keep the 30 ft. They're 6 to 8 ft higher. **The one change allowed isn't used.** I measured EG7 at 0.15 in a scratch copy, and the four get 32 or 33 ft low there, a little worse. So 0.2 stays and nothing more is tuned.
+
+**EG9's 96 failed on their first run through a fault in the test.** One flight is past its limit on its very first tick, and the test read the wing's angle from before that tick. Now it reads what the law itself read in that tick. It also fails now if a flight goes past its limit and never parts. Flown again, all 96 pass.
+
+**SPD pressed while the guard holds the nose already. The lead found this in the code; it wasn't in the plan.** With SPD off and too little throttle the guard is at work. If SPD is pressed there, rule 3 opens the throttle to its stop in one tick. The lead flew it 64 times (their reading is `m8-autopilot-earlier-guard-review.md`), and it's an ignored test here now:
+- None lets go, with the change or as built.
+- At the speed of the moment the throttle is at 1.00 in the first tick in all 32, and as built at 0.47 to 0.74.
+- Pressed after 20 s, it's at its stop for 2.5 to 7.2 s. The airplane gets 3.3 to 5.2 kt faster at its fastest, and afterwards up to 1.9 kt slower at its slowest: 55.6 kt at the least, and 55.8 as built.
+- With 65 kt asked for it's 1.5 kt faster at most at its fastest. With 75 it's the same within 0.1 kt.
+
+**The lead's ruling, made after the result: it stays.** Too little power is what's wrong there. Telling the two cases apart would take one more state in the law, for a few knots over a few seconds.
+
+**What no gate asks about: with a whole engine the guard does some work.** At 1,157 kg with full flaps it's at work in 16 of EG6's 140 flights, from 19 to 31 s on and for 4 to 20 s. As built it never is there, and paper had none of it. Those flights are 7 to 20 ft higher than as built and 0.2 to 1.3 kt faster at their slowest, so I find no cost.
+
+**Told, and no gate:**
+- **The bank and the heading in EG4,** in the 10 s after the engine weakens: the bank strays 1.1° at most, and 1.6° as built. The heading strays 25.9° at most, and 26.1° as built, as these flights are turning. In one flight it strays 2.5° more than as built, where I had expected 2 at most. On average it strays 1.5° less.
+- **The engine stopped, 45 flights: 34 let go,** all for the gyros' suction, where as built 42 do and 20 of them for the gyros. None lets go sooner than as built. **I had expected 10 to 30, so paper was too kind.** What's gained is that none of them lets go for its airspeed.
+- **Eight approaches whose engine weakens at 1,000 ft:** LOW SPD lights after 12 to 17 s, 55.7 kt is the slowest, and the autopilot lets go at 200 ft, as it always does there. **I had expected them to leave the slope.** The panel says "on the course and the slope" throughout, but this set doesn't measure how far under it they are.
+
+**The sound.** At 60 kt in light turbulence, 1,157 kg and flaps up, the engine runs at 1,650 to 2,060 rpm, where as built it's 1,760 to 1,880. The throttle moves about three times as much. I recorded 30 s of both from the same flight, chosen before I had heard or measured either. It's the user's to decide. If they say no, the guard stays as built.
+
+**EG5, flight by flight.** 27 turns at 1,149 kg and keeps 0.12 of its power from 11 s: it stalls at 13.4°, 0.8 s later than as built. 42 climbs at 1,000 ft/min as it loses its power at 1 s, and is at 49.6 kt 6 s later in both. Of the seven that aren't judged 1 lets go (22), and 3 as built. Of the twelve rougher ones 1 (50), and 8 as built.
+
+**Two choices I made before flying:** in EG4 the engine weakens after 20 s of turning, and in EG5's turning flights the turn lasts throughout.
+
+**Planted bugs, all thirteen caught** by the tests that run every time:
+
+| | Caught by |
+| --- | --- |
+| No throttle added | five tests, EG1's and EG11's among them |
+| Three times as strong | six, SPD's gates 1, 3, 4 and 5 among them |
+| Not smoothed; taken back at once; not held at the stop while the guard works | the test of the added throttle |
+| Added inside the limit too | EG9, and SPD's gate 2 |
+| Added on law 2; kept over a switch-off; kept with SPD off | the test that it's forgotten |
+| Added with SPD off | the same, and EG9 |
+| The smoothed angle may go under zero (the lead's: no quick test found it, so the added throttle's test got a line more) | that line |
+| The heading calmer with SPD on whatever the throttle (the lead's) | the heading's own test, which this change had to alter, and two others |
+
+**Law 3, and not a law 4.** No recording on law 3 is kept: neither main nor the lane knows law 3, the one recording in the fixtures is on the old M3 model, and the only release is from 7 November 2026.
