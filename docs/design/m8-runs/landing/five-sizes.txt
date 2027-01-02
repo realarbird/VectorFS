@@ -1,0 +1,70 @@
+== gp1-1440-8k: 27416 frames
+   GP1: 8021 asked, 7964 different, 0.7% over
+   GP2: 44 s standing, 0 pictures asked for, 0 came, 0 pieces built; heights asked 0
+   GP3: heights first asked for 5080, land cover that came 37, in the whole run
+   GP4, GN4: pictures (490, 5601), pieces (156, 4004) (MB, how many); 1480 MB in use and 1677 taken at most, 3164 reports
+   pieces room: 4000 to 4000, 4000 in the middle
+   pieces kept: 3054 to 4015, 4000 in the middle
+   pieces in use: 644 to 1988, 1596 in the middle
+   GN3: limit 4000 to 4000, 0 frames of rising after the first rise, at most 0.0% down within 10 s (0 to 0)
+   KB5: the map emptied 1 times in the whole run, 1 after the start; asked a frame 251 in the middle, 1764 at most; worked out 0 and 402
+        standing: 7027 frames, emptied 0, asked 216, worked out 0
+        taking off: 1574 frames, emptied 0, asked 194, worked out 0
+        to the city: 14350 frames, emptied 1, asked 251, worked out 0
+        over the city: 3510 frames, emptied 0, asked 372, worked out 0
+== gp1-2880-8k: 12259 frames
+   GP1: 18403 asked, 17400 different, 5.8% over
+   GP2: 44 s standing, 0 pictures asked for, 0 came, 0 pieces built; heights asked 0
+   GP3: heights first asked for 11448, land cover that came 80, in the whole run
+   GP4, GN4: pictures (700, 8001), pieces (294, 7528) (MB, how many); 1977 MB in use and 2214 taken at most, 1142 reports
+   pieces room: 6056 to 7560, 7445 in the middle
+   pieces kept: 6070 to 7556, 7388 in the middle
+   pieces in use: 814 to 3940, 3724 in the middle
+   GN3: limit 4000 to 7560, 1451 frames of rising after the first rise, at most 9.0% down within 10 s (6675 to 6073)
+   KB5: the map emptied 3 times in the whole run, 2 after the start; asked a frame 193 in the middle, 4307 at most; worked out 0 and 916
+        standing: 3274 frames, emptied 0, asked 210, worked out 0
+        taking off: 609 frames, emptied 0, asked 197, worked out 0
+        to the city: 5898 frames, emptied 2, asked 114, worked out 0
+        over the city: 1506 frames, emptied 0, asked 438, worked out 0
+== gp1-3456-8k: 9808 frames
+   GP1: 25164 asked, 22690 different, 10.9% over
+   GP2: 44 s standing, 0 pictures asked for, 0 came, 0 pieces built; heights asked 0
+   GP3: heights first asked for 14968, land cover that came 94, in the whole run
+   GP4, GN4: pictures (700, 8001), pieces (387, 9924) (MB, how many); 2194 MB in use and 2348 taken at most, 746 reports
+   pieces room: 8245 to 9952, 9815 in the middle
+   pieces kept: 7869 to 9924, 9519 in the middle
+   pieces in use: 782 to 5362, 4908 in the middle
+   GN3: limit 4000 to 9952, 1728 frames of rising after the first rise, at most 6.8% down within 10 s (8858 to 8259)
+   KB5: the map emptied 4 times in the whole run, 3 after the start; asked a frame 197 in the middle, 5420 at most; worked out 0 and 1665
+        standing: 2711 frames, emptied 0, asked 223, worked out 0
+        taking off: 568 frames, emptied 1, asked 813, worked out 0
+        to the city: 4657 frames, emptied 2, asked 114, worked out 0
+        over the city: 1028 frames, emptied 0, asked 570, worked out 0
+== gp1-3840-8k: 8456 frames
+   GP1: 25626 asked, 23047 different, 11.2% over
+   GP2: 44 s standing, 0 pictures asked for, 0 came, 0 pieces built; heights asked 0
+   GP3: heights first asked for 14960, land cover that came 92, in the whole run
+   GP4, GN4: pictures (700, 8001), pieces (402, 10289) (MB, how many); 2234 MB in use and 2483 taken at most, 572 reports
+   pieces room: 8063 to 10328, 10144 in the middle
+   pieces kept: 7828 to 10305, 10083 in the middle
+   pieces in use: 988 to 5564, 5072 in the middle
+   GN3: limit 4000 to 10328, 1406 frames of rising after the first rise, at most 6.9% down within 10 s (8662 to 8063)
+   KB5: the map emptied 4 times in the whole run, 3 after the start; asked a frame 236 in the middle, 5584 at most; worked out 0 and 1196
+        standing: 1951 frames, emptied 0, asked 236, worked out 0
+        taking off: 409 frames, emptied 1, asked 1649, worked out 0
+        to the city: 4247 frames, emptied 2, asked 122, worked out 0
+        over the city: 1096 frames, emptied 0, asked 597, worked out 0
+== gp1-5120-8k: 5717 frames
+   GP1: 43943 asked, 33675 different, 30.5% over
+   GP2: 44 s standing, 0 pictures asked for, 0 came, 225 pieces built; heights asked 0
+   GP3: heights first asked for 21872, land cover that came 151, in the whole run
+   GP4, GN4: pictures (700, 8001), pieces (469, 12000) (MB, how many); 2614 MB in use and 2885 taken at most, 174 reports
+   pieces room: 5618 to 12000, 12000 in the middle
+   pieces kept: 5222 to 12016, 12000 in the middle
+   pieces in use: 810 to 8252, 7626 in the middle
+   GN3: limit 4000 to 12000, 326 frames of rising after the first rise, at most 9.6% down within 10 s (6222 to 5623)
+   KB5: the map emptied 7 times in the whole run, 5 after the start; asked a frame 252 in the middle, 7799 at most; worked out 0 and 1368
+        standing: 1492 frames, emptied 1, asked 252, worked out 0
+        taking off: 358 frames, emptied 0, asked 3135, worked out 4
+        to the city: 2717 frames, emptied 4, asked 154, worked out 4
+        over the city: 614 frames, emptied 0, asked 931, worked out 0

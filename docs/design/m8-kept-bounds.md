@@ -130,3 +130,15 @@ Whole warm flights to Jackson Hole at 1440 x 900, two without the kept bounds an
 **Planted bugs, each in release and in debug** (`plant-bounds.py`, `planted.txt`): the plan's five, one of them in both places where it can be made, and one of my own, that the map is never emptied. **Six of the seven were caught, and one got through:**
 - **The plan's second bug** is that a piece out of date uses its own kept bounds. It was caught where the shadows' pieces are chosen, and not where it's asked what's in view.
 - **The test was too narrow, and now it isn't** (`f7fb6e4b`, a commit of its own, test code only). It looks from just over a piece that's out of date, so that only higher ground is in view. The piece has to count as in view until it's built again. Planted again, the bug is caught in release and debug.
+
+### How often the map is emptied, 2 January 2027 (the lead's question beside KB5)
+
+| Window | Emptied in a whole flight | of frames | Bounds asked for a frame: middle, most | Worked out a frame: middle, most |
+| --- | --- | --- | --- | --- |
+| 1440 x 900 | 1 | 27,416 | 251; 1,764 | 0; 402 |
+| 2880 x 1800 | 3 | 12,259 | 193; 4,307 | 0; 916 |
+| 3456 x 2234 | 4 | 9,808 | 197; 5,420 | 0; 1,665 |
+| 3840 x 2160 | 4 | 8,456 | 236; 5,584 | 0; 1,196 |
+| 5120 x 2880 | 7 | 5,717 | 252; 7,799 | 0; 1,368 |
+
+So 7,168 places are enough. The most asked for in a frame, 7,799, counts a node each time it's asked for, and not each node once.

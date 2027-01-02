@@ -392,3 +392,19 @@ So GP1 passes at 1440 x 900 at both airports and fails at every larger size. The
 ### The planted bugs again, on the code that lands, 2 January 2027 (08:00 UTC)
 
 All eighteen are caught (`plant-bc7.py`, `plant-bc7.sh`, `planted-four.txt`), with the room at four times what's in use. Bug 16 is now "three times in place of four".
+
+### With everything in, 2 January 2027 (07:51 to 08:32 UTC)
+
+Whole flights to Jackson Hole with both commits of the pictures, limit 2 and the kept bounds (`m8-runs/landing/five-sizes.txt`).
+
+| Window | GP1, asked for again | GP2, standing | GP3, heights and covers | GP4, pictures | In use on the card in all |
+| --- | --- | --- | --- | --- | --- |
+| 1440 x 900 | 0.7% | nothing | 5,080; 37 | 490 MB | 1,480 MB |
+| 2880 x 1800 | 5.8% | nothing | 11,448; 80 | 700.5 MB | 1,977 MB |
+| 3456 x 2234 | 10.9% | nothing | 14,968; 94 | 700.5 MB | 2,194 MB |
+| 3840 x 2160 | 11.2% | nothing | 14,960; 92 | 700.5 MB | 2,234 MB |
+| 5120 x 2880 | 30.5% | nothing | 21,872; 151 | 700.5 MB | 2,614 MB |
+
+- **GP2: pass, at all five sizes.** Once all is loaded, no picture, no heights and no cover is asked for, and not one piece is built, until the view changes. At 5120 x 2880 loading takes until the 52nd second here, at 13 frames a second, and the count starts after it.
+- **GP1** passes at 1440 x 900 and fails as worded at the other four, as accepted before. At 3456 x 2234 and 3840 x 2160 it was 16% with the second commit alone.
+- **Where four times differs from three:** of these sizes at 2880 x 1800 only, 8,000 pictures for 6,522. At 1440 x 900 the floor of 5,600 holds both. From 3456 x 2234 up the ceiling of 8,000 does. The two differ where some 1,400 to 2,670 pictures are in use.
