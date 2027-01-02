@@ -143,11 +143,31 @@ On the lane's `6c5fe7b9` with Claude2's three commits (`69101f57`, `62313bd7`, `
 | **OG14** | A test: another thread holds the lock | taking and asking come back at once with something pending. Nothing is lost: after the lock is free all that's wanted comes |
 | **OG15** | A test: 100 frames with nothing wanted and nothing finished; then new ground | the thread isn't woken once. The old ground is freed by the thread and not by the frame |
 | **OG16** | A test: every piece on show read back from the card, from the thread and from the frames | the points are those of `mesh::build`, to the byte |
-| **OG17** | The same flights as OG3, 1440 x 900 | the whole frame's 99% isn't longer than with the frame's own building, in the mean of three, by more than 0.3 ms |
-| **OG18** | A test: closed while the thread builds, and while it fills a buffer | the first returns at once, the second when the buffer is filled. After either the thread has nothing of the device, and nothing more goes up |
+| **OG17** | The same flights as OG3, 1440 x 900 | the whole frame's 99% isn't longer than with the frame's own building, in the mean of three, by more than 0.3 ms. *The number is open until Claude2 has told how far two flights of the same build lie apart, and is fixed before the revision flies* |
+| **OG18** | A test: closed while the thread builds, and while it fills a buffer | the first returns at once, the second when the buffer is filled. After either the thread has nothing of the device. Nothing goes up once closing has returned, and nothing ever from the thread |
 
 **Bugs to plant:** the frame waits at the lock; a taken lock counts as nothing pending; woken in every frame; never woken when there's room again; the old ground freed by the frame; the view filled with the points of another piece; handed over by the thread; closing doesn't wait for a buffer; the finished pieces kept after closing.
 
 **What I expect:** the building's part in 99% of the frames under 0.1 ms at 1440 x 900, and 0.2 to 0.45 at 3456 x 2160. Row 1 under 5 ms everywhere. An idle frame under 5 microseconds where it's 26 to 32 now. **"At most 2 ms in any" can fail again:** the frame can be pushed off its core in any part of itself, as the renderer uses all four here. I expect 0 to 2 such frames in the six flights at 1440 x 900. So Claude2 tells beside it how much of each was the frame's own work, and the words stay.
 
 **If it fails its gates,** the code as it's checked (`677ee57b`) is there to land, by Claude2's word and not mine, as it's my own code.
+
+### Claude2's reading of the revision, and the code (12:10 UTC)
+
+Claude2 read the plan and wgpu's source before seeing the code, and agrees with it. From that reading:
+
+- **Dropping a view sends it up,** so whoever drops a finished piece hands it over. Closing therefore takes the finished ones off the desk and drops them itself. OG18 said "nothing more goes up", which can't be met as written. Its words above are Claude2's, changed before any result.
+- **If the thread can't make a buffer,** wgpu reports it by panicking there, as we set no handler of our own. So it's the thread that has failed, and the frames build from then on (OG7).
+- **The frame can still wait somewhere else.** All buffers come from one allocator with one lock, and it fetches new blocks while holding it. So with the thread making buffers, a frame could wait in the sky's or the panel's part. OG3 wouldn't see that. Claude2 tells beside it, for both ways and both sizes, how many frames waited more than 2 ms in all our parts together, and the longest.
+- **OG17's 0.3 ms may be less than what two flights of the same build differ by.** See the note in the table.
+- **Waiting, or pushed aside?** In four of the five frames at 1440 x 900 the main thread went to sleep by itself. Whether the lock was held all that time, or free again and no core was, can't be told from those flights. It can be from the revision's.
+
+**The code** is `c85bbce4`, on top of `677ee57b`. For flights: `waiting.patch` and then `waiting-revision-1.patch`. The tests read every piece on show back from the card, so the buffers can be copied from in the test build only.
+
+| Gate | Result |
+| --- | --- |
+| **OG1, 2, 7, 8, 9, 11, 12, 13** | Pass again, in tests. Three of them now ask until the lock is free, as a frame may find it taken |
+| **OG14, 15, 16, 18** | Pass, in tests. All 14 tests passed 30 times, and 6 times more with the four cores kept busy by six other programs |
+| **Planted bugs** | 29 of 29 caught (`plant-og-revision-1.txt`): the old 16 and 13 new ones. *The copy's race (6b) was first missed: its test caught it in only 3 runs of 4. It now runs 150,000 rounds, and caught it in 40 of 40* |
+| **OG3, 4, 5, 17** | Claude2 flies them |
+| **OG6** | The pictures again, after the full check |
