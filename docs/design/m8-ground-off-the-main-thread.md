@@ -152,7 +152,7 @@ On the lane's `6c5fe7b9` with Claude2's three commits (`69101f57`, `62313bd7`, `
 
 **If it fails its gates,** the code as it's checked (`677ee57b`) is there to land, by Claude2's word and not mine, as it's my own code.
 
-### Claude2's reading of the revision, and the code (12:10 UTC)
+### Claude2's reading of the revision, and the code (12:05 UTC)
 
 Claude2 read the plan and wgpu's source before seeing the code, and agrees with it. From that reading:
 
