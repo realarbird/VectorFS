@@ -110,10 +110,44 @@ On the lane's `6c5fe7b9` with Claude2's three commits (`69101f57`, `62313bd7`, `
 | **OG1** | In the repository: pass. By hand, every piece that came from the thread was built again in the frame, from the same ground (`compare.py`, `og1.txt`): **Kennedy 2,600 pieces, Amsterdam 3,000, Jackson Hole 3,400 and a flight there 3,000, zoom 2 to 18, all with the runways' ground and some 670, 920, 480 and 660 of them with water. None differs in any bit.** |
 | **OG2, OG7, OG8, OG9, OG11, OG12, OG13** | Pass, as 11 tests. All 16 planted bugs are caught (`plant-og.txt`), the plan's 11 and five more |
 | **The crates' own tests** | vfs-terrain 74, vfs-world 242, the app 246: all pass. Lints clean. **The full check on the landing (`677ee57b`, with 32 a frame): 1,802 passed, 0 failed, 306 ignored, and the cross-checks for Windows and the Mac are clean** |
-| **OG3, OG4, OG5** | Still to come, with Claude2's count in the timing build, on a quiet machine, with 32 a frame |
+| **OG3** | **Failed as worded, in two rounds of three** (Claude2, 11:20 UTC, 32 a frame). The building's part in 99% of the frames: 3.28 to 0.24 ms at Jackson Hole, 2.35 to 0.17 at Kennedy (0.5 allowed), but 6.62 to **1.92** at 3456 x 2160. The worst frame, 2 ms allowed: **6.08 and 14.71, 1.18 and 3.01, 12.85 and 11.98.** Row 1 of the ranked list falls by 98, 100 and 95% (80 asked for). The middle frame isn't longer |
+| **OG4, OG5** | Pass so far, in the same two rounds: no falls to a coarser piece but one of the shadows' at Kennedy, on both builds or fewer; a piece's wait 19 to 18 ms, 17 to 17 and 862 to 79 in the middle, the longest tenth about half as long |
 | **OG6** | **The four airports pass:** all 18 pictures are the same to the byte (Jackson Hole 6, Kennedy, Amsterdam and Boeing Field 4 each, by day and by night). **The captured flight: failed as worded.** It's flown in real time, so no two runs match, whatever the build. Two flights of each build were flown, and no picture is the same in any two of the four. At the start, where the airplane is still held, the new build's second flight is nearer to the old build's first (46,782 pixels, by 30 at most) than the old build's two are to each other (290,468, by 26). So what differs comes from the clock and not from the build |
 | **OG10** | Pass (Claude2, 08:57 UTC), with 48 a frame: whole warm flights at Jackson Hole and Kennedy with the terrain's debug checks on, 13,563 and 14,137 frames, 7,092 and 6,198 pieces. No check failed, and the thread never did. With the first bug planted the same flight stops in its first seconds |
 
 - **Captures stay with building in the frame, and it shows why:** with the thread in them, Kennedy's two views and one of Amsterdam's weren't done after three minutes. A frame takes several seconds here on the software renderer, and the thread hands over at most 48 pieces a frame. In the window frames are short, so 48 is plenty.
 - **The pictures from those runs,** which no gate asks for: Amsterdam's first three and Kennedy's two at night are the same to the byte as today's. Kennedy's two by day differ, as some 200 and 330 pieces were still missing when the time was up.
 - **32 a frame in place of 48, changed before OG3 was flown** (09:10 UTC). In OG10's flights 48 pieces at once took 1.3 to 2.6 ms to put in, and OG3 allows 2 ms in any frame. Those flights had the debug checks on, and at times a build beside them, so that isn't the gate's number. But at their worst cost for one piece 32 stay at 1.8 ms, and it's still more than the 20 or so that a frame builds today. OG11's number follows it: the thread stops at 32, and its test passes so. Claude2, who reviewed the code with 48, agrees (09:20 UTC).
+
+## Revision 1: the frame only hands a piece over, and never waits
+
+**Written on 2 January 2027, 11:35 UTC, before any code of it. OG3 above stays on record as failed.** Claude2's flights show two causes:
+
+- **At 3456 x 2160 it's work.** Many frames put in 32 pieces at 45 to 60 microseconds each, and nearly all of that is wgpu's two calls, making the buffer and writing it.
+- **At 1440 x 900 it's waiting.** The frame's own work stays under 1.65 ms, but five frames stopped for 3 to 14 ms. Two of them were at the lock on the list. I think the thread, woken in every frame, pushes the frame off its core, or is pushed off while it holds the lock.
+
+**The change,** in `builder.rs` and the two functions of `lib.rs` that use it:
+
+1. **The thread makes the piece's buffer and fills it** (`write_buffer_with`, which gives a view that another thread may fill). The frame only hands the view over and puts the piece in the list. Measured (`hand-over-cost.py`): 1.0 microsecond a piece in place of 7.4. *Why the thread doesn't also do the handing over:* that takes the lock that every submit needs, so the frame could then wait there.
+2. **The frame never waits at the list.** If the lock is taken it takes nothing in that frame, or leaves the old list for one frame more, and says that something is pending.
+3. **The thread is woken only if it's asleep and has something to do.** Today it's woken twice in every frame, also when nothing is wanted.
+4. **The list is made before the lock and the old one freed after it.** The old ground is freed by the thread (Claude2 found up to 2.8 ms of it in a frame).
+5. **Closing lets go of the device before the thread does.** The thread has the device only while it makes and fills a buffer. Closing waits for that, some 0.05 ms, but still not for the building. Otherwise the thread could be in the driver, or be the last to let go of the device, while the program ends.
+
+32 a frame stays. What a frame builds by itself, and so every capture, goes through the same two steps one after the other.
+
+**Gates, beside OG1 to OG13 as they're worded (OG3 to OG5 flown again, three rounds):**
+
+| | What | Passes if |
+| --- | --- | --- |
+| **OG14** | A test: another thread holds the lock | taking and asking come back at once with something pending. Nothing is lost: after the lock is free all that's wanted comes |
+| **OG15** | A test: 100 frames with nothing wanted and nothing finished; then new ground | the thread isn't woken once. The old ground is freed by the thread and not by the frame |
+| **OG16** | A test: every piece on show read back from the card, from the thread and from the frames | the points are those of `mesh::build`, to the byte |
+| **OG17** | The same flights as OG3, 1440 x 900 | the whole frame's 99% isn't longer than with the frame's own building, in the mean of three, by more than 0.3 ms |
+| **OG18** | A test: closed while the thread builds, and while it fills a buffer | the first returns at once, the second when the buffer is filled. After either the thread has nothing of the device, and nothing more goes up |
+
+**Bugs to plant:** the frame waits at the lock; a taken lock counts as nothing pending; woken in every frame; never woken when there's room again; the old ground freed by the frame; the view filled with the points of another piece; handed over by the thread; closing doesn't wait for a buffer; the finished pieces kept after closing.
+
+**What I expect:** the building's part in 99% of the frames under 0.1 ms at 1440 x 900, and 0.2 to 0.45 at 3456 x 2160. Row 1 under 5 ms everywhere. An idle frame under 5 microseconds where it's 26 to 32 now. **"At most 2 ms in any" can fail again:** the frame can be pushed off its core in any part of itself, as the renderer uses all four here. I expect 0 to 2 such frames in the six flights at 1440 x 900. So Claude2 tells beside it how much of each was the frame's own work, and the words stay.
+
+**If it fails its gates,** the code as it's checked (`677ee57b`) is there to land, by Claude2's word and not mine, as it's my own code.
