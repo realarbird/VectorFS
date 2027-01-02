@@ -363,3 +363,17 @@ The lead's finding from the source and the documentation (2 January). Under DX12
 ### One more test, 2 January 2027
 
 The lead: nothing tested the line that asks the device whether it can read compressed pictures. Now GP10's test does. **Planted:** if the answer is always no, it fails. If it's always yes, it passes here, since this machine's software card can read them. Only a card that can't would show that one.
+
+### 2880 x 1800 with four times what's in use, 2 January 2027
+
+**The lead's rule, fixed before the flight (05:40 UTC):** 2880 x 1800 gets one try with four times what's in use in place of three. If what's asked for again falls to half of the 13% or less, four it is. If not, three stays. No third number.
+
+| The room | Asked for | Different ones | Over | The most held | On the card |
+| --- | --- | --- | --- | --- | --- |
+| Three times | 19,728 | 17,449 | 13.1% | 6,521 | 570 MB |
+| **Four times** | 18,392 | 17,448 | **5.4%** | 8,000 | 700.5 MB |
+
+- **Four times it is:** 5.4% is under half of 13.1%. At 1440 x 900 nothing changes, since the floor of 5,600 holds it. Above 2880 x 1800 three times was at the ceiling already.
+- **GP1 still fails as worded at 2880 x 1800,** where 2% is allowed. From 3456 x 2234 up it stays at 16%, which the lead accepted, for main too. Which picture goes first when the view will come back is open, and not for now.
+- **GP4 fails as worded at the ceiling, by 0.5 MB.** This card takes 87,552 bytes for a picture of 87,408, and the plain ground colour is one more. So 8,000 pictures are 700.5 MB, where 700 are allowed. That's so at every size that reaches the ceiling. It's with the lead.
+- **The planted bug** is now three times in place of four.

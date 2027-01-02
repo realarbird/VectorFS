@@ -1,18 +1,3 @@
-From baf745eb9a2e8fd0bb746d2419a369dc0606a8bd Mon Sep 17 00:00:00 2001
-From: Claude <noreply@anthropic.com>
-Date: Tue, 29 Dec 2026 03:12:13 +0000
-Subject: [PATCH] WIP: compressed pictures, three times the room: not yet gated
-
----
- crates/vfs-render/src/gpu.rs      |   6 +-
- crates/vfs-terrain/src/bc7.rs     | 310 ++++++++++++++++++++++++++++++
- crates/vfs-terrain/src/imagery.rs | 250 ++++++++++++++++++++----
- crates/vfs-terrain/src/lib.rs     |   8 +-
- crates/vfs-terrain/src/room.rs    |  80 ++++++++
- 5 files changed, 610 insertions(+), 44 deletions(-)
- create mode 100644 crates/vfs-terrain/src/bc7.rs
- create mode 100644 crates/vfs-terrain/src/room.rs
-
 diff --git a/crates/vfs-render/src/gpu.rs b/crates/vfs-render/src/gpu.rs
 index 6f40429d..7483e3ac 100644
 --- a/crates/vfs-render/src/gpu.rs
@@ -347,7 +332,7 @@ index 00000000..66bbcfc2
 +    }
 +}
 diff --git a/crates/vfs-terrain/src/imagery.rs b/crates/vfs-terrain/src/imagery.rs
-index adea681d..225577b7 100644
+index adea681d..59908430 100644
 --- a/crates/vfs-terrain/src/imagery.rs
 +++ b/crates/vfs-terrain/src/imagery.rs
 @@ -10,13 +10,21 @@ use vfs_world::error::WorldError;
@@ -367,10 +352,10 @@ index adea681d..225577b7 100644
 +/// Textures kept resident, and as many more as are in use; those longest out of use go first. This many
 +/// where they aren't compressed: 490 MB.
 +const PLAIN_ROOM: usize = 1400;
-+/// And where they are: three times those in use, from as much memory as the plain ones get to 700 MB. A
++/// And where they are: four times those in use, from as much memory as the plain ones get to 700 MB. A
 +/// flight that turns back should find the ground it saw before.
 +const ROOM: std::ops::RangeInclusive<usize> = 5600..=8000;
-+const TIMES: f32 = 3.0;
++const TIMES: f32 = 4.0;
  /// A tile that arrives again within this long of the last time counts as one asked for again.
  const AGAIN: Duration = Duration::from_secs(60);
  /// Uploads per frame at 60 frames a second, to bound the hitch when many arrive at once.
@@ -621,31 +606,31 @@ index adea681d..225577b7 100644
          let [near, bare, unwanted] =
              [49_000, 49_010, 49_020].map(|x| TileKey::new(MAX_ZOOM, x, 95_000).unwrap());
          let deeper = TileKey::new(MAX_ZOOM + 1, 2 * near.x + 1, 2 * near.y).unwrap();
-@@ -552,6 +597,133 @@ mod tests {
+@@ -552,6 +597,136 @@ mod tests {
          assert!(imagery.group(near).is_none(), "once no node wants it, it goes too");
      }
  
-+    /// Four in use make room for twelve: of fourteen the two longest out of use go.
++    /// Four in use make room for sixteen: of eighteen the two longest out of use go.
 +    #[test]
-+    fn there_is_room_for_three_times_the_pictures_in_use() {
++    fn there_is_room_for_four_times_the_pictures_in_use() {
 +        let Some(capture) = vfs_render::Capture::for_test(8, 8) else { return };
 +        let gpu = capture.gpu();
 +        let mut imagery = Imagery::with(gpu, None, 2..=100);
-+        let keys: Vec<_> = (0..14).map(|x| TileKey::new(MAX_ZOOM, 49_000 + x, 95_000).unwrap()).collect();
++        let keys: Vec<_> = (0..18).map(|x| TileKey::new(MAX_ZOOM, 49_000 + x, 95_000).unwrap()).collect();
 +        imagery.receive(keys.iter().map(|&key| (key, tile())).collect());
 +        for frame in 1..12 {
 +            imagery.pump(gpu, frame);
 +            // All of them at first, then the first four.
-+            for &key in &keys[..if frame < 3 { 14 } else { 4 }] {
++            for &key in &keys[..if frame < 3 { 18 } else { 4 }] {
 +                imagery.keep_wanted(key, frame);
 +                imagery.touch(key, frame);
 +            }
 +            if frame == 6 {
-+                assert_eq!(imagery.textures.len(), 14, "the room comes down slowly");
++                assert_eq!(imagery.textures.len(), 18, "the room comes down slowly");
 +                imagery.room = Room::new(TIMES, 2..=100, Instant::now());
 +            }
 +        }
-+        assert_eq!(imagery.textures.len(), 12);
++        assert_eq!(imagery.textures.len(), 16);
 +        assert!(keys[..4].iter().all(|key| imagery.group(*key).is_some()));
 +    }
 +
@@ -661,6 +646,9 @@ index adea681d..225577b7 100644
 +        let Some(capture) = vfs_render::Capture::for_test(8, 8) else { return };
 +        let limits = |can| Imagery::fetching(capture.gpu(), can).room.limits();
 +        assert_eq!([limits(false), limits(true)], [1400..=1400, 5600..=8000]);
++        // And the device is asked.
++        let can = capture.gpu().device.features().contains(wgpu::Features::TEXTURE_COMPRESSION_BC);
++        assert_eq!(Imagery::new(capture.gpu()).room.limits(), limits(can));
 +    }
 +
 +    /// Every level of a tile as the GPU reads it, against our own reading of its blocks: the right rows,
@@ -755,7 +743,7 @@ index adea681d..225577b7 100644
      #[test]
      fn pictures_that_arrive_again_are_told_once_a_minute() {
          let start = Instant::now();
-@@ -586,7 +758,7 @@ mod tests {
+@@ -586,7 +761,7 @@ mod tests {
              log.lock().unwrap().push(key);
              load(key)
          });
@@ -809,7 +797,7 @@ index 71a4f38a..195f809c 100644
  
 diff --git a/crates/vfs-terrain/src/room.rs b/crates/vfs-terrain/src/room.rs
 new file mode 100644
-index 00000000..f0f2bd13
+index 00000000..db529425
 --- /dev/null
 +++ b/crates/vfs-terrain/src/room.rs
 @@ -0,0 +1,80 @@
@@ -872,7 +860,7 @@ index 00000000..f0f2bd13
 +        // It does come down, in the end.
 +        assert_eq!((0..6600).map(|_| next(1500)).last(), Some(5600));
 +        assert_eq!(Room::new(2.0, 1400..=1400, start).next(900, start), 1400);
-+        assert_eq!(Room::new(3.0, 5600..=8000, start).next(1975, start), 5925);
++        assert_eq!(Room::new(4.0, 5600..=8000, start).next(1631, start), 6524);
 +    }
 +
 +    /// The lead's: the same ten seconds at 15 and at 120 frames a second come to the same room.
@@ -880,8 +868,8 @@ index 00000000..f0f2bd13
 +    fn the_room_comes_down_by_time_and_not_by_frames() {
 +        let start = Instant::now();
 +        let full = || {
-+            let mut room = Room::new(3.0, 5600..=8000, start);
-+            assert_eq!(room.next(2600, start), 7800);
++            let mut room = Room::new(4.0, 5600..=8000, start);
++            assert_eq!(room.next(1950, start), 7800);
 +            room
 +        };
 +        let [slow, fast] = [15, 120].map(|rate: u32| {
@@ -893,6 +881,3 @@ index 00000000..f0f2bd13
 +        assert_eq!(full().next(0, start + Duration::from_secs(60)), 7785);
 +    }
 +}
--- 
-2.43.0
-

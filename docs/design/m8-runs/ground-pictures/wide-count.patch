@@ -1,0 +1,51 @@
+diff --git a/crates/vfs-terrain/src/lib.rs b/crates/vfs-terrain/src/lib.rs
+index 6157329b..32e8904d 100644
+--- a/crates/vfs-terrain/src/lib.rs
++++ b/crates/vfs-terrain/src/lib.rs
+@@ -60,6 +60,10 @@ const ANY_HEIGHT: (f64, f64) = (-500.0, 9000.0);
+ /// Most spheres kept at [`ANY_HEIGHT`] before they're all dropped: as many as a map holds in 0.4 MB. One
+ /// more and it takes twice that.
+ const MAX_WIDE: usize = 7_168;
++/// THROWAWAY: how often the widest bounds are asked for, worked out, and all dropped, a frame.
++static WIDE: [std::sync::atomic::AtomicU32; 3] = [const { std::sync::atomic::AtomicU32::new(0) }; 3];
++static WIDE_EACH: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| std::env::var("VFS_WIDE").is_ok());
++static WIDE_KEYS: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<TileKey>>> = std::sync::LazyLock::new(Default::default);
+ /// Ground the camera doesn't draw casts at this many shadow texels per grid cell, coarser than the
+ /// view's own detail: it is never a receiver, and its shadows reach the view from far off.
+ const CASTER_SPLIT_TEXELS: f64 = 32.0;
+@@ -775,10 +779,19 @@ impl Pieces for Terrain {
+ 
+     fn widest(&self, key: TileKey) -> (DVec3, f64) {
+         let mut wide = self.wide.borrow_mut();
++        let add = |n: usize| _ = WIDE[n].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++        add(0);
+         if wide.len() >= MAX_WIDE && !wide.contains_key(&key) {
+             wide.clear();
++            add(2);
+         }
+-        let bounds = *wide.entry(key).or_insert_with(|| Self::bounds_between(key, ANY_HEIGHT));
++        if *WIDE_EACH {
++            WIDE_KEYS.lock().unwrap().insert(key);
++        }
++        let bounds = *wide.entry(key).or_insert_with(|| {
++            add(1);
++            Self::bounds_between(key, ANY_HEIGHT)
++        });
+         debug_assert_eq!(bounds, Self::bounds_between(key, ANY_HEIGHT), "{key:?}");
+         bounds
+     }
+@@ -1271,6 +1284,14 @@ impl GeometryPass for Terrain {
+         self.uniforms.write(gpu, &uniforms);
+ 
+         vfs_render::hitch::mark("prepare terrain/sending");
++        for (name, n) in ["wide asked", "wide worked out", "wide emptied"].into_iter().zip(&WIDE) {
++            vfs_render::hitch::count(name, f64::from(n.swap(0, std::sync::atomic::Ordering::Relaxed)));
++        }
++        if *WIDE_EACH {
++            let mut keys = WIDE_KEYS.lock().unwrap();
++            vfs_render::hitch::count("wide different", keys.len() as f64);
++            keys.clear();
++        }
+         let used = self.meshes.values().filter(|m| m.last_used.get() + 1 >= self.frame).count();
+         vfs_render::hitch::count("pieces in use", used as f64);
+         vfs_render::hitch::count("pieces kept", self.meshes.len() as f64);
