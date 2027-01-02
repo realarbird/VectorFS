@@ -1,0 +1,39 @@
+1 put in with the count of the frame that takes it | caught by an_older_node_never_goes_over_a_newer, ground_that_changes_under_the_thread_ends_as_the_newest, ground_that_never_rests_still_shows
+2 dropped when the ground has changed | caught by ground_that_changes_under_the_thread_ends_as_the_newest, ground_that_never_rests_still_shows
+3a what's under way isn't pending | caught by a_node_is_built_once_until_it_is_taken
+3b what's finished isn't pending | caught by a_node_is_built_once_until_it_is_taken, the_thread_s_nodes_are_the_frame_s, the_thread_stops_until_its_nodes_are_taken
+4a what's under way is asked for again | caught by a_frame_never_waits_for_the_lock, a_node_is_built_once_until_it_is_taken, the_thread_s_nodes_are_the_frame_s
+4b what's finished is asked for again | caught by a_node_is_built_once_until_it_is_taken, the_thread_s_nodes_are_the_frame_s
+5 the list is added to | caught by a_frame_never_waits_for_the_lock, a_node_that_cannot_be_built_is_left_until_the_ground_changes, frames_that_are_not_drawn_lose_nothing, ground_that_changes_under_the_thread_ends_as_the_newest, ground_that_never_rests_still_shows, the_same_ground_shows_whoever_builds_it, the_thread_is_left_asleep_and_frees_the_old_ground, the_thread_s_nodes_are_the_frame_s, the_thread_stops_until_its_nodes_are_taken
+6a the thread reads the floors themselves | caught by ground_that_changes_under_the_thread_ends_as_the_newest
+6b the revision is read after the copy's lock | caught by a_copy_and_its_revision_belong_together
+7 nothing is built after a panic | caught by a_panic_on_the_thread_leaves_the_building_to_the_frames
+8 last used in this frame | caught by what_comes_in_counts_as_used_when_it_is
+9 the thread doesn't stop | caught by the_thread_stops_until_its_nodes_are_taken
+14 the frame waits at the lock | caught by a_frame_never_waits_for_the_lock
+15 a taken lock counts as nothing pending | caught by a_frame_never_waits_for_the_lock
+15b as what's in the list | caught by a_frame_never_waits_for_the_lock
+16 woken in every frame | caught by the_thread_is_left_asleep_and_frees_the_old_ground
+17a never woken when there's room again | caught by the_thread_stops_until_its_nodes_are_taken
+17b nor by the new list | caught by a_frame_never_waits_for_the_lock, a_node_is_built_once_until_it_is_taken, a_node_that_cannot_be_built_is_left_until_the_ground_changes, an_older_node_never_goes_over_a_newer, closing_does_not_wait_for_the_thread, the_thread_is_left_asleep_and_frees_the_old_ground, the_thread_stops_until_its_nodes_are_taken
+17c nor by it while something is finished | caught by a_frame_never_waits_for_the_lock
+18 the frame frees the old ground | caught by the_thread_is_left_asleep_and_frees_the_old_ground
+18b nobody is woken to free it | caught by the_thread_is_left_asleep_and_frees_the_old_ground
+24 a place is given twice | caught by a_frame_under_way_keeps_the_points_it_was_given, a_node_that_cannot_be_built_is_left_until_the_ground_changes, a_panic_on_the_thread_leaves_the_building_to_the_frames, a_place_is_one_node_s_until_it_goes, an_older_node_never_goes_over_a_newer, frames_that_are_not_drawn_lose_nothing, ground_that_changes_under_the_thread_ends_as_the_newest, ground_that_never_rests_still_shows, nodes_that_come_and_go_make_no_buffers, places_written_again_hold_their_own_points, slabs_empty_when_fewer_nodes_are_needed, the_same_ground_shows_whoever_builds_it, the_thread_is_left_asleep_and_frees_the_old_ground
+25 the place beside goes free too | caught by a_frame_under_way_keeps_the_points_it_was_given, a_place_is_one_node_s_until_it_goes, an_older_node_never_goes_over_a_newer, frames_that_are_not_drawn_lose_nothing, ground_that_changes_under_the_thread_ends_as_the_newest, ground_that_never_rests_still_shows, places_written_again_hold_their_own_points, slabs_empty_when_fewer_nodes_are_needed, the_thread_is_left_asleep_and_frees_the_old_ground
+26 the emptiest slab, not the fullest | caught by slabs_empty_when_fewer_nodes_are_needed
+27a empty slabs are kept | caught by a_place_is_one_node_s_until_it_goes, slabs_empty_when_fewer_nodes_are_needed
+27b none is kept | caught by a_place_is_one_node_s_until_it_goes
+28 the copies come after the passes | caught by a_frame_under_way_keeps_the_points_it_was_given, places_written_again_hold_their_own_points
+29 written to the place beside | caught by a_frame_under_way_keeps_the_points_it_was_given, a_node_that_cannot_be_built_is_left_until_the_ground_changes, a_panic_on_the_thread_leaves_the_building_to_the_frames, an_older_node_never_goes_over_a_newer, frames_that_are_not_drawn_lose_nothing, ground_that_changes_under_the_thread_ends_as_the_newest, ground_that_never_rests_still_shows, places_written_again_hold_their_own_points, the_same_ground_shows_whoever_builds_it, the_thread_is_left_asleep_and_frees_the_old_ground
+30 the points are kept after they've gone up | caught by frames_that_are_not_drawn_lose_nothing
+31 the belt isn't handed back | caught by nodes_that_come_and_go_make_no_buffers
+32 a prepared frame's points are forgotten | caught by a_frame_under_way_keeps_the_points_it_was_given, a_node_that_cannot_be_built_is_left_until_the_ground_changes, a_panic_on_the_thread_leaves_the_building_to_the_frames, frames_that_are_not_drawn_lose_nothing, ground_that_changes_under_the_thread_ends_as_the_newest, places_written_again_hold_their_own_points, the_same_ground_shows_whoever_builds_it
+33a the camera draws from the slab's first place | caught by a_frame_under_way_keeps_the_points_it_was_given, places_written_again_hold_their_own_points
+33b the shadows do | caught by a_frame_under_way_keeps_the_points_it_was_given, places_written_again_hold_their_own_points
+34 the belt keeps a big frame's buffers | caught by nodes_that_come_and_go_make_no_buffers
+35 a new slab for every node | caught by a_place_is_one_node_s_until_it_goes, nodes_that_come_and_go_make_no_buffers, slabs_empty_when_fewer_nodes_are_needed
+10 an older goes over a newer | caught by an_older_node_never_goes_over_a_newer
+11 a refused one is asked for again | caught by a_node_that_cannot_be_built_is_left_until_the_ground_changes
+12 a quit waits for the thread | caught by closing_does_not_wait_for_the_thread
+13 going back doesn't wait | caught by an_older_node_never_goes_over_a_newer

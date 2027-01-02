@@ -361,3 +361,9 @@ From the text and wgpu's source. No hole in the idea. Two gates got more to them
 - So the small buffers that every frame makes cost some 0.6 ms of each, on Vulkan and on Windows (the search is the same with DX12), and no more than that in a long flight. `view` makes the most (7 a frame), then the airport kit (7), then the draw list, the dearest (74 µs for its one).
 
 **Claude2 has read `89912c13` and found nothing to stop it.** Two choices for the flights, made before any result: the frame's own building is flown with revision 1's program, as that's what a player has today, and in OG19 every thread but the main one is counted.
+
+### Revision 2, as run here (16:40 UTC)
+
+- **All 39 planted bugs are caught** (`plant-og-revision-2.txt`), the two of "the draw starts at the slab's first place" and the copies after the passes among them.
+- **OG6: the same bytes, 18 of 18,** at Jackson Hole (6), Kennedy, Amsterdam and Boeing Field (4 each), by day and by night, against the code before the thread.
+- The full check is running. Claude2's flights are in the air.
