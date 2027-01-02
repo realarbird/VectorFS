@@ -1,5 +1,7 @@
 # The ground's pictures: using their memory again
 
+**Status: approved by the lead (2 January 2027, 15:30 UTC), with three gates changed and one bug more to plant, before any code.** The measurement comes first, and before it the flights of the ground's thread.
+
 **Claude2, 2 January 2027, 15:30 UTC. A plan, before any code.** The lead has given me the pictures' part of the allocator's work (15:12 UTC). It goes after my four commits that wait for the user, and doesn't touch them.
 
 ## Why
@@ -55,14 +57,20 @@ Flights are at 1440 x 900 and at 3456 x 2160, with the stand-in's pictures, with
 | **PU2** | A test: once the room is full and as many go as come, 100 pumps | no texture is made and none freed |
 | **PU3** | A test, compressed and plain: a texture used twice, read back from the card | all nine levels are the second picture's, to the byte |
 | **PU4** | Three views in one run with the smallest room, so that each view takes over the textures of the one before, against each view in a run of its own | the same bytes |
-| **PU5** | One flight at 3456 x 2160 with the allocator timed, this code against the one before | after the room is first full, at most 1% as many textures are made as pictures come. The time in `textures made` is down by 70% or more |
-| **PU6** | Three pairs at each size: the frames in which pictures come | the pictures' part is no longer than before, in the middle and in 95% |
-| **PU7** | The same flights: the middle frame over the middle of the parts that never touch the ground (`norm.py`) | in the mean of three at most 1% greater |
+| **PU5** | One flight at 3456 x 2160 with the allocator timed, this code against the one before | while the room stands at its ceiling, at most 1% as many textures are made as pictures come. The time in `textures made` is down by 70% or more |
+| **PU6** | Three pairs at each size: the frames in which pictures come | the pictures' part, in the middle and in 95%: no longer than before at 3456 x 2160, at most 5% longer at 1440 x 900 |
+| **PU7** | The same flights: the middle frame over the middle of the parts that never touch the ground (`norm.py`) | in the mean of three at most 1% greater. Over 2% fails. In between three more pairs are flown, and the mean of all six decides, at 1% |
 | **PU8** | The same flights: the count of requests | at most 1% more than before. That's GP1's count |
+
+**Changed by the lead before any code:**
+
+- **PU5** counted from the first time the room is full. But the room grows with what's in use, and then it has to make textures.
+- **PU6** asked for "no longer" at 1440 x 900 too. No change is expected there, so that would have been a coin toss.
+- **PU7** had only the 1%. Eight flights lie within 3% of each other, so the mean of three pairs would miss it about one time in ten with nothing wrong.
 
 *PU7 in place of the 0.3 ms of earlier gates:* the host's speed moves the middle frame by up to 2 ms from one flight to the next, and every part with it. Measured against the untouched parts, eight flights at Jackson Hole lay within 1.548 and 1.596.
 
-**Bugs to plant:** one level isn't written; the last level alone; the bind group of another texture; a picture used in the last frame goes; a failure that arrives counts as a picture that needs room; the rest isn't freed; a texture handed on twice; the size of the neutral dot handed on.
+**Bugs to plant:** one level isn't written; the last level alone; the bind group of another texture; a picture used in the last frame goes; a failure that arrives counts as a picture that needs room; so does a "no picture this fine" (its own branch in `pump`); the rest isn't freed; a texture handed on twice; the size of the neutral dot handed on.
 
 **What I expect:**
 
@@ -78,5 +86,5 @@ Flights are at 1440 x 900 and at 3456 x 2160, with the stand-in's pictures, with
 
 ## Open
 
-- **Which comes first, if the lead's revision 2 is ready before my four commits land.** Both touch the same function of `lib.rs` only where the pump is called, and part one is all in `imagery.rs`. So either order works.
+- **Which comes first, if the lead's revision 2 is ready before my four commits land.** Both touch the same function of `lib.rs` only where the pump is called, and part one is all in `imagery.rs`. So either order works. *The lead: a commit of its own on top of my four, without the thread.*
 - **The land cover's textures** go up in the same way, a few in a flight. I leave them.
