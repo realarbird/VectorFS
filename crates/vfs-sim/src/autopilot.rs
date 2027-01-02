@@ -188,7 +188,9 @@ const TAKEN_BACK: f64 = 0.1;
 /// With none to give, the pitch comes down by as much as the wing is past its limit, and by as much again over this
 /// long, seconds.
 const CEILING_FOLLOWS_S: f64 = 4.0;
-/// With power in hand again it may go up by this much a second or more, radians.
+/// With power in hand again it may go up by this much a second or more, radians. The law doesn't get here any
+/// more: while the ceiling holds, [`Added`] keeps the throttle at its stop. Only the law without it does, behind
+/// the tests' switch.
 const CEILING_LIFTS: f64 = 0.5 * DEG;
 /// The bank asked for by each degree of heading while the guard is at work. The nose swings as the wings
 /// rock, and the whole gain takes that for a turn and feeds it: at the first flap stop up to 30 degrees of
@@ -821,8 +823,9 @@ mod tests {
         for throttle in [0.0, 0.123_456_789, 1.0] {
             assert_eq!(fly(&mut Added::default(), throttle, -1.0, false, 3.0).to_bits(), throttle.to_bits());
         }
-        // 2 degrees past it's 0.4 more, over a second.
+        // 2 degrees past it's 0.4 more, over a second, and as soon after some seconds well inside it.
         let mut added = Added::default();
+        fly(&mut added, 0.3, -5.0, false, 4.0);
         assert!((fly(&mut added, 0.3, 2.0, false, 1.0) - (0.3 + 0.4 * 0.632)).abs() < 0.002);
         assert!((fly(&mut added, 0.3, 2.0, false, 9.0) - 0.7).abs() < 0.001);
         // Back inside it's taken back by a tenth a second, and none of it stays.

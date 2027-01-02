@@ -424,6 +424,74 @@ fn eg7_slow_for_ten_minutes_the_throttle_doesn_t_hunt() {
     });
 }
 
+/// SPD pressed while the guard holds the nose already, as it does with SPD off and too little throttle: 20 or 60 s
+/// after that began, at the airspeed of the moment or at a faster one. The throttle goes to its stop at once then.
+/// No gate of the plan's: the lead found it in the code and ruled that it stays.
+#[test]
+#[ignore = "64 flights twice; must pass before a change to the third law lands"]
+fn pressed_while_the_guard_holds_the_nose_spd_lets_nothing_go() {
+    let fly = |case: &Case, stop: usize, (after, to): (f64, Option<f64>), added: Option<f64>| {
+        ADDED_OVER.set(added);
+        let mut e = case.start(Law::SlowestSpeed);
+        let held = e.ap.altitude;
+        let (mut first, mut at_stop, mut slowest, mut fastest, mut low) =
+            (None, 0.0, f64::MAX, 0.0_f64, 0.0_f64);
+        let (mut off, mut chosen) = (None, None);
+        for tick in 0..((60.0 + after + 120.0) / TICK) as u32 {
+            let second = f64::from(tick) * TICK - 60.0;
+            case.ask(&mut e, second);
+            if (0.0..after).contains(&second) {
+                (e.ap.throttle_hold, e.controls.throttle) = (false, TOO_LITTLE[stop]);
+            } else if second >= after {
+                e.ap.throttle_hold = true;
+                e.ap.airspeed = *chosen.get_or_insert_with(|| {
+                    assert!(e.autopilot.guard().1, "the guard isn't at work: {}", case.named());
+                    to.map_or(e.snapshot().unwrap().sensors.ias, |to| to * KNOT)
+                });
+            }
+            let snapshot = step(&mut e);
+            if !e.ap.enabled {
+                off = Some(second - after);
+                break;
+            }
+            if second >= after {
+                let (s, throttle) = (&snapshot.sensors, snapshot.controls.throttle);
+                first.get_or_insert(throttle);
+                at_stop += if throttle >= 1.0 { TICK } else { 0.0 };
+                (slowest, fastest) = (slowest.min(s.ias / KNOT), fastest.max(s.ias / KNOT));
+                low = low.max((held - s.altitude_indicated) / FOOT);
+            }
+        }
+        ADDED_OVER.set(PLANNED);
+        let told = format!(
+            "throttle {:.2} at once, {at_stop:.1} s at its stop, {slowest:.1} to {fastest:.1} kt, {low:.0} ft low",
+            first.unwrap_or(f64::NAN)
+        );
+        (off.map_or(told.clone(), |at| format!("{told}, LETS GO at {at:.1} s")), off.is_some())
+    };
+    let mut flights = vec![];
+    for load in [FULL, LIGHTER] {
+        for (stop, flaps) in STOPS.into_iter().enumerate() {
+            for air in [0.0, LIGHT] {
+                let case = Case { load, flaps, from: 65.0, to: 65.0, air, ..CASE };
+                flights.extend(
+                    [(60.0, None), (60.0, Some(65.0)), (60.0, Some(75.0)), (20.0, None)]
+                        .map(|how| (case, stop, how)),
+                );
+            }
+        }
+    }
+    let rows = in_order(flights.len(), threads(), |i| {
+        let (case, stop, how) = &flights[i];
+        [PLANNED, AS_BUILT].map(|added| fly(case, *stop, *how, added))
+    });
+    for ((case, _, (after, to)), [planned, built]) in flights.iter().zip(&rows) {
+        let at = to.map_or("the speed of the moment".to_owned(), |to| format!("{to} kt"));
+        println!("{}, SPD at {at} after {after} s: {}\n    as built: {}", case.named(), planned.0, built.0);
+    }
+    assert!(rows.iter().all(|[planned, _]| !planned.1));
+}
+
 #[test]
 #[ignore = "40 flights twice; must pass before a change to the third law lands"]
 fn eg8_with_the_engine_whole_again_it_s_level_again() {
