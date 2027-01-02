@@ -100,3 +100,19 @@ With pavement under it the building takes more: 0.72 at Kennedy in the mean at z
 3. The middle frame stays within 0.3 ms at 1440 x 900. At 3456 x 2160 it gets longer by more than that while ground is coming, since the software renderer has no core to spare.
 4. Pieces wait as long as today when few are wanted, and some 0.4 to 0.6 of today's wait when many are. (The first draft said a half to a third, without the limit on what goes up. Claude2 found it, before any code.)
 5. No more falls than today.
+
+## As run, 2 January 2027 (not finished)
+
+On the lane's `6c5fe7b9` with Claude2's three commits (`69101f57`, `62313bd7`, `055359a3`) and the thread's code. Claude2 has read the code and approves it as it stands (07:35 UTC). Its flights are still to come.
+
+| Gate | Result |
+| --- | --- |
+| **OG1** | In the repository: pass. By hand, every piece that came from the thread was built again in the frame, from the same ground (`compare.py`, `og1.txt`): **Kennedy 2,600 pieces and Amsterdam 3,000, zoom 2 to 18, all with the runways' ground and some 670 and 920 of them with water. None differs in any bit.** Jackson Hole is next |
+| **OG2, OG7, OG8, OG9, OG11, OG12, OG13** | Pass, as 11 tests. All 16 planted bugs are caught (`plant-og.txt`), the plan's 11 and five more |
+| **The crates' own tests** | vfs-terrain 74, vfs-world 242, the app 246: all pass. Lints clean |
+| **OG3, OG4, OG5** | Still to come, with Claude2's count in the timing build, on a quiet machine |
+| **OG6** | Running |
+| **OG10** | Claude2's, still to come |
+
+- **Captures stay with building in the frame, and it shows why:** with the thread in them, Kennedy's two views and one of Amsterdam's weren't done after three minutes. A frame takes several seconds here on the software renderer, and the thread hands over at most 48 pieces a frame. In the window frames are short, so 48 is plenty.
+- **Where a view was done in time, its picture from the thread is the same to the byte** as today's: Amsterdam's, and Kennedy's two at night.
