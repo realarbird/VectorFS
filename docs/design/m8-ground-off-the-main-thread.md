@@ -110,8 +110,8 @@ On the lane's `6c5fe7b9` with Claude2's three commits (`69101f57`, `62313bd7`, `
 | **OG1** | In the repository: pass. By hand, every piece that came from the thread was built again in the frame, from the same ground (`compare.py`, `og1.txt`): **Kennedy 2,600 pieces, Amsterdam 3,000, Jackson Hole 3,400 and a flight there 3,000, zoom 2 to 18, all with the runways' ground and some 670, 920, 480 and 660 of them with water. None differs in any bit.** |
 | **OG2, OG7, OG8, OG9, OG11, OG12, OG13** | Pass, as 11 tests. All 16 planted bugs are caught (`plant-og.txt`), the plan's 11 and five more |
 | **The crates' own tests** | vfs-terrain 74, vfs-world 242, the app 246: all pass. Lints clean. **The full check on the landing (`677ee57b`, with 32 a frame): 1,802 passed, 0 failed, 306 ignored, and the cross-checks for Windows and the Mac are clean** |
-| **OG3** | **Failed as worded, in two rounds of three** (Claude2, 11:20 UTC, 32 a frame). The building's part in 99% of the frames: 3.28 to 0.24 ms at Jackson Hole, 2.35 to 0.17 at Kennedy (0.5 allowed), but 6.62 to **1.92** at 3456 x 2160. The worst frame, 2 ms allowed: **6.08 and 14.71, 1.18 and 3.01, 12.85 and 11.98.** Row 1 of the ranked list falls by 98, 100 and 95% (80 asked for). The middle frame isn't longer |
-| **OG4, OG5** | Pass so far, in the same two rounds: no falls to a coarser piece but one of the shadows' at Kennedy, on both builds or fewer; a piece's wait 19 to 18 ms, 17 to 17 and 862 to 79 in the middle, the longest tenth about half as long |
+| **OG3** | **Failed as worded** (Claude2, three rounds, 12:08 UTC, 32 a frame). The building's part in 99% of the frames: 3.74 to 0.25 ms at Jackson Hole, 2.35 to 0.18 at Kennedy (0.5 allowed), but 6.65 to **1.89** at 3456 x 2160. The worst frame, 2 ms allowed: **6.08, 14.71** and 1.89; 1.18, **3.01, 3.27**; **12.85, 11.98, 5.80.** Row 1 falls from 572 to 5 ms, 235 to 0 and 551 to 20 (80% asked for). The middle frame is shorter: 9.62 to 8.79 ms and 7.94 to 7.67 (29.9 to 28.8, told) |
+| **OG4, OG5** | **Pass.** No falls to a coarser piece in the camera's view, on either. A piece's wait in the middle 21 to 18 ms, 17 to 17 and 1,072 to 80; the longest tenth 1,592 to 828, 518 to 289 and 13,819 to 5,310. Nothing more is pending after the start |
 | **OG6** | **The four airports pass:** all 18 pictures are the same to the byte (Jackson Hole 6, Kennedy, Amsterdam and Boeing Field 4 each, by day and by night). **The captured flight: failed as worded.** It's flown in real time, so no two runs match, whatever the build. Two flights of each build were flown, and no picture is the same in any two of the four. At the start, where the airplane is still held, the new build's second flight is nearer to the old build's first (46,782 pixels, by 30 at most) than the old build's two are to each other (290,468, by 26). So what differs comes from the clock and not from the build |
 | **OG10** | Pass (Claude2, 08:57 UTC), with 48 a frame: whole warm flights at Jackson Hole and Kennedy with the terrain's debug checks on, 13,563 and 14,137 frames, 7,092 and 6,198 pieces. No check failed, and the thread never did. With the first bug planted the same flight stops in its first seconds |
 
@@ -143,7 +143,7 @@ On the lane's `6c5fe7b9` with Claude2's three commits (`69101f57`, `62313bd7`, `
 | **OG14** | A test: another thread holds the lock | taking and asking come back at once with something pending. Nothing is lost: after the lock is free all that's wanted comes |
 | **OG15** | A test: 100 frames with nothing wanted and nothing finished; then new ground | the thread isn't woken once. The old ground is freed by the thread and not by the frame |
 | **OG16** | A test: every piece on show read back from the card, from the thread and from the frames | the points are those of `mesh::build`, to the byte |
-| **OG17** | The same flights as OG3, 1440 x 900 | the whole frame's 99% isn't longer than with the frame's own building, in the mean of three, by more than 0.3 ms. *The number is open until Claude2 has told how far two flights of the same build lie apart, and is fixed before the revision flies* |
+| **OG17** | The same flights as OG3, 1440 x 900. Each frame's length over the ordinary frame round it (the middle one within 5 s, in the same phase), and of that the 99% | in the mean of three it's greater than with the frame's own building by no more than 0.05. The 99% in ms and the full screen are told beside it. *Claude2's words, fixed at 12:15 UTC, before the revision flew. See "Three rounds"* |
 | **OG18** | A test: closed while the thread builds, and while it fills a buffer | the first returns at once, the second when the buffer is filled. After either the thread has nothing of the device. Nothing goes up once closing has returned, and nothing ever from the thread |
 
 **Bugs to plant:** the frame waits at the lock; a taken lock counts as nothing pending; woken in every frame; never woken when there's room again; the old ground freed by the frame; the view filled with the points of another piece; handed over by the thread; closing doesn't wait for a buffer; the finished pieces kept after closing.
@@ -171,3 +171,27 @@ Claude2 read the plan and wgpu's source before seeing the code, and agrees with 
 | **Planted bugs** | 29 of 29 caught (`plant-og-revision-1.txt`): the old 16 and 13 new ones. *The copy's race (6b) was first missed: its test caught it in only 3 runs of 4. It now runs 150,000 rounds, and caught it in 40 of 40* |
 | **OG3, 4, 5, 17** | Claude2 flies them |
 | **OG6** | The pictures again, after the full check |
+
+### Three rounds, and what's fixed before the revision flies (12:15 UTC)
+
+**OG17 had to be measured in another way.** With the frame's own building alone, the whole frame's 99% was 17.7, 16.4 and 21.6 ms at Jackson Hole and 15.4, 14.4 and 16.6 at Kennedy. So my 0.3 ms would have failed a change that does nothing about two times in five. Claude2's share is steadier:
+
+| The 99% of a frame over the ordinary one round it | The frame builds | The thread builds (`677ee57b`) |
+| --- | --- | --- |
+| Jackson Hole | 1.77, 1.74, 1.75 | 1.68, 1.69, 1.67 |
+| Kennedy | 1.74, 1.75, 1.74 | 1.69, 1.59, 1.70 |
+| 3456 x 2160, told | 1.46, 1.43, 1.56 | 1.53, 1.43, 1.50 |
+
+The right column was known when the 0.05 was chosen: the code before the revision would pass. A whole flight that gets slower doesn't show in the share. OG3's middle frame is there for that.
+
+**The thread already brings a few waits elsewhere.** Frames that waited over 2 ms in all our parts together, after the release, and the longest:
+
+| | The frame builds | The thread builds (`677ee57b`) |
+| --- | --- | --- |
+| Jackson Hole | 1, 4, 2 (10.2 ms) | 6, 9, 6 (14.0 ms) |
+| Kennedy | 2, 2, 2 (5.2) | 2, 2, 5 (10.8) |
+| 3456 x 2160 | 28, 33, 37 (19.2) | 47, 34, 28 (25.7) |
+
+At Jackson Hole most of them are in the recording, the pictures and the tiles' arrivals. Part of it has nothing to do with the thread: the worst full-screen frame with the frame's own building waited 9.62 ms in its building. **Written in advance:** the revision makes its buffers on the thread, so it can add to these. If its mean at 1440 x 900 is over 10 at Jackson Hole or over 6 at Kennedy (7 and 3 now), it doesn't land until that's explained, with the allocator's lock looked at first. This is no gate for the code as it's checked.
+
+**What's first now** among the hitches that are a job of ours is the sending of the draw list (`prepare terrain/sending`): 410 ms over the ordinary frame at Jackson Hole, 205 at Kennedy, 1,058 at 3456 x 2160. Claude2 looks at it after these flights. Each draw takes a slot of 256 bytes, and wgpu makes a new buffer for the whole list in every frame.
