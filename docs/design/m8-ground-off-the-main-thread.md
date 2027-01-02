@@ -333,3 +333,17 @@ Gates and predictions come with the plan, after Claude2's timing and before any 
 **If OG19 fails,** something else of ours holds the device on another thread, and that's found first. **If OG3's 99% fails at 3456 x 2160,** a frame takes 16 pieces at most and not 32.
 
 **After it, and not in it:** the pictures' levels from one staging buffer (Claude2, its own plan and gates), then the small buffers of every frame through the same belt.
+
+### Claude2's reading of the plan, and what it added (15:14 UTC)
+
+From the text and wgpu's source. No hole in the idea. Two gates got more to them before any flight. Both already passed as they were first worded, and have to pass the additions too:
+
+- **OG20, one step more.** wgpu's belt never gives a buffer back, so a frame that puts in thousands of pieces by itself would leave it large for good. Added: all 4,000 pieces go up in one frame first, and after the 2,000 ordinary ones the belt is as small as the gate says. So the belt is a small type of ours (`vfs_render::Belt`) that starts over after a frame with more than four buffers' worth.
+- **OG22, frames under way.** Reading every frame back before the next means that none is under way when its place is written again. Added: ten frames handed in without waiting, each into a target of its own, with places written over between them, and the targets compared at the end. *This software card may work one thing off after the other, so even that may never fail without the barrier.* **So places that are written again go on the list for the first run on a real card.**
+- OG21's last number only holds if the 1,000 frames replace at random. They do.
+- "The draw starts at the slab's first place" is planted twice, in the camera's draw and in the shadows'.
+- A piece's size is a multiple of what the belt rounds to, so 32 fill one of its buffers. A `const` assertion holds it.
+
+**What may come as a present:** wgpu keeps track of every buffer a pass uses, and that's some 30 slabs now where it was 900 pieces (100 and 3,000 at 3456 x 2160). `recording/finish` is the largest part of a frame there. Claude2 tells it beside the gates.
+
+**The code** is `89912c13`, on top of `f5c3b647`. For flights: `waiting-revision-2.patch`, the whole thread in one, on Claude2's four commits (`ec9308ff`). OG1, 2, 7 to 9, 11 to 16, 18 and 20 to 23 pass in tests, and format and clippy are clean.
