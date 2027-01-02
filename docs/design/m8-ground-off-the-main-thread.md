@@ -347,3 +347,17 @@ From the text and wgpu's source. No hole in the idea. Two gates got more to them
 **What may come as a present:** wgpu keeps track of every buffer a pass uses, and that's some 30 slabs now where it was 900 pieces (100 and 3,000 at 3456 x 2160). `recording/finish` is the largest part of a frame there. Claude2 tells it beside the gates.
 
 **The code** is `89912c13`, on top of `f5c3b647`. For flights: `waiting-revision-2.patch`, the whole thread in one, on Claude2's four commits (`ec9308ff`). OG1, 2, 7 to 9, 11 to 16, 18 and 20 to 23 pass in tests, and format and clippy are clean.
+
+### One long flight, 30 minutes (Claude2, 15:48 UTC)
+
+1440 x 900, the frame's own building, straight on from Jackson Hole at 120 kt, the allocator's lock timed. **The allocator's time in a frame stops growing after some ten minutes:**
+
+| Minute | 0 | 2 | 4 | 6 | 8 | 10 | 15 | 20 | 25 | 29 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| ms a frame, mean | 0.05 | 0.19 | 0.47 | 0.48 | 0.51 | 0.64 | 0.49 | 0.53 | 0.56 | 0.66 |
+| Free chunks looked through for a buffer | 35 | 312 | 748 | 700 | 819 | 946 | 983 | 990 | 969 | 935 |
+
+- In 99% of the frames it's 1.0 to 1.6 ms, and 7.7 in the worst.
+- So the small buffers that every frame makes cost some 0.6 ms of each, on Vulkan and on Windows (the search is the same with DX12), and no more than that in a long flight. `view` makes the most (7 a frame), then the airport kit (7), then the draw list, the dearest (74 µs for its one).
+
+**Claude2 has read `89912c13` and found nothing to stop it.** Two choices for the flights, made before any result: the frame's own building is flown with revision 1's program, as that's what a player has today, and in OG19 every thread but the main one is counted.
