@@ -1,0 +1,15 @@
+
+running 1 test
+test guided::slow_speed::gate_2_every_approach_with_full_flaps_is_flown_as_the_second_law_did has been running for over 60 seconds
+1157 kg, 90 kt, seed 172: the same, slowest 87.3 kt, 200 ft over the runway at the end
+1157 kg, 65 kt, seed 172: the same, slowest 61.3 kt, 200 ft over the runway at the end
+1157 kg, 65 kt, seed 114650: the same, slowest 61.3 kt, 200 ft over the runway at the end
+1157 kg, 65 kt, seed 3123124719: the same, slowest 61.3 kt, 200 ft over the runway at the end
+1157 kg, 65 kt, seed 3190065193: the same, slowest 61.2 kt, 200 ft over the runway at the end
+1027 kg, 65 kt, seed 172: the same, slowest 61.8 kt, 200 ft over the runway at the end
+1027 kg, 65 kt, seed 114650: the same, slowest 61.8 kt, 200 ft over the runway at the end
+1027 kg, 65 kt, seed 3123124719: the same, slowest 61.6 kt, 200 ft over the runway at the end
+1027 kg, 65 kt, seed 3190065193: the same, slowest 61.6 kt, 200 ft over the runway at the end
+test guided::slow_speed::gate_2_every_approach_with_full_flaps_is_flown_as_the_second_law_did ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 765 filtered out; finished in 281.80s

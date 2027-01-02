@@ -374,7 +374,7 @@ impl Recording {
         let guided = std::iter::once(&self.body.initial_autopilot)
             .chain(self.body.events.iter().map(|event| &event.autopilot))
             .any(|command| command.guide.is_some());
-        if guided && h.law()? != Law::FollowedAngle {
+        if guided && !h.law()?.follows() {
             return Err(SimError::InvalidRecording("a guide on an autopilot's law that takes none"));
         }
         if self.body.terrain.is_empty() || self.body.terrain.len() > MAX_REFERENCES {

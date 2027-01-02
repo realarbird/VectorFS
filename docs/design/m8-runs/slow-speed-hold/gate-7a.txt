@@ -1,0 +1,70 @@
+
+running 1 test
+test panel::coupled::low_speed::speed_held::gate_7_it_s_lit_soon_after_spd_flies_faster_than_chosen has been running for over 60 seconds
+1157 kg, flaps 0.00, 75 to 58 kt, turbulence 0.33, seed 172: Signs { faster: Some(0.0), low: None, lit: Some(2.033333333333333), changes: 1, late: 0, ends: true, lowest: 72.60423285014835 }
+1157 kg, flaps 0.00, 75 to 58 kt, turbulence 0.33, seed 114650: Signs { faster: Some(0.0), low: None, lit: Some(2.033333333333333), changes: 1, late: 0, ends: true, lowest: 68.4307371423814 }
+1157 kg, flaps 0.00, 75 to 58 kt, turbulence 0.33, seed 3123124719: Signs { faster: Some(0.0), low: None, lit: Some(2.033333333333333), changes: 1, late: 0, ends: true, lowest: 70.42764111918534 }
+1157 kg, flaps 0.00, 75 to 58 kt, turbulence 0.33, seed 3190065193: Signs { faster: Some(0.0), low: None, lit: Some(2.033333333333333), changes: 1, late: 0, ends: true, lowest: 68.26147406194455 }
+1157 kg, flaps 0.00, 75 to 50 kt, turbulence 0.33, seed 172: Signs { faster: Some(0.0), low: None, lit: Some(2.033333333333333), changes: 1, late: 0, ends: true, lowest: 72.60423285014835 }
+1157 kg, flaps 0.00, 75 to 50 kt, turbulence 0.33, seed 114650: Signs { faster: Some(0.0), low: None, lit: Some(2.033333333333333), changes: 1, late: 0, ends: true, lowest: 68.4307371423814 }
+1157 kg, flaps 0.00, 75 to 50 kt, turbulence 0.33, seed 3123124719: Signs { faster: Some(0.0), low: None, lit: Some(2.033333333333333), changes: 1, late: 0, ends: true, lowest: 70.42764111918534 }
+1157 kg, flaps 0.00, 75 to 50 kt, turbulence 0.33, seed 3190065193: Signs { faster: Some(0.0), low: None, lit: Some(2.033333333333333), changes: 1, late: 0, ends: true, lowest: 68.26147406194455 }
+1157 kg, flaps 0.33, 75 to 58 kt, turbulence 0.33, seed 172: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 83.34281300039753 }
+1157 kg, flaps 0.33, 75 to 58 kt, turbulence 0.33, seed 114650: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 77.43614164784334 }
+1157 kg, flaps 0.33, 75 to 58 kt, turbulence 0.33, seed 3123124719: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 85.69435015066648 }
+1157 kg, flaps 0.33, 75 to 58 kt, turbulence 0.33, seed 3190065193: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 85.81219008749515 }
+1157 kg, flaps 0.33, 75 to 50 kt, turbulence 0.33, seed 172: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 83.34281300039753 }
+1157 kg, flaps 0.33, 75 to 50 kt, turbulence 0.33, seed 114650: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 77.43614164784334 }
+1157 kg, flaps 0.33, 75 to 50 kt, turbulence 0.33, seed 3123124719: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 85.69435015066648 }
+1157 kg, flaps 0.33, 75 to 50 kt, turbulence 0.33, seed 3190065193: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 85.81219008749515 }
+1157 kg, flaps 0.67, 75 to 58 kt, turbulence 0.33, seed 172: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 86.42457609791774 }
+1157 kg, flaps 0.67, 75 to 58 kt, turbulence 0.33, seed 114650: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 80.34270421443041 }
+1157 kg, flaps 0.67, 75 to 58 kt, turbulence 0.33, seed 3123124719: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 85.59239049231262 }
+1157 kg, flaps 0.67, 75 to 58 kt, turbulence 0.33, seed 3190065193: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 83.45253314220594 }
+1157 kg, flaps 0.67, 75 to 50 kt, turbulence 0.33, seed 172: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 86.42457609791774 }
+1157 kg, flaps 0.67, 75 to 50 kt, turbulence 0.33, seed 114650: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 80.34270421443041 }
+1157 kg, flaps 0.67, 75 to 50 kt, turbulence 0.33, seed 3123124719: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 85.59239049231262 }
+1157 kg, flaps 0.67, 75 to 50 kt, turbulence 0.33, seed 3190065193: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 83.45253314220594 }
+1157 kg, flaps 1.00, 75 to 58 kt, turbulence 0.33, seed 172: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 81.24574823614343 }
+1157 kg, flaps 1.00, 75 to 58 kt, turbulence 0.33, seed 114650: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 78.47358946505076 }
+1157 kg, flaps 1.00, 75 to 58 kt, turbulence 0.33, seed 3123124719: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 81.39943623628247 }
+1157 kg, flaps 1.00, 75 to 58 kt, turbulence 0.33, seed 3190065193: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 80.46880244889188 }
+1157 kg, flaps 1.00, 75 to 50 kt, turbulence 0.33, seed 172: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 81.24574823614343 }
+1157 kg, flaps 1.00, 75 to 50 kt, turbulence 0.33, seed 114650: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 78.47358946505076 }
+1157 kg, flaps 1.00, 75 to 50 kt, turbulence 0.33, seed 3123124719: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 81.39943623628247 }
+1157 kg, flaps 1.00, 75 to 50 kt, turbulence 0.33, seed 3190065193: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 80.46880244889188 }
+1027 kg, flaps 0.00, 75 to 58 kt, turbulence 0.33, seed 172: Signs { faster: Some(0.0), low: None, lit: Some(2.033333333333333), changes: 1, late: 0, ends: true, lowest: 67.05380761065815 }
+1027 kg, flaps 0.00, 75 to 58 kt, turbulence 0.33, seed 114650: Signs { faster: Some(0.0), low: None, lit: Some(2.033333333333333), changes: 1, late: 0, ends: true, lowest: 63.32569612922425 }
+1027 kg, flaps 0.00, 75 to 58 kt, turbulence 0.33, seed 3123124719: Signs { faster: Some(0.0), low: None, lit: Some(2.033333333333333), changes: 1, late: 0, ends: true, lowest: 71.70745679417969 }
+1027 kg, flaps 0.00, 75 to 58 kt, turbulence 0.33, seed 3190065193: Signs { faster: Some(0.0), low: None, lit: Some(2.033333333333333), changes: 1, late: 0, ends: true, lowest: 67.45825301017436 }
+1027 kg, flaps 0.00, 75 to 50 kt, turbulence 0.33, seed 172: Signs { faster: Some(0.0), low: None, lit: Some(2.033333333333333), changes: 1, late: 0, ends: true, lowest: 67.05380761065815 }
+1027 kg, flaps 0.00, 75 to 50 kt, turbulence 0.33, seed 114650: Signs { faster: Some(0.0), low: None, lit: Some(2.033333333333333), changes: 1, late: 0, ends: true, lowest: 63.32569612922425 }
+1027 kg, flaps 0.00, 75 to 50 kt, turbulence 0.33, seed 3123124719: Signs { faster: Some(0.0), low: None, lit: Some(2.033333333333333), changes: 1, late: 0, ends: true, lowest: 71.70745679417969 }
+1027 kg, flaps 0.00, 75 to 50 kt, turbulence 0.33, seed 3190065193: Signs { faster: Some(0.0), low: None, lit: Some(2.033333333333333), changes: 1, late: 0, ends: true, lowest: 67.45825301017436 }
+1027 kg, flaps 0.33, 75 to 58 kt, turbulence 0.33, seed 172: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 71.13051665791934 }
+1027 kg, flaps 0.33, 75 to 58 kt, turbulence 0.33, seed 114650: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 65.3010012856576 }
+1027 kg, flaps 0.33, 75 to 58 kt, turbulence 0.33, seed 3123124719: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 71.39325858345822 }
+1027 kg, flaps 0.33, 75 to 58 kt, turbulence 0.33, seed 3190065193: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 70.54080070772605 }
+1027 kg, flaps 0.33, 75 to 50 kt, turbulence 0.33, seed 172: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 71.13051665791934 }
+1027 kg, flaps 0.33, 75 to 50 kt, turbulence 0.33, seed 114650: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 65.3010012856576 }
+1027 kg, flaps 0.33, 75 to 50 kt, turbulence 0.33, seed 3123124719: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 71.39325858345822 }
+1027 kg, flaps 0.33, 75 to 50 kt, turbulence 0.33, seed 3190065193: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 70.54080070772605 }
+1027 kg, flaps 0.67, 75 to 58 kt, turbulence 0.33, seed 172: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 74.09520956263498 }
+1027 kg, flaps 0.67, 75 to 58 kt, turbulence 0.33, seed 114650: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 70.84148712875533 }
+1027 kg, flaps 0.67, 75 to 58 kt, turbulence 0.33, seed 3123124719: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 73.13134471384193 }
+1027 kg, flaps 0.67, 75 to 58 kt, turbulence 0.33, seed 3190065193: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 69.84887289892393 }
+1027 kg, flaps 0.67, 75 to 50 kt, turbulence 0.33, seed 172: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 74.09520956263498 }
+1027 kg, flaps 0.67, 75 to 50 kt, turbulence 0.33, seed 114650: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 70.84148712875533 }
+1027 kg, flaps 0.67, 75 to 50 kt, turbulence 0.33, seed 3123124719: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 73.13134471384193 }
+1027 kg, flaps 0.67, 75 to 50 kt, turbulence 0.33, seed 3190065193: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 69.84887289892393 }
+1027 kg, flaps 1.00, 75 to 58 kt, turbulence 0.33, seed 172: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 71.40831807307194 }
+1027 kg, flaps 1.00, 75 to 58 kt, turbulence 0.33, seed 114650: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 70.21693452241286 }
+1027 kg, flaps 1.00, 75 to 58 kt, turbulence 0.33, seed 3123124719: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 70.50119311611904 }
+1027 kg, flaps 1.00, 75 to 58 kt, turbulence 0.33, seed 3190065193: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 69.34664822940772 }
+1027 kg, flaps 1.00, 75 to 50 kt, turbulence 0.33, seed 172: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 71.40831807307194 }
+1027 kg, flaps 1.00, 75 to 50 kt, turbulence 0.33, seed 114650: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 70.21693452241286 }
+1027 kg, flaps 1.00, 75 to 50 kt, turbulence 0.33, seed 3123124719: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 70.50119311611904 }
+1027 kg, flaps 1.00, 75 to 50 kt, turbulence 0.33, seed 3190065193: Signs { faster: Some(0.0), low: None, lit: Some(2.0166666666666666), changes: 1, late: 0, ends: true, lowest: 69.34664822940772 }
+test panel::coupled::low_speed::speed_held::gate_7_it_s_lit_soon_after_spd_flies_faster_than_chosen ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 275 filtered out; finished in 371.30s

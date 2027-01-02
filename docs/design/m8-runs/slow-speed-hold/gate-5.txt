@@ -1,0 +1,51 @@
+
+running 1 test
+test guided::slow_speed::gate_5_with_no_power_left_nothing_lets_go has been running for over 60 seconds
+Trainer, 1157 kg, flaps 0.00, 70 to 60 kt, still, VS 1000: stays on; slowest 57.4 kt, most 12.3°, 0 ft low and -1561 at the end, aims for 65.5 kt at most; last minute 61.7 kt, 297 ft/min
+Trainer, 1157 kg, flaps 0.00, 65 to 60 kt, still, throttle to 0.3: stays on; slowest 60.8 kt, most 10.6°, 1384 ft low and 1384 at the end, aims for 62.4 kt at most; last minute 62.3 kt, -271 ft/min
+Trainer, 1157 kg, flaps 0.33, 65 to 60 kt, still, throttle to 0.3: stays on; slowest 60.0 kt, most 8.3°, 1715 ft low and 1715 at the end, aims for 60.0 kt at most; last minute 60.0 kt, -280 ft/min
+Trainer, 1157 kg, flaps 0.67, 65 to 60 kt, still, throttle to 0.33: stays on; slowest 60.0 kt, most 5.4°, 1774 ft low and 1774 at the end, aims for 60.0 kt at most; last minute 60.0 kt, -289 ft/min
+Trainer, 1157 kg, flaps 1.00, 65 to 60 kt, still, throttle to 0.35: stays on; slowest 60.0 kt, most 2.5°, 2090 ft low and 2090 at the end, aims for 60.0 kt at most; last minute 60.0 kt, -340 ft/min
+Trainer, 1027 kg, flaps 0.00, 65 to 60 kt, still, throttle to 0.3: stays on; slowest 58.6 kt, most 10.0°, 1105 ft low and 1105 at the end, aims for 60.0 kt at most; last minute 60.0 kt, -218 ft/min
+Trainer, 1027 kg, flaps 0.33, 65 to 60 kt, still, throttle to 0.3: stays on; slowest 60.0 kt, most 6.6°, 1401 ft low and 1401 at the end, aims for 60.0 kt at most; last minute 60.0 kt, -229 ft/min
+Trainer, 1027 kg, flaps 0.67, 65 to 60 kt, still, throttle to 0.33: stays on; slowest 60.0 kt, most 3.7°, 1479 ft low and 1479 at the end, aims for 60.0 kt at most; last minute 60.0 kt, -241 ft/min
+Trainer, 1027 kg, flaps 1.00, 65 to 60 kt, still, throttle to 0.35: stays on; slowest 60.0 kt, most 0.9°, 1845 ft low and 1845 at the end, aims for 60.0 kt at most; last minute 60.0 kt, -300 ft/min
+Trainer, 1157 kg, flaps 0.00, 70 to 60 kt, seed 172, VS 1000: stays on; slowest 55.7 kt, most 13.2°, 0 ft low and -1526 at the end, aims for 64.6 kt at most; last minute 60.6 kt, 290 ft/min
+Trainer, 1157 kg, flaps 0.00, 70 to 60 kt, seed 114650, VS 1000: stays on; slowest 55.8 kt, most 12.8°, 0 ft low and -1522 at the end, aims for 65.4 kt at most; last minute 60.5 kt, 291 ft/min
+Trainer, 1157 kg, flaps 0.00, 70 to 60 kt, seed 3123124719, VS 1000: stays on; slowest 55.4 kt, most 13.4°, 0 ft low and -1525 at the end, aims for 66.2 kt at most; last minute 60.5 kt, 283 ft/min
+Trainer, 1157 kg, flaps 0.00, 70 to 60 kt, seed 3190065193, VS 1000: stays on; slowest 55.7 kt, most 13.2°, 0 ft low and -1527 at the end, aims for 67.5 kt at most; last minute 60.5 kt, 281 ft/min
+Trainer, 1157 kg, flaps 0.00, 65 to 60 kt, seed 172, throttle to 0.3: stays on; slowest 58.9 kt, most 11.2°, 1365 ft low and 1365 at the end, aims for 63.6 kt at most; last minute 62.4 kt, -264 ft/min
+Trainer, 1157 kg, flaps 0.00, 65 to 60 kt, seed 114650, throttle to 0.3: stays on; slowest 59.4 kt, most 11.0°, 1367 ft low and 1367 at the end, aims for 63.6 kt at most; last minute 62.3 kt, -266 ft/min
+Trainer, 1157 kg, flaps 0.00, 65 to 60 kt, seed 3123124719, throttle to 0.3: stays on; slowest 58.8 kt, most 11.2°, 1365 ft low and 1365 at the end, aims for 63.6 kt at most; last minute 62.4 kt, -271 ft/min
+Trainer, 1157 kg, flaps 0.00, 65 to 60 kt, seed 3190065193, throttle to 0.3: stays on; slowest 58.7 kt, most 11.3°, 1367 ft low and 1367 at the end, aims for 65.8 kt at most; last minute 62.4 kt, -271 ft/min
+Trainer, 1157 kg, flaps 0.33, 65 to 60 kt, seed 172, throttle to 0.3: stays on; slowest 57.3 kt, most 9.4°, 1686 ft low and 1686 at the end, aims for 60.1 kt at most; last minute 60.1 kt, -275 ft/min
+Trainer, 1157 kg, flaps 0.33, 65 to 60 kt, seed 114650, throttle to 0.3: stays on; slowest 57.3 kt, most 9.4°, 1687 ft low and 1687 at the end, aims for 60.1 kt at most; last minute 60.0 kt, -268 ft/min
+Trainer, 1157 kg, flaps 0.33, 65 to 60 kt, seed 3123124719, throttle to 0.3: stays on; slowest 57.3 kt, most 9.4°, 1694 ft low and 1694 at the end, aims for 60.3 kt at most; last minute 60.0 kt, -281 ft/min
+Trainer, 1157 kg, flaps 0.33, 65 to 60 kt, seed 3190065193, throttle to 0.3: stays on; slowest 57.3 kt, most 9.4°, 1696 ft low and 1696 at the end, aims for 60.1 kt at most; last minute 59.9 kt, -280 ft/min
+Trainer, 1157 kg, flaps 0.67, 65 to 60 kt, seed 172, throttle to 0.33: stays on; slowest 57.3 kt, most 6.6°, 1746 ft low and 1746 at the end, aims for 60.0 kt at most; last minute 60.1 kt, -284 ft/min
+Trainer, 1157 kg, flaps 0.67, 65 to 60 kt, seed 114650, throttle to 0.33: stays on; slowest 57.3 kt, most 6.6°, 1747 ft low and 1747 at the end, aims for 60.0 kt at most; last minute 60.0 kt, -278 ft/min
+Trainer, 1157 kg, flaps 0.67, 65 to 60 kt, seed 3123124719, throttle to 0.33: stays on; slowest 57.3 kt, most 6.6°, 1754 ft low and 1754 at the end, aims for 60.0 kt at most; last minute 60.0 kt, -290 ft/min
+Trainer, 1157 kg, flaps 0.67, 65 to 60 kt, seed 3190065193, throttle to 0.33: stays on; slowest 57.3 kt, most 6.6°, 1755 ft low and 1755 at the end, aims for 60.0 kt at most; last minute 60.0 kt, -289 ft/min
+Trainer, 1157 kg, flaps 1.00, 65 to 60 kt, seed 172, throttle to 0.35: stays on; slowest 57.3 kt, most 3.8°, 2062 ft low and 2062 at the end, aims for 60.0 kt at most; last minute 60.1 kt, -335 ft/min
+Trainer, 1157 kg, flaps 1.00, 65 to 60 kt, seed 114650, throttle to 0.35: stays on; slowest 57.3 kt, most 3.8°, 2064 ft low and 2064 at the end, aims for 60.0 kt at most; last minute 60.0 kt, -329 ft/min
+Trainer, 1157 kg, flaps 1.00, 65 to 60 kt, seed 3123124719, throttle to 0.35: stays on; slowest 57.4 kt, most 3.8°, 2070 ft low and 2070 at the end, aims for 60.0 kt at most; last minute 60.0 kt, -341 ft/min
+Trainer, 1157 kg, flaps 1.00, 65 to 60 kt, seed 3190065193, throttle to 0.35: stays on; slowest 57.4 kt, most 3.7°, 2071 ft low and 2071 at the end, aims for 60.0 kt at most; last minute 60.0 kt, -340 ft/min
+Trainer, 1027 kg, flaps 0.00, 65 to 60 kt, seed 172, throttle to 0.3: stays on; slowest 56.8 kt, most 10.8°, 1083 ft low and 1083 at the end, aims for 60.8 kt at most; last minute 60.2 kt, -209 ft/min
+Trainer, 1027 kg, flaps 0.00, 65 to 60 kt, seed 114650, throttle to 0.3: stays on; slowest 56.5 kt, most 10.7°, 1092 ft low and 1092 at the end, aims for 60.8 kt at most; last minute 60.1 kt, -213 ft/min
+Trainer, 1027 kg, flaps 0.00, 65 to 60 kt, seed 3123124719, throttle to 0.3: stays on; slowest 56.4 kt, most 11.0°, 1085 ft low and 1085 at the end, aims for 60.8 kt at most; last minute 60.2 kt, -217 ft/min
+Trainer, 1027 kg, flaps 0.00, 65 to 60 kt, seed 3190065193, throttle to 0.3: stays on; slowest 56.8 kt, most 10.7°, 1080 ft low and 1079 at the end, aims for 62.3 kt at most; last minute 60.2 kt, -216 ft/min
+Trainer, 1027 kg, flaps 0.33, 65 to 60 kt, seed 172, throttle to 0.3: stays on; slowest 57.4 kt, most 7.7°, 1373 ft low and 1373 at the end, aims for 60.0 kt at most; last minute 60.1 kt, -224 ft/min
+Trainer, 1027 kg, flaps 0.33, 65 to 60 kt, seed 114650, throttle to 0.3: stays on; slowest 57.4 kt, most 7.8°, 1374 ft low and 1374 at the end, aims for 60.0 kt at most; last minute 60.0 kt, -218 ft/min
+Trainer, 1027 kg, flaps 0.33, 65 to 60 kt, seed 3123124719, throttle to 0.3: stays on; slowest 57.4 kt, most 7.7°, 1380 ft low and 1380 at the end, aims for 60.0 kt at most; last minute 60.0 kt, -229 ft/min
+Trainer, 1027 kg, flaps 0.33, 65 to 60 kt, seed 3190065193, throttle to 0.3: stays on; slowest 57.4 kt, most 7.7°, 1382 ft low and 1382 at the end, aims for 60.0 kt at most; last minute 60.0 kt, -229 ft/min
+Trainer, 1027 kg, flaps 0.67, 65 to 60 kt, seed 172, throttle to 0.33: stays on; slowest 57.4 kt, most 4.9°, 1451 ft low and 1451 at the end, aims for 60.0 kt at most; last minute 60.1 kt, -236 ft/min
+Trainer, 1027 kg, flaps 0.67, 65 to 60 kt, seed 114650, throttle to 0.33: stays on; slowest 57.4 kt, most 4.9°, 1452 ft low and 1452 at the end, aims for 60.0 kt at most; last minute 60.0 kt, -230 ft/min
+Trainer, 1027 kg, flaps 0.67, 65 to 60 kt, seed 3123124719, throttle to 0.33: stays on; slowest 57.4 kt, most 4.9°, 1458 ft low and 1458 at the end, aims for 60.0 kt at most; last minute 60.0 kt, -241 ft/min
+Trainer, 1027 kg, flaps 0.67, 65 to 60 kt, seed 3190065193, throttle to 0.33: stays on; slowest 57.5 kt, most 4.9°, 1459 ft low and 1459 at the end, aims for 60.0 kt at most; last minute 60.0 kt, -241 ft/min
+Trainer, 1027 kg, flaps 1.00, 65 to 60 kt, seed 172, throttle to 0.35: stays on; slowest 57.5 kt, most 2.1°, 1817 ft low and 1817 at the end, aims for 60.0 kt at most; last minute 60.1 kt, -296 ft/min
+Trainer, 1027 kg, flaps 1.00, 65 to 60 kt, seed 114650, throttle to 0.35: stays on; slowest 57.5 kt, most 2.1°, 1819 ft low and 1819 at the end, aims for 60.0 kt at most; last minute 60.1 kt, -290 ft/min
+Trainer, 1027 kg, flaps 1.00, 65 to 60 kt, seed 3123124719, throttle to 0.35: stays on; slowest 57.5 kt, most 2.1°, 1824 ft low and 1824 at the end, aims for 60.0 kt at most; last minute 60.0 kt, -301 ft/min
+Trainer, 1027 kg, flaps 1.00, 65 to 60 kt, seed 3190065193, throttle to 0.35: stays on; slowest 57.5 kt, most 2.1°, 1825 ft low and 1825 at the end, aims for 60.0 kt at most; last minute 60.0 kt, -300 ft/min
+test guided::slow_speed::gate_5_with_no_power_left_nothing_lets_go ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 765 filtered out; finished in 788.61s

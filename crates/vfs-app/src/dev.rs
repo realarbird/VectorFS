@@ -251,7 +251,7 @@ pub struct View<'a> {
     /// The flight's failed ground solves, for the Ground section.
     pub ground: GroundRecord,
     /// What NAV and APR are doing, if there's a cockpit with radios to go by.
-    pub courses: Option<[(Mode, String); 2]>,
+    pub courses: Option<[(Mode, String, Option<&'static str>); 2]>,
 }
 
 #[derive(Default)]
@@ -957,9 +957,13 @@ impl DevOverlay {
                 value(ui, "Vertical speed", &mut ap.vertical_speed, FOOT / 60.0, -30.0..=30.0, " fpm", 0);
                 value(ui, "Airspeed", &mut ap.airspeed, KNOT, 0.0..=200.0, " kt", 0);
             });
-            for (mode, says) in view.courses.iter().flatten() {
+            for (mode, says, help) in view.courses.iter().flatten() {
                 ui.horizontal(|ui| {
-                    if ui.button(if *mode == Mode::Nav { "NAV" } else { "APR" }).clicked() {
+                    let mut button = ui.button(if *mode == Mode::Nav { "NAV" } else { "APR" });
+                    if let Some(help) = help {
+                        button = button.on_hover_text(*help);
+                    }
+                    if button.clicked() {
                         requests.push(Request::Course(*mode));
                     }
                     ui.label(says);

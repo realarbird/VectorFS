@@ -102,8 +102,8 @@ impl Flown {
             };
             let (mut e, aircraft) =
                 flight::engine(environment.clone(), &start, SystemsInitialCondition::Running, model).ok()?;
-            // NAV and APR take the second law, whatever the window's flights start on.
-            e.set_autopilot_law(vfs_sim::autopilot::Law::FollowedAngle).ok()?;
+            // NAV and APR take the second law or a later one, whatever the window's flights start on.
+            e.set_autopilot_law(vfs_sim::autopilot::Law::NEWEST).ok()?;
             Some((e, aircraft))
         };
         let slower = (0..8).map(|i| kt - 5.0 * f64::from(i));
@@ -162,7 +162,7 @@ impl Flown {
         let systems = self.shown.systems.as_ref().unwrap();
         let power = PanelPower::of_systems(systems, self.aircraft.systems.as_ref()).unwrap();
         let asked = self.panel.couple(&self.shown, &self.avionics, power, dt);
-        self.panel.low_speed.look(&self.shown, self.panel.guarded);
+        self.panel.low_speed.look(&self.shown, self.panel.law);
         asked
     }
 

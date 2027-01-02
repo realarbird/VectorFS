@@ -3096,7 +3096,7 @@ impl Shell {
         }
         if let Some(cockpit) = &mut self.cockpit {
             cockpit.refuse_lines(flight.no_lines());
-            cockpit.guard(flight.guarded());
+            cockpit.fly_by(flight.law());
             let asked = cockpit.update(gpu, &snapshot, &flight.aircraft, &self.joints, dt, self.in_cockpit);
             asked.into_iter().for_each(|press| flight.send(flight::Command::Press(press)));
         }

@@ -1,0 +1,6 @@
+
+running 1 test
+[(0, 200, ), (0, 200, ), (0, 200, ), (0, 200, ), (0, 200, ), (0, 200, ), (0, 200, ), (0, 200, )]
+test panel::coupled::low_speed::speed_held::gate_7_it_s_never_lit_on_an_approach_with_full_flaps ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 275 filtered out; finished in 35.71s

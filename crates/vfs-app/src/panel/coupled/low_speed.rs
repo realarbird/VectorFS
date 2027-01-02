@@ -6,13 +6,15 @@ use vfs_sim::aerodynamics::wind_at;
 
 use super::*;
 
+mod speed_held;
+
 const FT_MIN: f64 = FOOT / 60.0;
 
 /// On ALT with the airspeed not held, `msl` metres over the sea at `kt`, over ground at the sea's level.
 fn level(model: Model, msl: f64, kt: f64, air: Weather) -> Flown {
     let at = from((40.0 * DEG, -100.0 * DEG), 0.0, 0.0, 0.0);
     let mut f = Flown::new(model, (at, 0.0), (msl, 40.0, kt), air, AvionicsState::default());
-    f.panel.guarded = true;
+    f.panel.law = f.e.autopilot.law();
     f.e.ap.throttle_hold = false;
     f
 }
@@ -32,8 +34,9 @@ fn lit(f: &Flown) -> bool {
 struct Own {
     /// Feet under where it began, which is the altitude it holds.
     low: f64,
-    /// The wing's angle of attack, degrees.
+    /// The wing's angle of attack, degrees, and the one from which its law holds a climb back.
     angle: f64,
+    from: f64,
     /// Feet a minute.
     climb: f64,
 }
@@ -41,7 +44,13 @@ struct Own {
 impl Own {
     /// Of the airplane as `s` has it, in the air of the tick that begins there, which `next` ends. The sensors
     /// at `s` read that tick's gust too.
-    fn of(s: &SimulationState, next: &SimulationSnapshot, env: &EnvironmentSnapshot, began: f64) -> Self {
+    fn of(
+        s: &SimulationState,
+        next: &SimulationSnapshot,
+        env: &EnvironmentSnapshot,
+        began: f64,
+        from: impl Fn(f64) -> f64,
+    ) -> Self {
         let at = from_ecef(s.position);
         let [north, east, down] = ned_basis(at.lat, at.lon);
         let air = match next.flight_model.as_ref().and_then(|frame| frame.wind) {
@@ -55,16 +64,18 @@ impl Own {
             None => wind_at(env, s.time, s.position),
         };
         let through = unrotate(s.attitude, sub(s.velocity, air));
+        let angle = through[2].atan2(through[0]) / DEG;
         Self {
             low: (began - at.altitude) / FOOT,
-            angle: through[2].atan2(through[0]) / DEG,
+            angle,
+            from: from(angle),
             climb: -dot(s.velocity, down) / FT_MIN,
         }
     }
 
     /// Whether the wing holds a climb back that isn't there: the first line of the rule's table on ALT.
     fn held_back(self) -> bool {
-        self.low > 50.0 && self.angle > 7.3 && self.climb < 100.0
+        self.low > 50.0 && self.angle > self.from && self.climb < 100.0
     }
 
     /// Gate 1's cause.
@@ -78,12 +89,22 @@ impl Own {
     }
 }
 
+/// The angle, degrees, from which `law` holds a tenth of a climb back: 2.7° under the one it keeps to. For the
+/// third that's the angle the wing would have at 60 kt with the load it carries, or 10° if that's less. The
+/// wing lifts nothing at -3.46°, and 8.25° lower with full flaps.
+fn held_back_from(law: Law, angle: f64, kt: f64, flaps: f64) -> f64 {
+    let none = -3.46 - 8.25 * flaps;
+    let at_60 = none + (angle - none) * (kt / 60.0).powi(2);
+    if law == Law::SlowestSpeed { at_60.min(10.0) - 2.7 } else { 7.3 }
+}
+
 /// Flies a frame: the airplane at its beginning, which the sign looks at then, and whether that lights it.
 fn seen(f: &mut Flown, began: f64) -> (Own, bool) {
     let ticks = f.begin();
     let (lit, s) = (lit(f), f.shown.state.clone());
+    let (law, kt, flaps) = (f.e.autopilot.law(), f.shown.sensors.ias / KNOT, f.shown.sensors.flaps);
     f.step(1);
-    let own = Own::of(&s, &f.shown, &f.e.environment, began);
+    let own = Own::of(&s, &f.shown, &f.e.environment, began, |angle| held_back_from(law, angle, kt, flaps));
     f.step(ticks - 1);
     (own, lit)
 }
@@ -250,7 +271,7 @@ fn gate_2_it_s_lit_in_a_climb_that_the_power_can_t_give() {
         while !lit(&f) {
             f.frame();
             let s = &f.shown.sensors;
-            if s.alpha > 7.3 * DEG {
+            if s.alpha / DEG > held_back_from(f.panel.law, s.alpha / DEG, s.ias / KNOT, s.flaps) {
                 passed.get_or_insert(s.time);
             }
             assert!(s.time < 120.0);
@@ -264,7 +285,7 @@ fn gate_2_it_s_lit_in_a_climb_that_the_power_can_t_give() {
         }
         let s = &f.shown.sensors;
         println!(
-            "{model:?}: lit {after:.2} s after 7.3°, {changes} changes in the next minute; then {:.1} kt, {:.1}°, \
+            "{model:?}: lit {after:.2} s after the law's angle, {changes} changes in the next minute; then {:.1} kt, {:.1}°, \
              {:.0} ft/min",
             s.ias / KNOT,
             s.alpha / DEG,
@@ -278,14 +299,18 @@ fn gate_2_it_s_lit_in_a_climb_that_the_power_can_t_give() {
 #[test]
 fn gate_1_it_s_only_for_the_guard() {
     let mut f = too_much(Model::Systems);
-    f.panel.guarded = false;
+    f.panel.law = Law::KeptAngle;
     assert_eq!(lights(&mut f, 1.0), 0.0);
-    f.panel.guarded = true;
+    f.panel.law = Law::NEWEST;
     assert!(lights(&mut f, 0.2) > 0.0 && lit(&f));
     f.e.ap.throttle_hold = true;
     f.frame();
     f.frame();
     assert!(!lit(&f));
+    // With the airspeed held it's about the third law alone, which it has a file of its own for.
+    f.panel.law = Law::FollowedAngle;
+    assert_eq!(lights(&mut f, 0.2), 0.0);
+    f.panel.law = Law::NEWEST;
     f.e.ap.throttle_hold = false;
     assert!(lights(&mut f, 0.2) > 0.0 && lit(&f));
     f.e.ap.enabled = false;
@@ -313,7 +338,7 @@ fn light(model: Model, msl: f64, kt: f64, (fuel, payload): (f64, f64)) -> Flown 
     f.e =
         SimulationEngine::new_with_systems(env, &start, f.aircraft.clone(), SystemsInitialCondition::Running)
             .unwrap();
-    f.e.set_autopilot_law(vfs_sim::autopilot::Law::NEWEST).unwrap();
+    f.e.set_autopilot_law(Law::NEWEST).unwrap();
     f.e.paused = false;
     f.shown = f.e.snapshot().unwrap();
     let s = &f.shown.sensors;
@@ -400,6 +425,16 @@ fn gate_3_it_s_lit_at_idle_until_power_has_it_climbing_back() {
     gate_3(&MODELS.map(|model| (model, 3_000.0, None)));
 }
 
+/// And on the second law, which a flight that goes on from a replay may be on.
+#[test]
+fn gate_3_on_the_second_law_it_s_lit_as_before() {
+    let mut f = level(Model::Systems, 3_000.0 * FOOT, 90.0, Weather::default());
+    f.e.set_autopilot_law(Law::FollowedAngle).unwrap();
+    f.panel.law = Law::FollowedAngle;
+    let reads = idle_and_back(f, "on the second law").unwrap();
+    assert!(reads.iter().all(|(_, value, most)| value <= most), "{reads:?}");
+}
+
 /// A tenth of the fuel is the lightest that a player's airplane gets: the payload is as it is.
 const LIGHTEST: (f64, f64) = (14.4, 251.0);
 
@@ -436,7 +471,7 @@ fn gate_3b_it_s_lit_once_the_speed_that_brings_it_back_is_gone() {
             let now = f.shown.state.time;
             let (own, lit) = seen(&mut f, began);
             highest = highest.min(own.low);
-            if own.angle > 7.3 && own.climb < 100.0 {
+            if own.angle > own.from && own.climb < 100.0 {
                 first.get_or_insert(now);
             }
             if lit {
@@ -455,6 +490,15 @@ fn gate_3b_it_s_lit_once_the_speed_that_brings_it_back_is_gone() {
     }
 }
 
+/// Only APR has the help about the slope, and only on the law that gives it up.
+#[test]
+fn only_the_third_law_s_approach_says_that_it_goes_below_the_slope() {
+    use crate::low_speed::help;
+    let laws = [Law::KeptAngle, Law::FollowedAngle, Law::SlowestSpeed];
+    assert_eq!(laws.map(|law| help(Mode::Approach, law).is_some()), [false, false, true]);
+    assert_eq!(laws.map(|law| help(Mode::Nav, law)), [None; 3]);
+}
+
 /// On the slope, the throttle closed 1,000 ft over the runway.
 #[test]
 fn gate_4_it_s_lit_as_it_sinks_under_the_slope() {
@@ -462,7 +506,7 @@ fn gate_4_it_s_lit_as_it_sinks_under_the_slope() {
     let ground = aid.slope.as_ref().unwrap().0.elevation;
     for model in MODELS {
         let mut f = to_land(model, aid, (6.0 * NM, 0.0), (1_600.0 * FOOT, 0.0, 90.0), Weather::default());
-        f.panel.guarded = true;
+        f.panel.law = Law::NEWEST;
         f.press(Mode::Approach);
         while !f.sloped() || f.shown.sensors.msl - ground > 1_000.0 * FOOT {
             f.frame();
@@ -489,20 +533,28 @@ fn gate_4_it_s_lit_as_it_sinks_under_the_slope() {
 #[test]
 fn it_goes_by_the_altitude_and_by_the_wing_s_angle() {
     let f = level(Model::Systems, 3_000.0 * FOOT, 90.0, Weather::default());
-    let after = |low: f64, climb: f64, alpha: f64| {
+    let looks = |law: Law, low: f64, climb: f64, alpha: f64, (kt, flaps): (f64, f64)| {
         let mut snapshot = f.shown.clone();
         snapshot.autopilot = f.e.ap;
         let mut sign = LowSpeed::default();
-        sign.look(&snapshot, true);
+        sign.look(&snapshot, law);
         let s = &mut snapshot.sensors;
         s.altitude_indicated = f.e.ap.altitude - low * FOOT;
         (s.vertical_speed, s.alpha) = (climb * FT_MIN, alpha * DEG);
+        (s.ias, s.flaps) = (kt * KNOT, flaps);
         let looks = (1..1_800).find(|_| {
             snapshot.sensors.time += 1.0 / 60.0;
-            sign.look(&snapshot, true);
+            sign.look(&snapshot, law);
             sign.lit()
         });
         looks.map(|looks| (f64::from(looks) / 60.0).round())
+    };
+    // At 90 kt, flaps up, both laws keep to 10°.
+    let after = |low, climb, alpha| {
+        let [second, third] =
+            [Law::FollowedAngle, Law::SlowestSpeed].map(|law| looks(law, low, climb, alpha, (90.0, 0.0)));
+        assert_eq!(second, third);
+        third
     };
     // Off its altitude and not coming back.
     for (low, climb) in [(300.0, -50.0), (300.0, 50.0), (-300.0, 50.0), (-300.0, -50.0)] {
@@ -516,4 +568,14 @@ fn it_goes_by_the_altitude_and_by_the_wing_s_angle() {
     assert_eq!(after(100.0, 50.0, 7.0), None);
     assert_eq!(after(100.0, 200.0, 8.0), None);
     assert_eq!(after(-100.0, 50.0, 8.0), None);
+    // The third keeps to 60 kt too, so near that it's held back at a smaller angle, most of all with the flaps out.
+    for (alpha, kt, flaps, third) in [
+        (2.0, 62.0, 1.0, Some(2.0)),
+        (6.0, 62.0, 0.0, Some(2.0)),
+        (2.0, 70.0, 1.0, None),
+        (6.0, 70.0, 0.0, None),
+    ] {
+        assert_eq!(looks(Law::SlowestSpeed, 100.0, 50.0, alpha, (kt, flaps)), third, "{alpha}° at {kt} kt");
+        assert_eq!(looks(Law::FollowedAngle, 100.0, 50.0, alpha, (kt, flaps)), None);
+    }
 }

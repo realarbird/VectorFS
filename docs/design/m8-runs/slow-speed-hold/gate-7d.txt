@@ -1,0 +1,29 @@
+
+running 1 test
+test panel::coupled::low_speed::speed_held::gate_7_it_s_never_lit_where_the_law_flies_as_the_second_did has been running for over 60 seconds
+1157 kg, flaps 0.00, 65 to 65 kt, turbulence 0.00, seed 172: Signs { faster: None, low: None, lit: None, changes: 0, late: 0, ends: false, lowest: 0.0020010991986694907 }
+1157 kg, flaps 0.00, 75 to 75 kt, turbulence 0.00, seed 172: Signs { faster: None, low: None, lit: None, changes: 0, late: 0, ends: false, lowest: 0.0009341670744975436 }
+1157 kg, flaps 0.00, 90 to 90 kt, turbulence 0.00, seed 172: Signs { faster: None, low: None, lit: None, changes: 0, late: 0, ends: false, lowest: 0.00029491558820001976 }
+1157 kg, flaps 0.00, 110 to 110 kt, turbulence 0.00, seed 172: Signs { faster: None, low: None, lit: None, changes: 0, late: 0, ends: false, lowest: 0.0 }
+1157 kg, flaps 0.00, 75 to 75 kt, turbulence 0.33, seed 172: Signs { faster: None, low: None, lit: None, changes: 0, late: 0, ends: false, lowest: 18.956846168511973 }
+1157 kg, flaps 0.00, 75 to 75 kt, turbulence 0.33, seed 114650: Signs { faster: None, low: None, lit: None, changes: 0, late: 0, ends: false, lowest: 18.97745572883454 }
+1157 kg, flaps 0.00, 75 to 75 kt, turbulence 0.33, seed 3123124719: Signs { faster: None, low: None, lit: None, changes: 0, late: 0, ends: false, lowest: 18.95931152759246 }
+1157 kg, flaps 0.00, 75 to 75 kt, turbulence 0.33, seed 3190065193: Signs { faster: None, low: None, lit: None, changes: 0, late: 0, ends: false, lowest: 18.988009319242067 }
+1157 kg, flaps 0.00, 90 to 90 kt, turbulence 0.33, seed 172: Signs { faster: None, low: None, lit: None, changes: 0, late: 0, ends: false, lowest: 18.23366774512005 }
+1157 kg, flaps 0.00, 90 to 90 kt, turbulence 0.33, seed 114650: Signs { faster: None, low: None, lit: None, changes: 0, late: 0, ends: false, lowest: 18.165174057652987 }
+1157 kg, flaps 0.00, 90 to 90 kt, turbulence 0.33, seed 3123124719: Signs { faster: None, low: None, lit: None, changes: 0, late: 0, ends: false, lowest: 18.165701177208152 }
+1157 kg, flaps 0.00, 90 to 90 kt, turbulence 0.33, seed 3190065193: Signs { faster: None, low: None, lit: None, changes: 0, late: 0, ends: false, lowest: 18.24000018898067 }
+1157 kg, flaps 0.00, 110 to 110 kt, turbulence 0.33, seed 172: Signs { faster: None, low: None, lit: None, changes: 0, late: 0, ends: false, lowest: 17.610723766584304 }
+1157 kg, flaps 0.00, 110 to 110 kt, turbulence 0.33, seed 114650: Signs { faster: None, low: None, lit: None, changes: 0, late: 0, ends: false, lowest: 17.598459622972786 }
+1157 kg, flaps 0.00, 110 to 110 kt, turbulence 0.33, seed 3123124719: Signs { faster: None, low: None, lit: None, changes: 0, late: 0, ends: false, lowest: 17.378262783208324 }
+1157 kg, flaps 0.00, 110 to 110 kt, turbulence 0.33, seed 3190065193: Signs { faster: None, low: None, lit: None, changes: 0, late: 0, ends: false, lowest: 17.407882106720216 }
+1157 kg, flaps 0.33, 65 to 65 kt, turbulence 0.00, seed 172: Signs { faster: None, low: None, lit: None, changes: 0, late: 0, ends: false, lowest: 7.871358130160232 }
+1157 kg, flaps 0.67, 65 to 65 kt, turbulence 0.00, seed 172: Signs { faster: None, low: None, lit: None, changes: 0, late: 0, ends: false, lowest: 12.561692247862004 }
+1157 kg, flaps 1.00, 65 to 65 kt, turbulence 0.00, seed 172: Signs { faster: None, low: None, lit: None, changes: 0, late: 0, ends: false, lowest: 13.79270020327563 }
+1027 kg, flaps 0.33, 65 to 65 kt, turbulence 0.00, seed 172: Signs { faster: None, low: None, lit: None, changes: 0, late: 0, ends: false, lowest: 4.639470202906771 }
+1027 kg, flaps 0.67, 65 to 65 kt, turbulence 0.00, seed 172: Signs { faster: None, low: None, lit: None, changes: 0, late: 0, ends: false, lowest: 6.867432602813759 }
+1027 kg, flaps 1.00, 65 to 65 kt, turbulence 0.00, seed 172: Signs { faster: None, low: None, lit: None, changes: 0, late: 0, ends: false, lowest: 5.770284447320176 }
+1157 kg, flaps 0.00, 75 to 75 kt, turbulence 0.00, seed 172: Signs { faster: None, low: None, lit: None, changes: 0, late: 0, ends: false, lowest: 0.010327483994939898 }
+test panel::coupled::low_speed::speed_held::gate_7_it_s_never_lit_where_the_law_flies_as_the_second_did ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 275 filtered out; finished in 131.87s

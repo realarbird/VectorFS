@@ -271,8 +271,8 @@ struct Shared {
     ground: Mutex<GroundRecord>,
     /// Why the autopilot takes no line to follow, if it doesn't.
     no_lines: Mutex<Option<&'static str>>,
-    /// Whether it's on the newer altitude hold, which guards the wing.
-    guarded: AtomicBool,
+    /// The number of the autopilot's law it's on.
+    law: AtomicU32,
     /// The tests' seam: the first live tick after the published sequence reaches this one fails,
     /// as an error or a panic (m8-stopped-flight.md, gates 1 and 2).
     #[cfg(test)]
@@ -578,9 +578,9 @@ impl Flight {
         *lock(&self.shared.no_lines)
     }
 
-    /// Whether it's on the newer altitude hold, which guards the wing.
-    pub fn guarded(&self) -> bool {
-        self.shared.guarded.load(Ordering::Acquire)
+    /// The autopilot's law it's on.
+    pub fn law(&self) -> Law {
+        Law::numbered(self.shared.law.load(Ordering::Acquire)).unwrap_or_default()
     }
 
     /// The flight's failed ground solves so far.
@@ -633,7 +633,7 @@ fn autopiloted(
         return Err(SimError::InvalidInput("the autopilot switched on below 70 kt"));
     }
     // The simulation's tick would fail on it.
-    if next.guide.is_some() && engine.autopilot.law() != Law::FollowedAngle {
+    if next.guide.is_some() && !engine.autopilot.law().follows() {
         return Err(SimError::InvalidInput("NAV or APR on the older altitude hold"));
     }
     engine.ap = checked_autopilot(&next)?;
@@ -719,8 +719,12 @@ fn play(
     };
     if finished {
         // What's flown on from here goes into one recording with what was replayed, on its law.
-        if engine.autopilot.law().number() < FLOWN.number() {
-            notice += ". This flight keeps the older altitude hold";
+        let law = engine.autopilot.law();
+        if law.number() < FLOWN.number() {
+            notice += match law {
+                Law::KeptAngle => ". This flight keeps the older altitude hold",
+                Law::FollowedAngle | Law::SlowestSpeed => ". This flight keeps the older speed hold",
+            };
         }
         *replay = None;
         *lock(&shared.takeover) = Some(engine.controls);
@@ -763,7 +767,7 @@ fn tick(
         (engine.step()?, false)
     };
     *lock(&shared.no_lines) = no_lines(engine, replay.is_some());
-    shared.guarded.store(engine.autopilot.law() == Law::FollowedAngle, Ordering::Release);
+    shared.law.store(engine.autopilot.law().number(), Ordering::Release);
     publish(engine, snapshot, finished, shared);
     Ok(())
 }
@@ -2933,7 +2937,7 @@ mod tests {
         let newest = climb(&mut engine, &shared);
         let recording = recorded(&mut engine, &shared);
         let bytes = recording.to_bytes().expect("saved");
-        assert!(header(&bytes).contains("\"autopilotLaw\":2"), "{}", header(&bytes));
+        assert!(header(&bytes).contains("\"autopilotLaw\":3"), "{}", header(&bytes));
         assert_eq!(Recording::from_bytes(&bytes, &aircraft).expect("loaded"), recording);
         let (mut again, shared, notice) = replayed(&recording);
         assert_eq!(format!("{:?}", again.state), newest);
@@ -2941,7 +2945,7 @@ mod tests {
         // Flown on from there it stays on it (m8-players-on-law-1.md, PL3).
         shared.held.store(false, Ordering::Release);
         climb(&mut again, &shared);
-        assert_eq!(recorded(&mut again, &shared).header.autopilot_law, 2);
+        assert_eq!(recorded(&mut again, &shared).header.autopilot_law, 3);
         apply(&mut again, &mut None, &shared, Command::Begin);
         assert_eq!(again.autopilot.law(), FLOWN);
 
@@ -2971,14 +2975,14 @@ mod tests {
         climb(&mut engine, &shared);
         let mut recording = recorded(&mut engine, &shared);
         let bytes = recording.to_bytes().expect("saved");
-        let at = header(&bytes).find("\"autopilotLaw\":2").expect("named") + "\"autopilotLaw\":".len();
-        let refused = "recorded with a newer autopilot (law 3); this version knows 1 and 2";
+        let at = header(&bytes).find("\"autopilotLaw\":3").expect("named") + "\"autopilotLaw\":".len();
+        let refused = "recorded with a newer autopilot (law 4); this version knows 1 to 3";
         let mut newer = bytes.clone();
-        newer[at] = b'3';
+        newer[at] = b'4';
         assert_eq!(Recording::from_bytes(&newer, &aircraft).unwrap_err().to_string(), refused);
         newer[at] = b'0';
         assert!(Recording::from_bytes(&newer, &aircraft).is_err());
-        recording.header.autopilot_law = 3;
+        recording.header.autopilot_law = 4;
         let (running, mut replay) = (format!("{:?}", engine.state), None);
         apply(&mut engine, &mut replay, &shared, Command::Replay(Box::new(recording)));
         assert_eq!(lock(&shared.notice).as_deref(), Some(refused));
@@ -3016,8 +3020,8 @@ mod tests {
             let mut lit = [false; 2];
             for _ in 0..45 {
                 for (snapshot, _) in ticked(&mut engine, &surface, &shared, ticks(1.0)) {
-                    sign.look(&snapshot, shared.guarded.load(Ordering::Acquire));
-                    by_the_guard.look(&snapshot, true);
+                    sign.look(&snapshot, Law::numbered(shared.law.load(Ordering::Acquire)).expect("a law"));
+                    by_the_guard.look(&snapshot, Law::NEWEST);
                     lit = [lit[0] || sign.lit(), lit[1] || by_the_guard.lit()];
                 }
             }

@@ -1,0 +1,249 @@
+
+running 1 test
+test guided::slow_speed::on_the_newer_wind_it_stays_on_wherever_the_second_law_does has been running for over 60 seconds
+GroundWind, 1157 kg, flaps 0.00, 58 to 58 kt, seed 172
+    2: LETS GO at 36 s, 54.0 kt, 15.2°, stall 0.90; slowest 54.0 kt, most 14.9°, 49 ft low and 49 at the end, aims for 64.6 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 42 s, 56.9 kt, 14.1°, stall 0.87; slowest 55.4 kt, most 13.9°, 77 ft low and 77 at the end, aims for 64.5 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.00, 58 to 58 kt, seed 114650
+    2: LETS GO at 18 s, 56.8 kt, 14.0°, stall 0.83; slowest 55.8 kt, most 14.0°, 13 ft low and 13 at the end, aims for 63.4 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 91 s, 57.9 kt, 13.5°, stall 0.82; slowest 56.8 kt, most 13.6°, 72 ft low and 72 at the end, aims for 63.8 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.00, 58 to 58 kt, seed 3123124719
+    2: LETS GO at 9 s, 54.8 kt, 14.7°, stall 0.85; slowest 54.4 kt, most 14.8°, 20 ft low and 20 at the end, aims for 62.5 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 225 s, 56.7 kt, 13.8°, stall 0.81; slowest 56.6 kt, most 14.0°, 84 ft low and 84 at the end, aims for 65.4 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.00, 58 to 58 kt, seed 3190065193
+    2: LETS GO at 11 s, 54.8 kt, 14.3°, stall 0.85; slowest 53.2 kt, most 14.2°, 31 ft low and 31 at the end, aims for 62.8 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 152 s, 57.3 kt, 13.9°, stall 0.82; slowest 56.1 kt, most 13.9°, 75 ft low and 75 at the end, aims for 64.7 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.00, 60 to 60 kt, seed 172
+    2: LETS GO at 38 s, 56.2 kt, 14.9°, stall 0.84; slowest 54.2 kt, most 14.7°, 62 ft low and 62 at the end, aims for 64.5 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 42 s, 56.8 kt, 14.0°, stall 0.85; slowest 55.3 kt, most 13.9°, 80 ft low and 80 at the end, aims for 64.6 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.00, 60 to 60 kt, seed 114650
+    2: LETS GO at 24 s, 56.8 kt, 13.6°, stall 0.84; slowest 56.7 kt, most 13.5°, 48 ft low and 48 at the end, aims for 63.4 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 91 s, 57.9 kt, 13.6°, stall 0.82; slowest 56.7 kt, most 13.6°, 73 ft low and 73 at the end, aims for 63.8 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.00, 60 to 60 kt, seed 3123124719
+    2: LETS GO at 52 s, 57.5 kt, 13.6°, stall 0.83; slowest 55.3 kt, most 13.9°, 41 ft low and 41 at the end, aims for 64.5 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 225 s, 57.1 kt, 13.8°, stall 0.82; slowest 56.6 kt, most 14.0°, 85 ft low and 85 at the end, aims for 65.4 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.00, 60 to 60 kt, seed 3190065193
+    2: LETS GO at 32 s, 59.3 kt, 14.2°, stall 0.85; slowest 55.1 kt, most 14.1°, 40 ft low and 34 at the end, aims for 63.7 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 152 s, 57.2 kt, 13.9°, stall 0.83; slowest 56.1 kt, most 13.8°, 76 ft low and 76 at the end, aims for 64.7 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.00, 75 to 58 kt, seed 172
+    2: LETS GO at 31 s, 55.0 kt, 14.8°, stall 0.87; slowest 54.3 kt, most 14.7°, 61 ft low and 61 at the end, aims for 64.3 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 41 s, 57.7 kt, 13.7°, stall 0.81; slowest 55.0 kt, most 13.8°, 87 ft low and 87 at the end, aims for 64.7 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.00, 75 to 58 kt, seed 114650
+    2: LETS GO at 19 s, 53.9 kt, 14.6°, stall 0.86; slowest 53.7 kt, most 14.5°, 72 ft low and 72 at the end, aims for 63.3 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 25 s, 55.7 kt, 13.5°, stall 0.83; slowest 55.1 kt, most 14.1°, 105 ft low and 105 at the end, aims for 63.4 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.00, 75 to 58 kt, seed 3123124719
+    2: LETS GO at 16 s, 55.7 kt, 14.4°, stall 0.84; slowest 55.6 kt, most 14.3°, 84 ft low and 84 at the end, aims for 64.1 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 225 s, 57.2 kt, 13.8°, stall 0.82; slowest 56.1 kt, most 14.3°, 85 ft low and 85 at the end, aims for 65.4 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.00, 75 to 58 kt, seed 3190065193
+    2: LETS GO at 16 s, 55.8 kt, 15.1°, stall 0.82; slowest 55.4 kt, most 15.2°, 100 ft low and 100 at the end, aims for 63.3 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 32 s, 58.5 kt, 14.0°, stall 0.83; slowest 55.2 kt, most 14.0°, 94 ft low and 94 at the end, aims for 64.0 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.00, 75 to 50 kt, seed 172
+    2: LETS GO at 28 s, 53.2 kt, 15.2°, stall 0.87; slowest 53.1 kt, most 15.3°, 41 ft low and 41 at the end, aims for 64.3 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 41 s, 57.7 kt, 13.7°, stall 0.81; slowest 55.0 kt, most 13.8°, 87 ft low and 87 at the end, aims for 64.7 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.00, 75 to 50 kt, seed 114650
+    2: LETS GO at 18 s, 53.9 kt, 14.4°, stall 0.83; slowest 53.9 kt, most 14.7°, 65 ft low and 65 at the end, aims for 63.3 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 25 s, 55.7 kt, 13.5°, stall 0.83; slowest 55.1 kt, most 14.1°, 105 ft low and 105 at the end, aims for 63.4 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.00, 75 to 50 kt, seed 3123124719
+    2: LETS GO at 16 s, 53.9 kt, 14.2°, stall 0.88; slowest 53.7 kt, most 14.3°, 101 ft low and 101 at the end, aims for 64.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 225 s, 57.2 kt, 13.8°, stall 0.82; slowest 56.1 kt, most 14.3°, 85 ft low and 85 at the end, aims for 65.4 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.00, 75 to 50 kt, seed 3190065193
+    2: LETS GO at 16 s, 54.7 kt, 15.4°, stall 0.83; slowest 53.9 kt, most 15.5°, 109 ft low and 109 at the end, aims for 63.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 32 s, 58.5 kt, 14.0°, stall 0.83; slowest 55.2 kt, most 14.0°, 94 ft low and 94 at the end, aims for 64.0 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.33, 75 to 58 kt, seed 172
+    2: LETS GO at 22 s, 52.9 kt, 12.8°, stall 0.86; slowest 52.4 kt, most 12.6°, 77 ft low and 77 at the end, aims for 60.1 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 26 s, 54.5 kt, 11.7°, stall 0.82; slowest 53.8 kt, most 12.0°, 96 ft low and 96 at the end, aims for 60.1 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.33, 75 to 58 kt, seed 114650
+    2: LETS GO at 26 s, 54.4 kt, 11.6°, stall 0.83; slowest 54.2 kt, most 11.5°, 56 ft low and 56 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 26 s, 55.7 kt, 12.1°, stall 0.83; slowest 55.5 kt, most 12.0°, 58 ft low and 58 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.33, 75 to 58 kt, seed 3123124719
+    2: LETS GO at 19 s, 53.5 kt, 12.1°, stall 0.83; slowest 52.7 kt, most 12.5°, 88 ft low and 88 at the end, aims for 60.3 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 21 s, 55.2 kt, 12.4°, stall 0.82; slowest 53.2 kt, most 12.6°, 91 ft low and 91 at the end, aims for 60.3 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.33, 75 to 58 kt, seed 3190065193
+    2: LETS GO at 23 s, 58.4 kt, 12.9°, stall 0.82; slowest 52.3 kt, most 12.9°, 61 ft low and 57 at the end, aims for 60.5 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 176 s, 55.0 kt, 12.8°, stall 0.84; slowest 53.6 kt, most 12.7°, 83 ft low and 83 at the end, aims for 60.8 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.33, 75 to 50 kt, seed 172
+    2: LETS GO at 19 s, 53.1 kt, 13.2°, stall 0.87; slowest 52.7 kt, most 13.1°, 69 ft low and 69 at the end, aims for 60.1 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 26 s, 54.5 kt, 11.7°, stall 0.82; slowest 53.8 kt, most 12.0°, 96 ft low and 96 at the end, aims for 60.1 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.33, 75 to 50 kt, seed 114650
+    2: LETS GO at 26 s, 52.0 kt, 12.0°, stall 0.87; slowest 52.0 kt, most 11.9°, 59 ft low and 59 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 26 s, 55.7 kt, 12.1°, stall 0.83; slowest 55.5 kt, most 12.0°, 58 ft low and 58 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.33, 75 to 50 kt, seed 3123124719
+    2: LETS GO at 16 s, 53.5 kt, 13.1°, stall 0.84; slowest 52.5 kt, most 13.3°, 74 ft low and 74 at the end, aims for 60.2 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 21 s, 55.2 kt, 12.4°, stall 0.82; slowest 53.2 kt, most 12.6°, 91 ft low and 91 at the end, aims for 60.3 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.33, 75 to 50 kt, seed 3190065193
+    2: LETS GO at 18 s, 51.0 kt, 13.8°, stall 0.86; slowest 51.1 kt, most 13.7°, 64 ft low and 62 at the end, aims for 60.4 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 176 s, 55.0 kt, 12.8°, stall 0.84; slowest 53.6 kt, most 12.7°, 83 ft low and 83 at the end, aims for 60.8 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.67, 75 to 58 kt, seed 172
+    2: LETS GO at 28 s, 50.1 kt, 9.0°, stall 0.27; slowest 50.0 kt, most 10.5°, 102 ft low and 102 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 29 s, 52.1 kt, 10.7°, stall 0.84; slowest 51.3 kt, most 10.7°, 117 ft low and 117 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.67, 75 to 58 kt, seed 114650
+    2: LETS GO at 28 s, 54.9 kt, 10.4°, stall 0.82; slowest 53.5 kt, most 10.4°, 73 ft low and 73 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 30 s, 54.9 kt, 9.6°, stall 0.82; slowest 54.3 kt, most 10.0°, 90 ft low and 90 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.67, 75 to 58 kt, seed 3123124719
+    2: LETS GO at 20 s, 52.7 kt, 10.1°, stall 0.83; slowest 52.7 kt, most 10.1°, 90 ft low and 90 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 23 s, 55.8 kt, 9.8°, stall 0.82; slowest 53.0 kt, most 10.8°, 97 ft low and 97 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.67, 75 to 58 kt, seed 3190065193
+    2: LETS GO at 94 s, 56.9 kt, 10.0°, stall 0.81; slowest 51.5 kt, most 10.3°, 77 ft low and 77 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 53.0 kt, most 9.8°, 90 ft low and 79 at the end, aims for 60.0 kt at most; last minute 59.7 kt, -4 ft/min
+GroundWind, 1157 kg, flaps 0.67, 75 to 50 kt, seed 172
+    2: LETS GO at 20 s, 49.7 kt, 11.3°, stall 0.66; slowest 49.8 kt, most 11.9°, 70 ft low and 70 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 29 s, 52.1 kt, 10.7°, stall 0.84; slowest 51.3 kt, most 10.7°, 117 ft low and 117 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.67, 75 to 50 kt, seed 114650
+    2: LETS GO at 26 s, 50.8 kt, 11.1°, stall 0.87; slowest 50.5 kt, most 11.0°, 60 ft low and 60 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 30 s, 54.9 kt, 9.6°, stall 0.82; slowest 54.3 kt, most 10.0°, 90 ft low and 90 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.67, 75 to 50 kt, seed 3123124719
+    2: LETS GO at 15 s, 51.4 kt, 11.4°, stall 0.86; slowest 51.1 kt, most 11.2°, 68 ft low and 68 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 23 s, 55.8 kt, 9.8°, stall 0.82; slowest 53.0 kt, most 10.8°, 97 ft low and 97 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.67, 75 to 50 kt, seed 3190065193
+    2: LETS GO at 18 s, 50.1 kt, 11.8°, stall 0.84; slowest 50.1 kt, most 11.9°, 64 ft low and 62 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 53.0 kt, most 9.8°, 90 ft low and 79 at the end, aims for 60.0 kt at most; last minute 59.7 kt, -4 ft/min
+GroundWind, 1157 kg, flaps 1.00, 75 to 58 kt, seed 172
+    2: LETS GO at 27 s, 49.8 kt, 5.8°, stall 0.23; slowest 49.9 kt, most 7.0°, 97 ft low and 97 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 32 s, 52.6 kt, 8.9°, stall 0.84; slowest 51.8 kt, most 8.8°, 143 ft low and 143 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 1.00, 75 to 58 kt, seed 114650
+    2: LETS GO at 31 s, 53.0 kt, 9.1°, stall 0.86; slowest 52.0 kt, most 8.9°, 95 ft low and 95 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 52.6 kt, most 9.7°, 105 ft low and 51 at the end, aims for 60.0 kt at most; last minute 60.2 kt, -51 ft/min
+GroundWind, 1157 kg, flaps 1.00, 75 to 58 kt, seed 3123124719
+    2: LETS GO at 20 s, 53.1 kt, 8.5°, stall 0.83; slowest 52.8 kt, most 8.5°, 95 ft low and 95 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 51.5 kt, most 8.9°, 104 ft low and -8 at the end, aims for 60.0 kt at most; last minute 60.4 kt, 75 ft/min
+GroundWind, 1157 kg, flaps 1.00, 75 to 58 kt, seed 3190065193
+    2: LETS GO at 101 s, 54.4 kt, 8.7°, stall 0.84; slowest 51.1 kt, most 9.4°, 90 ft low and 90 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 53.3 kt, most 6.9°, 90 ft low and 57 at the end, aims for 60.0 kt at most; last minute 59.7 kt, 11 ft/min
+GroundWind, 1157 kg, flaps 1.00, 75 to 50 kt, seed 172
+    2: LETS GO at 17 s, 49.4 kt, 6.2°, stall 0.16; slowest 49.5 kt, most 7.4°, 69 ft low and 69 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 32 s, 52.6 kt, 8.9°, stall 0.84; slowest 51.8 kt, most 8.8°, 143 ft low and 143 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 1.00, 75 to 50 kt, seed 114650
+    2: LETS GO at 25 s, 50.4 kt, 8.9°, stall 0.83; slowest 49.9 kt, most 9.1°, 56 ft low and 56 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 52.6 kt, most 9.7°, 105 ft low and 51 at the end, aims for 60.0 kt at most; last minute 60.2 kt, -51 ft/min
+GroundWind, 1157 kg, flaps 1.00, 75 to 50 kt, seed 3123124719
+    2: LETS GO at 15 s, 49.4 kt, 7.0°, stall 0.32; slowest 49.4 kt, most 8.6°, 72 ft low and 72 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 51.5 kt, most 8.9°, 104 ft low and -8 at the end, aims for 60.0 kt at most; last minute 60.4 kt, 75 ft/min
+GroundWind, 1157 kg, flaps 1.00, 75 to 50 kt, seed 3190065193
+    2: LETS GO at 17 s, 50.5 kt, 9.3°, stall 0.82; slowest 50.1 kt, most 9.3°, 70 ft low and 70 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 53.3 kt, most 6.9°, 90 ft low and 57 at the end, aims for 60.0 kt at most; last minute 59.7 kt, 11 ft/min
+GroundWind, 1157 kg, flaps 0.00, 65 to 65 kt, seed 172, turning
+    2: LETS GO at 43 s, 57.9 kt, 15.4°, stall 0.85; slowest 56.4 kt, most 15.4°, 86 ft low and 86 at the end, aims for 68.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 44 s, 59.1 kt, 15.3°, stall 0.86; slowest 56.8 kt, most 15.3°, 87 ft low and 87 at the end, aims for 68.0 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.00, 65 to 65 kt, seed 114650, turning
+    2: LETS GO at 207 s, 59.9 kt, 15.7°, stall 0.88; slowest 57.2 kt, most 15.5°, 116 ft low and 116 at the end, aims for 68.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 207 s, 60.2 kt, 15.8°, stall 0.87; slowest 57.6 kt, most 15.7°, 110 ft low and 110 at the end, aims for 68.0 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.00, 65 to 65 kt, seed 3123124719, turning
+    2: LETS GO at 279 s, 60.6 kt, 15.3°, stall 0.87; slowest 58.6 kt, most 15.3°, 98 ft low and 96 at the end, aims for 68.0 kt at most; last minute 66.6 kt, -105 ft/min
+    3: stays on; slowest 59.3 kt, most 14.7°, 106 ft low and 51 at the end, aims for 68.0 kt at most; last minute 65.8 kt, -25 ft/min
+GroundWind, 1157 kg, flaps 0.00, 65 to 65 kt, seed 3190065193, turning
+    2: LETS GO at 153 s, 61.3 kt, 15.2°, stall 0.85; slowest 58.7 kt, most 15.1°, 87 ft low and 87 at the end, aims for 68.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 153 s, 61.6 kt, 14.8°, stall 0.83; slowest 59.1 kt, most 14.9°, 87 ft low and 87 at the end, aims for 67.8 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.00, 65 to 50 kt, seed 172, turning
+    2: LETS GO at 5 s, 60.0 kt, 15.5°, stall 0.87; slowest 58.7 kt, most 15.5°, 23 ft low and 23 at the end, aims for 66.1 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 44 s, 59.2 kt, 15.6°, stall 0.88; slowest 56.9 kt, most 15.4°, 84 ft low and 84 at the end, aims for 68.0 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.00, 65 to 50 kt, seed 114650, turning
+    2: LETS GO at 10 s, 57.7 kt, 15.0°, stall 0.87; slowest 57.7 kt, most 15.0°, 41 ft low and 41 at the end, aims for 67.1 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 207 s, 59.8 kt, 15.8°, stall 0.88; slowest 57.1 kt, most 15.6°, 109 ft low and 109 at the end, aims for 68.0 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 0.00, 65 to 50 kt, seed 3123124719, turning
+    2: LETS GO at 8 s, 56.1 kt, 14.9°, stall 0.84; slowest 56.1 kt, most 14.9°, 54 ft low and 54 at the end, aims for 65.7 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 58.8 kt, most 14.9°, 115 ft low and 52 at the end, aims for 68.0 kt at most; last minute 65.4 kt, -21 ft/min
+GroundWind, 1157 kg, flaps 0.00, 65 to 50 kt, seed 3190065193, turning
+    2: LETS GO at 7 s, 57.6 kt, 15.3°, stall 0.86; slowest 56.7 kt, most 15.2°, 56 ft low and 56 at the end, aims for 65.5 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 153 s, 61.2 kt, 14.8°, stall 0.85; slowest 58.5 kt, most 14.9°, 88 ft low and 88 at the end, aims for 67.8 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 1.00, 65 to 65 kt, seed 172, turning
+    2: stays on; slowest 55.5 kt, most 8.0°, 131 ft low and 40 at the end, aims for 65.0 kt at most; last minute 65.6 kt, -16 ft/min
+    3: stays on; slowest 57.1 kt, most 8.4°, 147 ft low and 39 at the end, aims for 65.0 kt at most; last minute 65.6 kt, -16 ft/min
+GroundWind, 1157 kg, flaps 1.00, 65 to 65 kt, seed 114650, turning
+    2: stays on; slowest 56.8 kt, most 8.6°, 113 ft low and 55 at the end, aims for 65.0 kt at most; last minute 64.7 kt, -55 ft/min
+    3: stays on; slowest 57.0 kt, most 8.4°, 113 ft low and 54 at the end, aims for 65.0 kt at most; last minute 64.7 kt, -55 ft/min
+GroundWind, 1157 kg, flaps 1.00, 65 to 65 kt, seed 3123124719, turning
+    2: stays on; slowest 58.0 kt, most 6.8°, 100 ft low and -5 at the end, aims for 65.0 kt at most; last minute 65.1 kt, 65 ft/min
+    3: stays on; slowest 58.0 kt, most 6.8°, 100 ft low and -5 at the end, aims for 65.0 kt at most; last minute 65.1 kt, 65 ft/min
+GroundWind, 1157 kg, flaps 1.00, 65 to 65 kt, seed 3190065193, turning
+    2: stays on; slowest 57.5 kt, most 6.8°, 90 ft low and 81 at the end, aims for 65.0 kt at most; last minute 64.9 kt, -3 ft/min
+    3: stays on; slowest 57.5 kt, most 6.8°, 90 ft low and 81 at the end, aims for 65.0 kt at most; last minute 64.9 kt, -3 ft/min
+GroundWind, 1157 kg, flaps 1.00, 65 to 50 kt, seed 172, turning
+    2: LETS GO at 11 s, 51.4 kt, 10.7°, stall 0.84; slowest 51.4 kt, most 10.7°, 73 ft low and 73 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 103 s, 54.5 kt, 11.1°, stall 0.88; slowest 53.2 kt, most 11.0°, 242 ft low and 138 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 1.00, 65 to 50 kt, seed 114650, turning
+    2: LETS GO at 14 s, 50.4 kt, 9.3°, stall 0.61; slowest 50.3 kt, most 9.5°, 27 ft low and 24 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: LETS GO at 146 s, 54.3 kt, 10.7°, stall 0.87; slowest 52.3 kt, most 11.1°, 114 ft low and 114 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+GroundWind, 1157 kg, flaps 1.00, 65 to 50 kt, seed 3123124719, turning
+    2: LETS GO at 9 s, 51.6 kt, 11.0°, stall 0.87; slowest 51.0 kt, most 10.8°, 63 ft low and 63 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 53.9 kt, most 10.4°, 111 ft low and 10 at the end, aims for 60.0 kt at most; last minute 60.1 kt, 62 ft/min
+GroundWind, 1157 kg, flaps 1.00, 65 to 50 kt, seed 3190065193, turning
+    2: LETS GO at 8 s, 52.9 kt, 10.6°, stall 0.86; slowest 52.5 kt, most 10.5°, 44 ft low and 44 at the end, aims for 60.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 52.1 kt, most 10.4°, 99 ft low and 95 at the end, aims for 60.0 kt at most; last minute 59.7 kt, -4 ft/min
+GroundWind, 1157 kg, flaps 0.00, 70 to 60 kt, still, VS 1000
+    2: LETS GO at 59 s, 56.7 kt, 13.2°, stall 0.81; slowest 55.8 kt, most 13.4°, 0 ft low and -229 at the end, aims for 65.4 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 57.4 kt, most 12.3°, 0 ft low and -1561 at the end, aims for 65.5 kt at most; last minute 61.7 kt, 297 ft/min
+GroundWind, 1157 kg, flaps 0.00, 65 to 60 kt, still, throttle to 0.3
+    2: LETS GO at 31 s, 53.9 kt, 15.2°, stall 0.85; slowest 53.9 kt, most 15.2°, 88 ft low and 88 at the end, aims for 63.1 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 60.8 kt, most 10.6°, 1384 ft low and 1384 at the end, aims for 62.4 kt at most; last minute 62.3 kt, -271 ft/min
+GroundWind, 1157 kg, flaps 0.33, 65 to 60 kt, still, throttle to 0.3
+    2: LETS GO at -7 s, 53.0 kt, 12.7°, stall 0.84; slowest (none) kt, most 0.0°, 0 ft low and 0 at the end, aims for 0.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 60.0 kt, most 8.3°, 1715 ft low and 1715 at the end, aims for 60.0 kt at most; last minute 60.0 kt, -280 ft/min
+GroundWind, 1157 kg, flaps 0.67, 65 to 60 kt, still, throttle to 0.33
+    2: LETS GO at -8 s, 52.7 kt, 10.4°, stall 0.82; slowest (none) kt, most 0.0°, 0 ft low and 0 at the end, aims for 0.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 60.0 kt, most 5.4°, 1774 ft low and 1774 at the end, aims for 60.0 kt at most; last minute 60.0 kt, -289 ft/min
+GroundWind, 1157 kg, flaps 1.00, 65 to 60 kt, still, throttle to 0.35
+    2: LETS GO at -45 s, 50.4 kt, 8.8°, stall 0.48; slowest (none) kt, most 0.0°, 0 ft low and 0 at the end, aims for 0.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 60.0 kt, most 2.5°, 2090 ft low and 2090 at the end, aims for 60.0 kt at most; last minute 60.0 kt, -340 ft/min
+GroundWind, 1157 kg, flaps 0.00, 70 to 60 kt, seed 172, VS 1000
+    2: LETS GO at 17 s, 54.6 kt, 14.5°, stall 0.84; slowest 54.4 kt, most 14.5°, 0 ft low and -150 at the end, aims for 65.4 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 55.9 kt, most 12.6°, 0 ft low and -1162 at the end, aims for 65.6 kt at most; last minute 61.0 kt, 150 ft/min
+GroundWind, 1157 kg, flaps 0.00, 70 to 60 kt, seed 114650, VS 1000
+    2: LETS GO at 13 s, 56.0 kt, 14.3°, stall 0.81; slowest 55.0 kt, most 14.4°, 0 ft low and -63 at the end, aims for 66.3 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 55.9 kt, most 13.3°, 0 ft low and -1662 at the end, aims for 66.4 kt at most; last minute 60.8 kt, 467 ft/min
+GroundWind, 1157 kg, flaps 0.00, 70 to 60 kt, seed 3123124719, VS 1000
+    2: LETS GO at 9 s, 54.1 kt, 14.7°, stall 0.84; slowest 54.0 kt, most 14.7°, 0 ft low and -37 at the end, aims for 65.3 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 55.4 kt, most 13.7°, 0 ft low and -1730 at the end, aims for 65.4 kt at most; last minute 60.7 kt, 363 ft/min
+GroundWind, 1157 kg, flaps 0.00, 70 to 60 kt, seed 3190065193, VS 1000
+    2: LETS GO at 22 s, 56.8 kt, 13.4°, stall 0.81; slowest 53.6 kt, most 14.6°, 0 ft low and -17 at the end, aims for 64.7 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 55.0 kt, most 13.6°, 0 ft low and -1714 at the end, aims for 64.7 kt at most; last minute 60.8 kt, 375 ft/min
+GroundWind, 1157 kg, flaps 0.00, 65 to 60 kt, seed 172, throttle to 0.3
+    2: LETS GO at 38 s, 55.3 kt, 14.4°, stall 0.83; slowest 53.5 kt, most 14.4°, 67 ft low and 67 at the end, aims for 64.8 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 55.5 kt, most 12.8°, 2050 ft low and 2050 at the end, aims for 67.1 kt at most; last minute 62.5 kt, -516 ft/min
+GroundWind, 1157 kg, flaps 0.00, 65 to 60 kt, seed 114650, throttle to 0.3
+    2: LETS GO at 19 s, 55.4 kt, 14.3°, stall 0.84; slowest 55.2 kt, most 14.2°, 51 ft low and 51 at the end, aims for 63.3 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 56.7 kt, most 13.3°, 1049 ft low and 984 at the end, aims for 65.1 kt at most; last minute 62.2 kt, 57 ft/min
+GroundWind, 1157 kg, flaps 0.00, 65 to 60 kt, seed 3123124719, throttle to 0.3
+    2: LETS GO at 12 s, 57.8 kt, 14.1°, stall 0.84; slowest 56.3 kt, most 14.3°, 56 ft low and 56 at the end, aims for 63.3 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 56.5 kt, most 12.5°, 969 ft low and 969 at the end, aims for 66.2 kt at most; last minute 62.3 kt, -142 ft/min
+GroundWind, 1157 kg, flaps 0.00, 65 to 60 kt, seed 3190065193, throttle to 0.3
+    2: LETS GO at 14 s, 55.9 kt, 14.3°, stall 0.84; slowest 53.9 kt, most 14.6°, 72 ft low and 72 at the end, aims for 62.9 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 56.3 kt, most 13.1°, 1032 ft low and 1032 at the end, aims for 65.8 kt at most; last minute 62.6 kt, -92 ft/min
+GroundWind, 1157 kg, flaps 0.33, 65 to 60 kt, seed 172, throttle to 0.3
+    2: LETS GO at -7 s, 53.0 kt, 12.7°, stall 0.84; slowest (none) kt, most 0.0°, 0 ft low and 0 at the end, aims for 0.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 54.6 kt, most 11.0°, 2040 ft low and 2040 at the end, aims for 61.9 kt at most; last minute 60.0 kt, -57 ft/min
+GroundWind, 1157 kg, flaps 0.33, 65 to 60 kt, seed 114650, throttle to 0.3
+    2: LETS GO at -7 s, 53.0 kt, 12.7°, stall 0.84; slowest (none) kt, most 0.0°, 0 ft low and 0 at the end, aims for 0.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 55.0 kt, most 11.8°, 1046 ft low and 959 at the end, aims for 60.6 kt at most; last minute 60.1 kt, 9 ft/min
+GroundWind, 1157 kg, flaps 0.33, 65 to 60 kt, seed 3123124719, throttle to 0.3
+    2: LETS GO at -7 s, 53.0 kt, 12.7°, stall 0.84; slowest (none) kt, most 0.0°, 0 ft low and 0 at the end, aims for 0.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 54.7 kt, most 11.1°, 1143 ft low and 1143 at the end, aims for 61.1 kt at most; last minute 60.2 kt, -400 ft/min
+GroundWind, 1157 kg, flaps 0.33, 65 to 60 kt, seed 3190065193, throttle to 0.3
+    2: LETS GO at -7 s, 53.0 kt, 12.7°, stall 0.84; slowest (none) kt, most 0.0°, 0 ft low and 0 at the end, aims for 0.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 55.2 kt, most 11.6°, 1247 ft low and 1247 at the end, aims for 60.7 kt at most; last minute 60.1 kt, -282 ft/min
+GroundWind, 1157 kg, flaps 0.67, 65 to 60 kt, seed 172, throttle to 0.33
+    2: LETS GO at -8 s, 52.7 kt, 10.4°, stall 0.82; slowest (none) kt, most 0.0°, 0 ft low and 0 at the end, aims for 0.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 54.8 kt, most 8.2°, 2096 ft low and 2096 at the end, aims for 60.1 kt at most; last minute 60.0 kt, -74 ft/min
+GroundWind, 1157 kg, flaps 0.67, 65 to 60 kt, seed 114650, throttle to 0.33
+    2: LETS GO at -8 s, 52.7 kt, 10.4°, stall 0.82; slowest (none) kt, most 0.0°, 0 ft low and 0 at the end, aims for 0.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 54.8 kt, most 9.0°, 1039 ft low and 950 at the end, aims for 60.0 kt at most; last minute 60.1 kt, 3 ft/min
+GroundWind, 1157 kg, flaps 0.67, 65 to 60 kt, seed 3123124719, throttle to 0.33
+    2: LETS GO at -8 s, 52.7 kt, 10.4°, stall 0.82; slowest (none) kt, most 0.0°, 0 ft low and 0 at the end, aims for 0.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 54.8 kt, most 8.5°, 1196 ft low and 1196 at the end, aims for 60.0 kt at most; last minute 60.2 kt, -423 ft/min
+GroundWind, 1157 kg, flaps 0.67, 65 to 60 kt, seed 3190065193, throttle to 0.33
+    2: LETS GO at -8 s, 52.7 kt, 10.4°, stall 0.82; slowest (none) kt, most 0.0°, 0 ft low and 0 at the end, aims for 0.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 55.2 kt, most 8.9°, 1273 ft low and 1273 at the end, aims for 60.0 kt at most; last minute 60.0 kt, -281 ft/min
+GroundWind, 1157 kg, flaps 1.00, 65 to 60 kt, seed 172, throttle to 0.35
+    2: LETS GO at -45 s, 50.4 kt, 8.8°, stall 0.48; slowest (none) kt, most 0.0°, 0 ft low and 0 at the end, aims for 0.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 55.1 kt, most 5.4°, 2410 ft low and 2410 at the end, aims for 60.0 kt at most; last minute 60.0 kt, -134 ft/min
+GroundWind, 1157 kg, flaps 1.00, 65 to 60 kt, seed 114650, throttle to 0.35
+    2: LETS GO at -45 s, 50.4 kt, 8.8°, stall 0.48; slowest (none) kt, most 0.0°, 0 ft low and 0 at the end, aims for 0.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 54.6 kt, most 6.1°, 1224 ft low and 1182 at the end, aims for 60.0 kt at most; last minute 60.1 kt, -40 ft/min
+GroundWind, 1157 kg, flaps 1.00, 65 to 60 kt, seed 3123124719, throttle to 0.35
+    2: LETS GO at -45 s, 50.4 kt, 8.8°, stall 0.48; slowest (none) kt, most 0.0°, 0 ft low and 0 at the end, aims for 0.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 54.8 kt, most 5.8°, 1505 ft low and 1505 at the end, aims for 60.0 kt at most; last minute 60.2 kt, -492 ft/min
+GroundWind, 1157 kg, flaps 1.00, 65 to 60 kt, seed 3190065193, throttle to 0.35
+    2: LETS GO at -45 s, 50.4 kt, 8.8°, stall 0.48; slowest (none) kt, most 0.0°, 0 ft low and 0 at the end, aims for 0.0 kt at most; last minute 0.0 kt, 0 ft/min
+    3: stays on; slowest 55.2 kt, most 6.0°, 1549 ft low and 1549 at the end, aims for 60.0 kt at most; last minute 60.0 kt, -319 ft/min
+test guided::slow_speed::on_the_newer_wind_it_stays_on_wherever_the_second_law_does ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 765 filtered out; finished in 947.15s

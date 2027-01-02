@@ -20,6 +20,9 @@ use crate::strips::profile::strip_profile;
 use crate::terrain::AnalyticTerrain;
 use crate::trim::InitialCondition;
 
+mod slow_speed;
+mod spd_off;
+
 const NM: f64 = 1_852.0;
 const TICK: f64 = 1.0 / 120.0;
 /// The gates' gusts: the same at the same second in every flight.
@@ -279,10 +282,23 @@ fn weather(from: f64, wind: f64, gusts: f64) -> Weather {
 /// level flight it starts at the fastest it is, by fives, and is still asked for `kt`.
 fn flying(
     model: Model,
+    over: (Geodetic, f64),
+    start: (f64, f64, f64),
+    air: (Weather, u32),
+) -> SimulationEngine {
+    flying_loaded(model, model.aircraft().payload_mass, over, start, air)
+}
+
+/// The same with `payload` kg of people and bags.
+fn flying_loaded(
+    model: Model,
+    payload: f64,
     (at, ground): (Geodetic, f64),
     (msl, heading, kt): (f64, f64, f64),
     (weather, turbulence_seed): (Weather, u32),
 ) -> SimulationEngine {
+    let mut aircraft = model.aircraft();
+    aircraft.payload_mass = payload;
     let environment = EnvironmentSnapshot {
         terrain: std::sync::Arc::new(AnalyticTerrain::new(at.lat, at.lon, ground)),
         weather,
@@ -299,7 +315,7 @@ fn flying(
             ..InitialCondition::default()
         };
         let running = SystemsInitialCondition::Running;
-        SimulationEngine::new_with_systems(environment.clone(), &start, model.aircraft(), running).ok()
+        SimulationEngine::new_with_systems(environment.clone(), &start, aircraft.clone(), running).ok()
     };
     let slower = (0..8).map(|i| kt - 5.0 * f64::from(i));
     let (from, mut e) = slower.filter_map(|from| Some((from, at(from * KNOT)?))).next().unwrap();

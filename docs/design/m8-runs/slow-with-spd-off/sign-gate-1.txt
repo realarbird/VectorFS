@@ -1,0 +1,39 @@
+
+running 1 test
+Systems at 90 kt, SPD true, (0.0, 0.0): the second sum is within 0.0000 ft and 0.0000° of the sensors, 0.0000° rms
+Systems at 90 kt, SPD false, (0.0, 0.0): the second sum is within 0.0000 ft and 0.0000° of the sensors, 0.0000° rms
+Systems at 90 kt, SPD true, (20.0, 8.0): the second sum is within 0.0000 ft and 0.0000° of the sensors, 0.0000° rms
+Systems at 90 kt, SPD false, (20.0, 8.0): the second sum is within 0.0000 ft and 0.0000° of the sensors, 0.0000° rms
+test panel::coupled::low_speed::gate_1_it_s_never_lit_without_cause_in_ten_minutes has been running for over 60 seconds
+Systems at 110 kt, SPD false, (0.0, 0.0): the second sum is within 0.0000 ft and 0.0000° of the sensors, 0.0000° rms
+Systems at 110 kt, SPD false, (20.0, 8.0): the second sum is within 0.0000 ft and 0.0000° of the sensors, 0.0000° rms
+Systems at 110 kt, SPD true, (0.0, 0.0): the second sum is within 0.0000 ft and 0.0000° of the sensors, 0.0000° rms
+Systems at 110 kt, SPD true, (20.0, 8.0): the second sum is within 0.0000 ft and 0.0000° of the sensors, 0.0000° rms
+M7GroundWind at 90 kt, SPD false, (0.0, 0.0): the second sum is within 0.0000 ft and 0.0000° of the sensors, 0.0000° rms
+M7GroundWind at 90 kt, SPD true, (0.0, 0.0): the second sum is within 0.0000 ft and 0.0000° of the sensors, 0.0000° rms
+M7GroundWind at 90 kt, SPD false, (20.0, 8.0): the second sum is within 0.0000 ft and 0.0000° of the sensors, 0.0000° rms
+M7GroundWind at 90 kt, SPD true, (20.0, 8.0): the second sum is within 0.0000 ft and 0.0000° of the sensors, 0.0000° rms
+M7GroundWind at 110 kt, SPD false, (0.0, 0.0): the second sum is within 0.0000 ft and 0.0000° of the sensors, 0.0000° rms
+M7GroundWind at 110 kt, SPD false, (20.0, 8.0): the second sum is within 0.0000 ft and 0.0000° of the sensors, 0.0000° rms
+M7GroundWind at 110 kt, SPD true, (0.0, 0.0): the second sum is within 0.0000 ft and 0.0000° of the sensors, 0.0000° rms
+M7GroundWind at 110 kt, SPD true, (20.0, 8.0): the second sum is within 0.0000 ft and 0.0000° of the sensors, 0.0000° rms
+Systems at 90 kt, SPD false, (0.0, 0.0): lit, s 0.000, of it with no cause, s 0.000, the second sum off the sensors, ° 0.000
+Systems at 90 kt, SPD false, (20.0, 8.0): lit, s 0.000, of it with no cause, s 0.000, the second sum off the sensors, ° 0.000
+Systems at 90 kt, SPD true, (0.0, 0.0): lit, s 0.000, of it with no cause, s 0.000, the second sum off the sensors, ° 0.000
+Systems at 90 kt, SPD true, (20.0, 8.0): lit, s 0.000, of it with no cause, s 0.000, the second sum off the sensors, ° 0.000
+Systems at 110 kt, SPD false, (0.0, 0.0): lit, s 0.000, of it with no cause, s 0.000, the second sum off the sensors, ° 0.000
+Systems at 110 kt, SPD false, (20.0, 8.0): lit, s 0.000, of it with no cause, s 0.000, the second sum off the sensors, ° 0.000
+Systems at 110 kt, SPD true, (0.0, 0.0): lit, s 0.000, of it with no cause, s 0.000, the second sum off the sensors, ° 0.000
+Systems at 110 kt, SPD true, (20.0, 8.0): lit, s 0.000, of it with no cause, s 0.000, the second sum off the sensors, ° 0.000
+M7GroundWind at 90 kt, SPD false, (0.0, 0.0): lit, s 0.000, of it with no cause, s 0.000, the second sum off the sensors, ° 0.000
+M7GroundWind at 90 kt, SPD false, (20.0, 8.0): lit, s 134.600, of it with no cause, s 0.000, the second sum off the sensors, ° 0.000
+M7GroundWind at 90 kt, SPD true, (0.0, 0.0): lit, s 0.000, of it with no cause, s 0.000, the second sum off the sensors, ° 0.000
+M7GroundWind at 90 kt, SPD true, (20.0, 8.0): lit, s 0.000, of it with no cause, s 0.000, the second sum off the sensors, ° 0.000
+M7GroundWind at 110 kt, SPD false, (0.0, 0.0): lit, s 0.000, of it with no cause, s 0.000, the second sum off the sensors, ° 0.000
+M7GroundWind at 110 kt, SPD false, (20.0, 8.0): lit, s 0.000, of it with no cause, s 0.000, the second sum off the sensors, ° 0.000
+M7GroundWind at 110 kt, SPD true, (0.0, 0.0): lit, s 0.000, of it with no cause, s 0.000, the second sum off the sensors, ° 0.000
+M7GroundWind at 110 kt, SPD true, (20.0, 8.0): lit, s 0.000, of it with no cause, s 0.000, the second sum off the sensors, ° 0.000
+16 flights, 0 fail; the worst: lit, s 134.600 of 600, of it with no cause, s 0.000 of 0, the second sum off the sensors, ° 0.000 of 0.005
+test panel::coupled::low_speed::gate_1_it_s_never_lit_without_cause_in_ten_minutes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 278 filtered out; finished in 211.81s

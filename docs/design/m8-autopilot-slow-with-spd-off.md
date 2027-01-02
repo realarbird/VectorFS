@@ -250,7 +250,7 @@ The second guard, on top of the lane at `5481b25d`. The sets come in as they're 
 - **That's 2,587 ft under the sea.** It began at 4,800 ft, and the test's ground is far below, so that flights with no power can come down for ten minutes. At 3 ft over the sea it still had 901 rpm and 2.657 inHg.
 - **Steady at 60 kt** with the same throttle, flaps and weight, wings level in still air: 872 rpm and 2.567 inHg at sea level, and 849 rpm and 2.500 inHg at 1,824 ft under the sea. So at 60 kt it's the height that takes the suction away, and not the law. (`so9-flight-6.txt`: the fresh flight once more, the same to the bit, only to read its engine, and the steady ones.)
 
-**SO12, its two lines on SO2's flights, passes.** The sign is lit before the airplane is 100 ft low in all 140 flights at two thirds of level's throttle, by 5.2 s or more. It's dark in all 170 of SO5's. Its own gates 1 to 5 are still to be flown on this code.
+**SO12, its two lines on SO2's flights, passes.** The sign is lit before the airplane is 100 ft low in all 140 flights at two thirds of level's throttle, by 5.2 s or more. It's dark in all 170 of SO5's. Of its own gates, 1 passes (16 flights of ten minutes, never lit without cause) and so does 3 (6 flights, lit at 59 to 60 ft low and out 2.0 s after it's over; `sign-gate-1.txt`, `sign-gate-3.txt`). The others are quick tests and run with the full verify, still to come.
 
 **SO6 passes, 40 cases on each law.** Mean climb in the second minute, ft/min, over the five airs:
 

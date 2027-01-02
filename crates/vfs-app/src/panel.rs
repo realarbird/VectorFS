@@ -14,6 +14,7 @@ use vfs_core::math::{DEG, wrap360};
 use vfs_core::systems::SystemsDefinition;
 use vfs_core::types::{AutopilotCommand, SensorFrame, SimulationSnapshot};
 use vfs_model::Interaction;
+use vfs_sim::autopilot::Law;
 use vfs_ui::AirportChoice;
 use vfs_world::airports::Airport;
 use vfs_world::catalogue::{catalogue, same_end, table::Kind};
@@ -24,7 +25,7 @@ use vfs_world::stations::{LandingAid, stations, table::Marker, table::StationRow
 use crate::autopilot::{Control, Press, Watch};
 use crate::cockpit::Cockpit;
 use crate::course::{Courses, Heard, Mode};
-use crate::low_speed::LowSpeed;
+use crate::low_speed::{self, LowSpeed};
 use crate::places;
 
 const NM: f64 = 1_852.0;
@@ -69,9 +70,9 @@ pub struct Panel {
     /// NAV and APR, and why the flight takes no line, if it doesn't.
     courses: Courses,
     no_lines: Option<&'static str>,
-    /// The LOW SPD sign, and whether the flight is on the altitude hold it's about.
+    /// The LOW SPD sign, and the autopilot's law that the flight is on.
     low_speed: LowSpeed,
-    guarded: bool,
+    law: Law,
 }
 
 /// Whose a control of the panel's is.
@@ -461,7 +462,7 @@ impl Cockpit {
         dt: f64,
     ) -> Vec<Press> {
         self.panel.watch.look(snapshot, self.atlas.readings.power, dt);
-        self.panel.low_speed.look(snapshot, self.panel.guarded);
+        self.panel.low_speed.look(snapshot, self.panel.law);
         // The readings stand still while the cockpit isn't shown.
         let power = snapshot.systems.as_ref().and_then(|frame| PanelPower::of_systems(frame, systems));
         let power = power.unwrap_or(self.atlas.readings.power);
@@ -478,9 +479,9 @@ impl Cockpit {
         self.panel.no_lines = why;
     }
 
-    /// Notes whether the flight is on the newer altitude hold.
-    pub fn guard(&mut self, guarded: bool) {
-        self.panel.guarded = guarded;
+    /// Notes the autopilot's law that the flight is on.
+    pub fn fly_by(&mut self, law: Law) {
+        self.panel.law = law;
     }
 
     /// Presses NAV or APR.
@@ -488,9 +489,10 @@ impl Cockpit {
         self.panel.presses.extend(self.panel.courses.press(mode, self.panel.no_lines));
     }
 
-    /// What NAV and APR are doing, in words.
-    pub fn says_courses(&self, ap: &AutopilotCommand) -> [(Mode, String); 2] {
-        [Mode::Nav, Mode::Approach].map(|mode| (mode, self.panel.courses.says(mode, ap)))
+    /// What NAV and APR are doing, in words, and what else there is to know about one.
+    pub fn says_courses(&self, ap: &AutopilotCommand) -> [(Mode, String, Option<&'static str>); 2] {
+        [Mode::Nav, Mode::Approach]
+            .map(|mode| (mode, self.panel.courses.says(mode, ap), low_speed::help(mode, self.panel.law)))
     }
 
     /// What the panel's radios say.

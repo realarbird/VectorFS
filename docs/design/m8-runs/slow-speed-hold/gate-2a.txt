@@ -1,0 +1,29 @@
+
+running 1 test
+test guided::slow_speed::gate_2_in_all_its_flights_from_65_kt_it_flies_as_the_second_law_did has been running for over 60 seconds
+Trainer, 1157 kg, flaps 0.00, 65 to 65 kt, still: parts never; under 60 kt or over 10° never; slowest till then 65.0 kt
+Trainer, 1157 kg, flaps 0.00, 75 to 75 kt, still: parts never; under 60 kt or over 10° never; slowest till then 75.0 kt
+Trainer, 1157 kg, flaps 0.00, 90 to 90 kt, still: parts never; under 60 kt or over 10° never; slowest till then 90.0 kt
+Trainer, 1157 kg, flaps 0.00, 110 to 110 kt, still: parts never; under 60 kt or over 10° never; slowest till then 110.0 kt
+Trainer, 1157 kg, flaps 0.00, 75 to 75 kt, seed 172: parts never; under 60 kt or over 10° never; slowest till then 72.6 kt
+Trainer, 1157 kg, flaps 0.00, 75 to 75 kt, seed 114650: parts never; under 60 kt or over 10° never; slowest till then 72.5 kt
+Trainer, 1157 kg, flaps 0.00, 75 to 75 kt, seed 3123124719: parts never; under 60 kt or over 10° never; slowest till then 72.6 kt
+Trainer, 1157 kg, flaps 0.00, 75 to 75 kt, seed 3190065193: parts never; under 60 kt or over 10° never; slowest till then 72.5 kt
+Trainer, 1157 kg, flaps 0.00, 90 to 90 kt, seed 172: parts never; under 60 kt or over 10° never; slowest till then 87.7 kt
+Trainer, 1157 kg, flaps 0.00, 90 to 90 kt, seed 114650: parts never; under 60 kt or over 10° never; slowest till then 87.7 kt
+Trainer, 1157 kg, flaps 0.00, 90 to 90 kt, seed 3123124719: parts never; under 60 kt or over 10° never; slowest till then 87.7 kt
+Trainer, 1157 kg, flaps 0.00, 90 to 90 kt, seed 3190065193: parts never; under 60 kt or over 10° never; slowest till then 87.7 kt
+Trainer, 1157 kg, flaps 0.00, 110 to 110 kt, seed 172: parts never; under 60 kt or over 10° never; slowest till then 107.8 kt
+Trainer, 1157 kg, flaps 0.00, 110 to 110 kt, seed 114650: parts never; under 60 kt or over 10° never; slowest till then 107.8 kt
+Trainer, 1157 kg, flaps 0.00, 110 to 110 kt, seed 3123124719: parts never; under 60 kt or over 10° never; slowest till then 107.8 kt
+Trainer, 1157 kg, flaps 0.00, 110 to 110 kt, seed 3190065193: parts never; under 60 kt or over 10° never; slowest till then 107.8 kt
+Trainer, 1157 kg, flaps 0.33, 65 to 65 kt, still: parts never; under 60 kt or over 10° never; slowest till then 62.7 kt
+Trainer, 1157 kg, flaps 0.67, 65 to 65 kt, still: parts never; under 60 kt or over 10° never; slowest till then 60.5 kt
+Trainer, 1157 kg, flaps 1.00, 65 to 65 kt, still: parts never; under 60 kt or over 10° never; slowest till then 58.7 kt
+Trainer, 1027 kg, flaps 0.33, 65 to 65 kt, still: parts never; under 60 kt or over 10° never; slowest till then 62.7 kt
+Trainer, 1027 kg, flaps 0.67, 65 to 65 kt, still: parts never; under 60 kt or over 10° never; slowest till then 60.6 kt
+Trainer, 1027 kg, flaps 1.00, 65 to 65 kt, still: parts never; under 60 kt or over 10° never; slowest till then 58.9 kt
+Trainer, 1157 kg, flaps 0.00, 75 to 75 kt, still, VS 500: parts never; under 60 kt or over 10° never; slowest till then 71.6 kt
+test guided::slow_speed::gate_2_in_all_its_flights_from_65_kt_it_flies_as_the_second_law_did ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 765 filtered out; finished in 712.49s

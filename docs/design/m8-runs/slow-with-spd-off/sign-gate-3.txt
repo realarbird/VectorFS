@@ -1,0 +1,30 @@
+
+running 1 test
+Systems from 4500 ft, None: lit 60 ft low at 9.3° and 63.6 kt, 17.7 s
+Systems from 7500 ft, None: lit 59 ft low at 9.0° and 64.2 kt, 17.8 s
+Systems from 3000 ft, Some((14.4, 251.0)): lit 60 ft low at 8.9° and 60.9 kt, 18.5 s
+M7GroundWind from 4500 ft, None: lit 60 ft low at 9.3° and 63.6 kt, 17.7 s
+Systems from 4500 ft, None: out 2.0 s after the last line, 62.7 s: Own { low: 521.8, angle: 7.2, from: 7.3, climb: 446.9 }, 71.9 kt
+Systems from 7500 ft, None: out 2.0 s after the last line, 62.4 s: Own { low: 530.3, angle: 7.4, from: 7.3, climb: 389.1 }, 70.9 kt
+Systems from 3000 ft, Some((14.4, 251.0)): out 2.0 s after the last line, 64.7 s: Own { low: 512.9, angle: 6.7, from: 7.3, climb: 547.5 }, 70.1 kt
+M7GroundWind from 4500 ft, None: out 2.0 s after the last line, 62.7 s: Own { low: 521.8, angle: 7.2, from: 7.3, climb: 446.9 }, 71.9 kt
+Systems from 3000 ft, Some((14.4, 251.0)): within 200 ft at 90.2 s, lit again for 0.0 s
+Systems from 4500 ft, None: within 200 ft at 94.5 s, lit again for 0.0 s
+Systems from 7500 ft, None: within 200 ft at 103.9 s, lit again for 0.0 s
+M7GroundWind from 7500 ft, None: lit 59 ft low at 9.0° and 64.2 kt, 17.8 s
+M7GroundWind from 3000 ft, Some((14.4, 251.0)): lit 60 ft low at 8.9° and 60.9 kt, 18.5 s
+M7GroundWind from 4500 ft, None: within 200 ft at 94.5 s, lit again for 0.0 s
+M7GroundWind from 7500 ft, None: out 2.0 s after the last line, 62.4 s: Own { low: 530.3, angle: 7.4, from: 7.3, climb: 389.1 }, 70.9 kt
+M7GroundWind from 3000 ft, Some((14.4, 251.0)): out 2.0 s after the last line, 64.7 s: Own { low: 512.9, angle: 6.7, from: 7.3, climb: 547.5 }, 70.1 kt
+M7GroundWind from 3000 ft, Some((14.4, 251.0)): within 200 ft at 90.2 s, lit again for 0.0 s
+M7GroundWind from 7500 ft, None: within 200 ft at 103.9 s, lit again for 0.0 s
+Systems from 4500 ft, None: lit at, ft low 59.536, out after the last line, s 2.017, lit again, s 0.000
+Systems from 7500 ft, None: lit at, ft low 58.992, out after the last line, s 2.017, lit again, s 0.000
+Systems from 3000 ft, Some((14.4, 251.0)): lit at, ft low 59.504, out after the last line, s 2.000, lit again, s 0.000
+M7GroundWind from 4500 ft, None: lit at, ft low 59.536, out after the last line, s 2.017, lit again, s 0.000
+M7GroundWind from 7500 ft, None: lit at, ft low 58.992, out after the last line, s 2.017, lit again, s 0.000
+M7GroundWind from 3000 ft, Some((14.4, 251.0)): lit at, ft low 59.504, out after the last line, s 2.000, lit again, s 0.000
+6 flights, 0 fail; the worst: lit at, ft low 59.536 of 300, out after the last line, s 2.017 of 5, lit again, s 0.000 of 0
+test panel::coupled::low_speed::gate_3_the_same_where_the_rule_wasn_t_chosen ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 278 filtered out; finished in 14.26s
