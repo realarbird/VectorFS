@@ -1,0 +1,154 @@
+diff --git a/crates/vfs-airport/src/lib.rs b/crates/vfs-airport/src/lib.rs
+index 3ba1c555..a094c5b0 100644
+--- a/crates/vfs-airport/src/lib.rs
++++ b/crates/vfs-airport/src/lib.rs
+@@ -501,7 +501,18 @@ impl GeometryPass for AirportPass {
+ 
+     fn prepare(&mut self, gpu: &Gpu, view: &FrameView) {
+         let step = self.rebuilds.step(&self.controller);
+-        self.apply_step(gpu, step, upload::UPLOAD_CHUNK_BYTES);
++        // THROWAWAY: times each part sent.
++        let budget = std::env::var("VFS_RU_BUDGET").ok().and_then(|b| b.parse().ok()).unwrap_or(upload::UPLOAD_CHUNK_BYTES);
++        let came = !matches!(step, builder::Step::Keep);
++        if let builder::Step::Upload { mesh, .. } = &step {
++            println!("RU mesh: vertices {} indices {} turf {} {} lights {} floods {}", std::mem::size_of_val(mesh.vertices.as_slice()), std::mem::size_of_val(mesh.indices.as_slice()), std::mem::size_of_val(mesh.turf.vertices.as_slice()), 4 * (mesh.turf.grass.len() + mesh.turf.bare.len()), mesh.lights.len(), mesh.floods.len());
++        }
++        let was = self.staged.is_some();
++        let at = std::time::Instant::now();
++        self.apply_step(gpu, step, budget);
++        if came || was {
++            println!("RU step: {:.3} ms, {}", at.elapsed().as_secs_f64() * 1e3, if self.staged.is_some() { "more to come" } else { "done" });
++        }
+         let Some(mesh) = &self.mesh else { return };
+         let offset = (mesh.anchor - view.eye_ecef).as_vec3();
+         let per_pixel = view.fov_y / view.viewport.1.max(1) as f32;
+diff --git a/crates/vfs-airport/src/upload.rs b/crates/vfs-airport/src/upload.rs
+index c903cba9..50118a46 100644
+--- a/crates/vfs-airport/src/upload.rs
++++ b/crates/vfs-airport/src/upload.rs
+@@ -289,8 +289,15 @@ impl StagedUpload {
+         };
+         let floods = self.flood_buffer.take().map(|buf| (buf, self.floods.len() as u32));
+         let anchor: DVec3 = self.built.anchor;
++        let at = std::time::Instant::now();
+         let light_ups = self.built.lights.iter().map(|light| geometry::geodetic_up(light.ecef)).collect();
+         let lights: Vec<Light> = std::mem::take(&mut self.built.lights);
++        println!("RU light_ups: {:.3} ms", at.elapsed().as_secs_f64() * 1e3);
++        let at = std::time::Instant::now();
++        drop(std::mem::take(&mut self.built.vertices));
++        let count = self.built.indices.len() as u32;
++        drop(std::mem::take(&mut self.built.indices));
++        println!("RU drop: {:.3} ms", at.elapsed().as_secs_f64() * 1e3);
+         let uplight: Arc<[Uplight]> = self.floods.iter().map(|lamp| lamp.uplight(anchor)).collect();
+         let up: Vec3 = zenith(anchor);
+         CompletedUpload {
+@@ -299,7 +306,7 @@ impl StagedUpload {
+                 anchor,
+                 vertices,
+                 indices,
+-                index_count: self.built.indices.len() as u32,
++                index_count: count,
+                 lights,
+                 light_ups,
+                 instances,
+diff --git a/crates/vfs-app/src/pavement.rs b/crates/vfs-app/src/pavement.rs
+index 9bd13c8f..03fa7576 100644
+--- a/crates/vfs-app/src/pavement.rs
++++ b/crates/vfs-app/src/pavement.rs
+@@ -1120,4 +1120,96 @@ pub(crate) mod tests {
+         load.restart();
+         assert_eq!(load.buildings(), made);
+     }
++
++    /// THROWAWAY: a real airport's mesh going up, frame by frame.
++    #[test]
++    #[ignore = "times, by hand, alone; reads VFS_WATER_TILES"]
++    fn what_the_runways_mesh_costs_going_up() {
++        use std::time::Instant;
++        let dir = std::env::var("VFS_WATER_TILES").unwrap();
++        let icao = std::env::var("VFS_RU_ICAO").unwrap();
++        let airport = (vfs_world::catalogue::catalogue().entries().filter_map(|e| e.airport()).find(|a| a.icao == icao))
++            .or_else(|| vfs_world::airports::find_airport(&icao)).unwrap();
++        let keys = area(&airport).unwrap();
++        let mut load = PavementLoad::generating(&airport, true);
++        for k in &keys {
++            let bytes = std::fs::read(format!("{dir}/{}-{}.pbf", k.x, k.y)).unwrap();
++            load.offer(&Arc::new(decode_tile(*k, "test", &bytes).unwrap()));
++        }
++        let State::Ready(layout) = &load.state else { panic!("not ready") };
++        let drawn = PavementLayout::generated(&airport, layout).unwrap();
++        let plan = vfs_airport::TaxiwayPlan::generated(&airport, &drawn, PAINT_AND_LIGHTS);
++        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm");
++        let geoid = Arc::new(vfs_world::geoid::Geoid::parse_pgm(&std::fs::read(path).unwrap()).unwrap());
++        let mut surface = vfs_world::SurfaceSnapshot::new(geoid);
++        surface.set_airport(&airport).unwrap();
++        surface.set_airport_generated(&airport, layout).unwrap();
++        let mut capture = vfs_render::Capture::for_test(640, 360).unwrap();
++        let mut controller = None;
++        capture.add_pass_with(|gpu, layout| {
++            let pass = vfs_airport::AirportPass::new(gpu, layout);
++            controller = Some(pass.controller());
++            Box::new(pass)
++        });
++        let controller = controller.unwrap();
++        controller.set_build_in_background(true);
++        controller.set_airport(Some(airport.clone()), None);
++        controller.set_taxiways(&airport.icao, plan);
++        let r = &airport.runways[0];
++        let eye = vfs_render::glam::DVec3::from(vfs_core::geodesy::to_ecef(r.lat, r.lon, 300.0));
++        let inputs = vfs_render::FrameInputs {
++            eye_ecef: eye,
++            forward: (-eye.normalize()).as_vec3(),
++            up: vfs_render::glam::Vec3::Z,
++            fov_y: 0.6,
++            sun: eye.normalize().as_vec3(),
++            exposure: vfs_render::Exposure::Manual(0.18 * 8192.0),
++            dt: 0.0,
++        };
++        for _ in 0..10 { capture.frame(&inputs).unwrap(); }
++        let started = Instant::now();
++        if let Some(fps) = std::env::var("VFS_RU_FPS").ok().and_then(|f| f.parse::<f64>().ok()) {
++            // The game's own rule: the ground is laid again at most every 2 s, here with a change each time.
++            let (mut laid, mut shown, mut frames) = (None::<Instant>, Vec::new(), 0);
++            let mut was = false;
++            while started.elapsed().as_secs_f64() < 21.0 {
++                let at = Instant::now();
++                if laid.is_none_or(|t| t.elapsed().as_secs_f64() > 2.0) {
++                    controller.set_surface(Arc::new(Changing(surface.clone())));
++                    laid = Some(Instant::now());
++                }
++                capture.frame(&inputs).unwrap();
++                frames += 1;
++                if controller.built() && !was { shown.push((started.elapsed().as_secs_f64() * 100.0).round() / 100.0); }
++                was = controller.built();
++                let left = 1.0 / fps - at.elapsed().as_secs_f64();
++                if left > 0.0 { std::thread::sleep(std::time::Duration::from_secs_f64(left)); }
++            }
++            println!("RU paced: {frames} frames in 21 s, shown at {shown:?}");
++            return;
++        }
++        controller.set_surface(Arc::new(surface));
++        let mut frames = Vec::new();
++        while !controller.built() {
++            let at = Instant::now();
++            capture.frame(&inputs).unwrap();
++            frames.push(at.elapsed().as_secs_f64() * 1e3);
++            println!("RU frame: {:.2} ms at {:.3} s", frames.last().unwrap(), started.elapsed().as_secs_f64());
++        }
++        for _ in 0..5 {
++            let at = Instant::now();
++            capture.frame(&inputs).unwrap();
++            println!("RU after: {:.2} ms", at.elapsed().as_secs_f64() * 1e3);
++        }
++    }
++
++    #[derive(Debug)]
++    struct Changing(SurfaceSnapshot);
++    impl vfs_core::types::TerrainSampler for Changing {
++        fn sample(&self, lat: f64, lon: f64) -> vfs_core::types::TerrainSample { self.0.sample(lat, lon) }
++        fn geoid(&self, lat: f64, lon: f64) -> f64 { self.0.geoid(lat, lon) }
++        fn ready(&self, lat: f64, lon: f64) -> bool { self.0.ready(lat, lon) }
++        fn ellipsoid_height(&self, lat: f64, lon: f64) -> Option<f64> { self.0.ellipsoid_height(lat, lon) }
++        fn height_and_quality(&self, lat: f64, lon: f64) -> (f64, vfs_core::types::TerrainQuality) { self.0.height_and_quality(lat, lon) }
++    }
+ }
