@@ -295,7 +295,7 @@ Gates and predictions come with the plan, after Claude2's timing and before any 
 
 ## Revision 2: the plan
 
-**Written on 2 January 2027, 15:25 UTC, before any code of it.** It goes on top of `f5c3b647`.
+**Written on 2 January 2027, 15:11 UTC, before any code of it.** It goes on top of `f5c3b647`.
 
 1. **Pieces live in slabs.** All are of one size, so one buffer holds 32 of them (1.25 MB). A new piece takes a free slot in the fullest slab that has one. A new slab is made only when no slot is free anywhere, and an empty one is let go, all but one. A slot is free again when its piece is dropped, wherever that happens.
 2. **They go up with the frame that draws them.** `GeometryPass` gets `upload(encoder, belt)`. The renderer calls it once the frame's encoder is there and before any pass, and owns the belt (wgpu's `StagingBelt`, chunks of 32 pieces), which hands its buffers back by itself after the submit. Until `upload`, a piece's points wait with the piece. So a frame that's prepared and not drawn loses nothing, and a piece that's replaced before it went up never goes up.
