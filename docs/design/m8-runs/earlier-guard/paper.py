@@ -179,6 +179,12 @@ if __name__ == '__main__':
         level = [(dict(kt=k, start=k, seconds=600), a) for k in (58, 60, 61, 61.5, 62) for a in ROUGH] + [(dict(kt=59, start=60, flaps=3, seconds=600), a) for a in ROUGH]
         told(pool, 'EG7. Slow with the whole engine for ten minutes', level)
         told(pool, 'EG8. The whole engine again after a minute', [(dict(kt=60, flaps=f, weight=w, share=SHARE[f], again_at=60, seconds=240), a) for w, f in EVERY for a in ALL])
+        down = [(dict(kt=60, vs=-2.54, flaps=f, weight=w, seconds=180), a) for w, f in EVERY for a in ALL]
+        sinks = lambda r: (r['ends_low'] - next(row[3] for row in r['rows'] if row[0] >= 60)) / 2
+        flown = told(pool, 'EG14. Down at 500 ft/min with the whole engine', down)
+        for name, rows in zip(('as built', 'planned'), flown):
+            print(f"    {name}: sinks at {min(map(sinks, rows)):.0f} to {max(map(sinks, rows)):.0f} ft/min over the last two minutes, and the throttle is at {min(row[2] for r in rows for row in r['rows']):.2f} to {max(row[2] for r in rows for row in r['rows']):.2f}")
+        print(f"    in the same flight the two are at most {max(abs(sinks(a) - sinks(b)) for a, b in zip(*flown)):.0f} ft/min apart")
         print("\nSPD's gate 4: a minute of light turbulence, then still. The swing of each 40 s after it, kt")
         for kt, flaps in ((58, 0), (60, 0), (62, 0), (58, 3)):
             for name, plan in (('as built', BUILT), ('planned', PLAN)):

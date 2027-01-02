@@ -1,6 +1,6 @@
 # M8: SPD's guard begins before the throttle is at its stop
 
-**Status, 2 January 2027: a plan, with its gates and predictions fixed. No code, and nothing of it has been flown.** The lead asked for it, in case Antigravity wants it before law 3's code lands. It builds on law 3 as it is at `791a2021` and changes none of its three commits. It's flight-model code, so the plan and the code go to Antigravity.
+**Status, 2 January 2027: a plan, with its gates and predictions fixed. The lead has approved it for code, with EG14 and the one change allowed below added first. No code yet, and nothing of it has been flown.** The lead asked for it, in case Antigravity wants it before law 3's code lands. It builds on law 3 as it is at `791a2021` and changes none of its three commits. It's flight-model code, so the plan and the code go to Antigravity.
 
 ## What's wrong
 
@@ -49,6 +49,7 @@ With SPD on, law 3 lowers the nose only when two things are so: the wing is past
 | **EG11.** Recordings | A flight with the added throttle at work replays to the bit, also from the middle. Laws 1 and 2 are as they were | | |
 | **EG12.** Cost | At most 0.05 µs a tick more than as built | | |
 | **EG13.** The full verify and both cross-checks | | | |
+| **EG14.** A descent with the whole engine: SPD at 60 kt and VS at 500 ft/min down, from 65 kt, both weights, the flaps' stops, still and light, 40 flights of three minutes | Nothing lets go. In each flight the mean rate of descent over the last two minutes is within 50 ft/min of as built. After the first 10 s the guard has work for at most 5 s | 493 to 500 ft/min; 56.5 kt | 493 to 500 ft/min, at most 1 apart; 57.1 kt; the guard is never at work |
 
 **EG5 in full.** `fresh.py` takes every number from a hash: 1,000 to 1,157 kg, 1,000 to 9,000 ft, any flaps, heading and wind, an engine that keeps 0.10 to 0.50 of its power from 0 to 40 s after a slower speed is asked for, 50 to 64 kt chosen, level, turning or climbing.
 
@@ -56,7 +57,12 @@ With SPD on, law 3 lowers the nose only when two things are so: the wing is past
 - **The other 41 pass if at most 2 let go, and none that stays on as built.** I'd like to ask for none, but paper doesn't carry it. Its slowest is 50.9 kt in flight 47, 51.4 in 42, 51.5 in 29 and 51.6 in 11. The autopilot lets go at 50.5, and flights differ from paper by up to 1.6 kt downward. **So I expect 0 to 3 to let go.**
 - **The last 12 are rougher than any gate asks.** They're told beside law 3 as built and not judged.
 
+**EG14 is the lead's,** added before any code. The other gates are all level, turning or climbing. In a descent the throttle starts near idle, where added throttle has the most to push. On paper it's between idle and half there, so it's far from its stop. In turbulence of 0.5 the rates are 2 ft/min apart at most.
+
+**The one change allowed, fixed by the lead before any flight.** If EG6 or EG7 fails at 0.2 a degree, it may go to 0.15, once. Then every gate but EG5 is flown again. EG5 flies only on the final code, and there's no second drawing of flights. No other number moves without the lead.
+
 **Told, and no gate:**
+- **The bank and the heading as the throttle opens, in EG4's 40 flights.** More power brings the nose up and yaws the airplane, and paper has neither. I print the most that each strays in the 10 s after the engine weakens, beside as built. *A weakened engine has less of both to give, so I expect at most 2° more in either.*
 - **The engine stopped, gate 7(c)'s 45 flights.** On paper 19 let go in place of 45, 16 of them for the gyros' suction. Flown as built it's 42. **I expect 10 to 30.** Worse in none, by the line of the slow-speed note: more than 1 s sooner, or at an airspeed more than 1 kt lower.
 - **Eight approaches on APR at 65 kt with full flaps, where the engine weakens at 1,000 ft over the runway.** I expect the airplane to leave the slope with LOW SPD lit, as with SPD off. What should happen then is question 1 of law 3's request to Antigravity.
 
@@ -93,8 +99,10 @@ With SPD on, law 3 lowers the nose only when two things are so: the wing is past
 - **A climb at full power that loses most of it** isn't helped, as above.
 - **Severe turbulence** isn't claimed, as in the slow-speed note.
 
-## Questions for the lead
+## The lead's answers, 2 January 2027
 
-1. **Is it part of law 3, or a law 4?** *My default: part of law 3, whether it comes before the landing or after. Recordings on law 3 exist only in tests, as no player can fly it. If that isn't so any more when it's built, it's law 4, as a recording has to replay by the law it was flown on.*
-2. **EG5 allows 2 of 41 to let go. Is that the right line?** *I've said what paper expects. "None" would be cleaner, and I may fail it.*
-3. **The throttle moves more near 60 kt in turbulence.** *I think that's what a pilot does there. It's heard, so I'd put it to the user with the next batch, with two short flights to listen to. Nothing of it reaches players before they get law 3.*
+1. **Is it part of law 3, or a law 4?** *Part of law 3, as long as recordings on law 3 exist only in tests. When it's built I look whether one is kept in the repository, in a release or in a fixture. If there is one, or if players can fly law 3 by then, it's law 4.*
+2. **EG5 allows 2 of 41 to let go. Is that the right line?** *Yes, and none that stays on as built. I drew the flights and ran them on paper before I wrote the line. If it fails, it has failed as worded.*
+3. **The throttle moves more near 60 kt in turbulence, and it's heard.** *It goes to the user with the next batch, with two short sound recordings at 60 kt in light turbulence, as built and as planned. Nothing of it reaches players before they get law 3.*
+
+**When:** after the finer clouds' check, in commits of its own on top of law 3's. If the answer to law 3's request changes something under it, it stops there and the lead hears of it. It goes to Antigravity as one request, with the plan, the code and the flights.

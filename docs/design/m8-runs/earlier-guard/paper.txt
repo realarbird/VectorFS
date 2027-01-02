@@ -35,6 +35,13 @@ EG8. The whole engine again after a minute: 40 flights
   as built   0 let go, 12 over the gusts' stall; 51.3 to 69.1 kt, at most 390 ft low, 17 ft off at the end; the guard has work in 40, from 11 to 20 s on, 55 s at most after the first 10; LOW SPD lit in 40, 7(c) not met in 31, -3.6 s before 100 ft at the least; the throttle moves 1.5 a minute
   planned    0 let go,  5 over the gusts' stall; 53.1 to 73.3 kt, at most 385 ft low, 20 ft off at the end; the guard has work in 40, from 4 to 15 s on, 40 s at most after the first 10; LOW SPD lit in 40, 7(c) not met in 32, 6.5 s before 100 ft at the least; the throttle moves 2.8 a minute
 
+EG14. Down at 500 ft/min with the whole engine: 40 flights
+  as built   0 let go,  0 over the gusts' stall; 56.5 to 70.2 kt, at most 1514 ft low, 1514 ft off at the end; the guard has work in 0, 0 s at most after the first 10; LOW SPD lit in 5, 7(c) not met in 35, 10.7 s before 100 ft at the least; the throttle moves 1.6 a minute
+  planned    0 let go,  0 over the gusts' stall; 57.1 to 70.2 kt, at most 1514 ft low, 1514 ft off at the end; the guard has work in 0, 0 s at most after the first 10; LOW SPD lit in 5, 7(c) not met in 35, 10.7 s before 100 ft at the least; the throttle moves 3.4 a minute
+    as built: sinks at 493 to 500 ft/min over the last two minutes, and the throttle is at 0.00 to 0.51
+    planned: sinks at 493 to 500 ft/min over the last two minutes, and the throttle is at 0.00 to 0.51
+    in the same flight the two are at most 1 ft/min apart
+
 SPD's gate 4: a minute of light turbulence, then still. The swing of each 40 s after it, kt
   58 kt, flaps 0, as built: 0.72 0.05 0.01
   58 kt, flaps 0, planned: 1.57 0.13 0.02
